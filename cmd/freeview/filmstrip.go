@@ -18,7 +18,8 @@ import (
 // hoverStrip shows the strip of thumbnails while the pointer is near the
 // bottom of the viewport, when the strip is on.
 func (v *viewer) hoverStrip(p core.Point) {
-	on := v.cfg.Get().Filmstrip && v.count.Get() > 1 && float64(p.Y) > float64(v.viewport.Get().Height)-stripHeight-12
+	height, _ := v.stripMetrics()
+	on := v.cfg.Get().Filmstrip && v.count.Get() > 1 && p.Y >= v.viewport.Get().Height-height-v.stripInset()
 	if on != v.extras.stripOn.GetUntracked() {
 		v.extras.stripOn.Set(on)
 	}
@@ -27,7 +28,8 @@ func (v *viewer) hoverStrip(p core.Point) {
 // stripRange is the items the strip shows: as many as fit, around the
 // shown one.
 func (v *viewer) stripRange() (from, to int) {
-	n := max(1, int(v.viewport.Get().Width)/stripCell)
+	_, cell := v.stripMetrics()
+	n := max(1, int(v.viewport.Get().Width-2*dockMargin-16)/cell)
 	count, i := v.count.Get(), v.index.Get()
 	from = max(0, min(i-n/2, count-n))
 	return from, min(count, from+n)
@@ -36,12 +38,17 @@ func (v *viewer) stripRange() (from, to int) {
 func (v *viewer) filmstrip(cx *core.Scope) core.Node {
 	e := &v.extras
 	return core.View{TestID: "filmstrip",
-		Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Height: core.Pt(stripHeight),
-			Direction: core.Row, JustifyContent: core.JustifyCenter, AlignItems: core.AlignCenter, Gap: 8,
-			Background: core.RGBA(overlayColor, 0.96)},
+		StyleFunc: func() core.Style {
+			from, to := v.stripRange()
+			height, cell := v.stripMetrics()
+			width := core.Points((to-from)*cell + 8)
+			return panelStyle().Merge(core.Style{Position: core.Absolute, Left: core.Pt((v.viewport.Get().Width - width) / 2), Bottom: core.Pt(v.stripInset()),
+				Width: core.Pt(width), Height: core.Pt(height), Padding: core.All(4), Direction: core.Row, JustifyContent: core.JustifyCenter, AlignItems: core.AlignCenter, Gap: 8})
+		},
 		Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
 			from, to := v.stripRange()
 			cat := v.cat
+			_, cell := v.stripMetrics()
 			var cells []core.Node
 			for j := from; j < to && cat != nil && j < len(cat.Items); j++ {
 				item := cat.Items[j]
@@ -58,9 +65,9 @@ func (v *viewer) filmstrip(cx *core.Scope) core.Node {
 					StyleFunc: func() core.Style {
 						border := core.RGBA(0xffffff, 0.15)
 						if v.index.Get() == j {
-							border = core.RGB(0xffffff)
+							border = core.RGB(darkFocus)
 						}
-						return core.Style{Width: core.Pt(stripCell - 8), Height: core.Pt(stripCell - 8), CornerRadius: radiusControl, BorderWidth: 2, BorderColor: border,
+						return core.Style{Width: core.Pt(core.Points(cell - 8)), Height: core.Pt(core.Points(cell - 8)), CornerRadius: radiusControl, BorderWidth: 2, BorderColor: border,
 							FocusVisible: ui.FocusRing(cx, -4),
 							AlignItems:   core.AlignCenter, JustifyContent: core.JustifyCenter, Overflow: core.Hidden}
 					},

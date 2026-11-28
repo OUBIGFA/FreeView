@@ -71,6 +71,8 @@ func (v *viewer) run(action settings.Action, anchor *core.Point) {
 	case settings.Escape:
 		if v.extras.renaming.Get() {
 			v.extras.renaming.Set(false)
+		} else if v.dockFocus.Get() {
+			v.leaveDock()
 		} else if desktop.FullScreen(cx) {
 			desktop.ToggleFullScreen(cx)
 		} else {

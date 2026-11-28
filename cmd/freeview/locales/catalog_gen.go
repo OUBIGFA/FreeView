@@ -116,6 +116,8 @@ var supplied = map[string]Translation{}
 // The indexes of the messages without arguments in the tables.
 const (
 	textAppName = iota
+	textViewTools
+	textInfoCapture
 	textEmptyTitle
 	textEmptyHint
 	textOpenButton
@@ -341,6 +343,8 @@ const (
 // index, by which Supply reads a Translation's Texts.
 var keyOfText = [numTexts]string{
 	"appName",
+	"viewTools",
+	"infoCapture",
 	"emptyTitle",
 	"emptyHint",
 	"openButton",
@@ -564,6 +568,8 @@ var keyOfText = [numTexts]string{
 // textsEn are the messages without arguments in en.
 var textsEn = i18n.NewTexts(""+
 	"FreeView"+
+	"Image controls"+
+	"Capture details"+
 	"Drop an image, folder or archive here"+
 	"Or press Ctrl+O to open one, or P for preferences"+
 	"Open…"+
@@ -784,6 +790,8 @@ var textsEn = i18n.NewTexts(""+
 	"Custom mouse actions, shortcuts and other settings will be reset, window positions are kept",
 	[]uint16{
 		8,
+		14,
+		15,
 		37,
 		49,
 		7,
@@ -1007,6 +1015,8 @@ var textsEn = i18n.NewTexts(""+
 // textsZhHans are the messages without arguments in zh-Hans.
 var textsZhHans = i18n.NewTexts(""+
 	"FreeView"+
+	"看图操作"+
+	"拍摄信息"+
 	"将图片、文件夹或压缩包拖到这里"+
 	"也可以按 Ctrl+O 打开，按 P 打开设置"+
 	"打开…"+
@@ -1227,6 +1237,8 @@ var textsZhHans = i18n.NewTexts(""+
 	"自定义的鼠标操作、快捷键和其他设置都将恢复默认，窗口位置不受影响",
 	[]uint16{
 		8,
+		12,
+		12,
 		45,
 		47,
 		9,
@@ -1607,6 +1619,20 @@ func AppName(cx *core.Scope) string { return For(cx).AppName() }
 
 // AppName is the package's AppName in the language of msgs.
 func (msgs Messages) AppName() string { return msgs.text(textAppName) }
+
+// ViewTools says "Image controls"
+// in the language the app shows under cx.
+func ViewTools(cx *core.Scope) string { return For(cx).ViewTools() }
+
+// ViewTools is the package's ViewTools in the language of msgs.
+func (msgs Messages) ViewTools() string { return msgs.text(textViewTools) }
+
+// InfoCapture says "Capture details"
+// in the language the app shows under cx.
+func InfoCapture(cx *core.Scope) string { return For(cx).InfoCapture() }
+
+// InfoCapture is the package's InfoCapture in the language of msgs.
+func (msgs Messages) InfoCapture() string { return msgs.text(textInfoCapture) }
 
 // EmptyTitle says "Drop an image, folder or archive here"
 // in the language the app shows under cx.

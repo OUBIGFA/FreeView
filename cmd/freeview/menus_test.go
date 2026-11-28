@@ -17,6 +17,7 @@ import (
 // neighbor immediately. Clicks and keyboard navigation stay immediate.
 func TestContextMenuHoverWaitsForIntent(t *testing.T) {
 	app := start(t)
+	lightboxPhotos(t, app)
 	app.RightClick("id:viewport")
 	app.WaitFor("id:context-browse", time.Second)
 	app.Hover("id:context-browse")
@@ -64,6 +65,7 @@ func TestContextMenuKeepsSubmenuDuringDiagonalCrossing(t *testing.T) {
 		t.Run(strconv.Itoa(int(width)), func(t *testing.T) {
 			app := start(t)
 			app.Resize(width, 800)
+			lightboxPhotos(t, app)
 			app.RightClick("id:viewport")
 			row := app.Find("id:context-browse")
 			startX, endX := core.Points(8), row.Frame.Size.Width-4
@@ -94,27 +96,20 @@ func TestContextMenuKeepsSubmenuDuringDiagonalCrossing(t *testing.T) {
 func TestContextMenuOnAnEmptyWindow(t *testing.T) {
 	app := start(t)
 	app.RightClick("id:viewport")
-	app.WaitFor("id:context-copy_image", time.Second)
-	for _, id := range []string{"copy_image", "copy_path", "delete"} {
-		if !app.Find("id:context-" + id).Props.Disabled {
-			t.Errorf("%s enabled without an image", id)
+	app.WaitFor("id:context-open", time.Second)
+	for _, id := range []string{"copy_image", "copy_path", "delete", "browse", "zoom", "slideshow"} {
+		if app.Exists("id:context-" + id) {
+			t.Errorf("empty menu contains image-only command %s", id)
 		}
 	}
 	if app.Find("id:context-open").Props.Disabled || app.Find("id:context-preferences").Props.Disabled {
 		t.Fatal("Open or Settings disabled on an empty window")
 	}
-	for _, id := range []string{"full_screen", "slideshow", "info", "always_on_top", "title_bar", "navigator", "filmstrip"} {
+	for _, id := range []string{"full_screen", "always_on_top", "title_bar", "preferences", "close"} {
 		if !app.Exists("id:context-" + id) {
 			t.Errorf("frequent switch %s is not directly visible", id)
 		}
 	}
-	app.Press("id:context-zoom")
-	app.WaitFor("label:Zoom in", time.Second)
-	if !app.Find("label:Zoom in").Props.Disabled {
-		t.Error("zoom enabled without an image")
-	}
-	app.Key("escape") // the first Escape leaves the submenu
-	app.WaitForGone("label:Zoom in", time.Second)
 	app.Key("escape")
 	app.WaitForGone("id:context-open", time.Second)
 	if app.Quits != 0 {

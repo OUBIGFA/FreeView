@@ -19,8 +19,8 @@ other true
 responsive other
 # The isolated test starts with multiple_windows: true; switch it back off
 # and verify that changing a preference does not close its owning window
-omouse 0x201 1 976 606
-omouse 0x202 0 976 606
+omouse 0x201 1 952 610
+omouse 0x202 0 952 610
 sleep 200
 other true
 responsive other

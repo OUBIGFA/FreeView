@@ -19,7 +19,7 @@ func TestPreferencesLayoutMatrix(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/dark=%v", locale, dark), func(t *testing.T) {
 				t.Setenv("APPDATA", t.TempDir())
 				app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-					cx.SetTheme(grayTheme())
+					cx.SetTheme(lightboxTheme())
 					return preferences{v: newViewer(cx)}.Render(cx)
 				}, nsgotest.Size(820, 560), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: locale, Dark: dark}))
 				for _, id := range []string{"general", "display", "browse", "files", "mouse", "keyboard", "about"} {
@@ -57,7 +57,7 @@ func TestPreferencesCategoriesKeepAllControls(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("APPDATA", t.TempDir())
 			app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-				cx.SetTheme(grayTheme())
+				cx.SetTheme(lightboxTheme())
 				return preferences{v: newViewer(cx)}.Render(cx)
 			}, nsgotest.Size(820, 560), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-Hans", Dark: dark}))
 			for _, page := range []struct {

@@ -101,7 +101,7 @@ func TestMoveToSameFolderKeepsImage(t *testing.T) {
 	waitInfo(t, app, "a.png\n1 / 2")
 	app.Key("f8")
 	waitMessage(t, app, "Moved to "+dir)
-	if got := app.Find("id:info").Text; !strings.Contains(got, "a.png\n1 / 2") {
+	if got := infoContents(app); !strings.Contains(got, "a.png\n1 / 2") {
 		t.Fatalf("moving into its own folder changed the view: %s", got)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "a.png")); err != nil {
@@ -119,7 +119,7 @@ func TestRemovingEarlierFileKeepsCurrentImage(t *testing.T) {
 	app.Post(func() { v.dropItem(filepath.Join(dir, "a.png")) })
 	app.Settle()
 	loadImages(app)
-	if got := app.Find("id:info").Text; !strings.Contains(got, "c.png\n2 / 2") {
+	if got := infoContents(app); !strings.Contains(got, "c.png\n2 / 2") {
 		t.Fatalf("completion of an earlier file operation changed the current image: %s", got)
 	}
 }

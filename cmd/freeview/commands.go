@@ -24,12 +24,18 @@ func (v *viewer) keyBindings() core.Node {
 			// viewer bindings run here would turn or close the image behind it.
 			return core.Group{}
 		}
+		dockFocused := v.dockFocus.Get()
 		for action, keys := range v.cfg.Get().Keys {
 			for _, key := range keys {
-				if key == "" {
+				if key == "" || dockFocused && (key == "tab" || key == "shift+tab" || key == "enter" || key == "space") {
 					continue
 				}
-				cx.OnKeyWith(key, core.KeyOptions{Repeat: repeating[action]}, func() { v.run(action, nil) })
+				cx.OnKeyWith(key, core.KeyOptions{Repeat: repeating[action]}, func() {
+					v.run(action, nil)
+					if key == "tab" && action == settings.Info {
+						v.enterDock()
+					}
+				})
 			}
 		}
 		return core.Group{}

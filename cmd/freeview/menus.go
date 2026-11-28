@@ -25,18 +25,26 @@ func (v *viewer) contextMenu(cx *core.Scope) core.Node {
 			at := v.menuAt.Get()
 			// Reserve the full menu height where the viewport permits it;
 			// nsgo still clamps and scrolls it in smaller windows.
-			at.Y = min(at.Y, max(core.Points(8), v.viewport.Get().Height-672))
+			if v.count.Get() > 0 || v.currentFile() != "" {
+				at.Y = min(at.Y, max(core.Points(8), v.viewport.Get().Height-672))
+			}
 			return core.Style{Position: core.Absolute, Left: core.Pt(at.X), Top: core.Pt(at.Y),
 				Width: core.Pt(0), Height: core.Pt(0), Visibility: core.VisibilityHidden}
 		},
 		Placement: core.PlaceBottom, Align: core.AlignStart, Margin: 8, Offset: 4,
 		PopupStyleFunc: func() core.Style {
-			return core.Style{MinWidth: core.Pt(256), Padding: core.All(8), CornerRadius: radiusPanel,
-				BorderWidth: 1, BorderColor: core.RGB(0x666666), Background: core.RGB(overlayColor), Color: core.RGB(overlayTextColor)}
+			return panelStyle().Merge(core.Style{MinWidth: core.Pt(256), Padding: core.All(8), Background: core.RGB(overlayColor)})
 		},
 		Children: []core.Node{core.Func(func(cx *core.Scope) core.Node {
 			intent := &menuIntent{}
 			cx.Cleanup(intent.cancel)
+			if v.count.Get() == 0 && v.currentFile() == "" {
+				return core.Group{menuChoice(v.contextItem(settings.Open, solar.FolderOpen), intent), ui.MenuSeparator{},
+					v.contextToggle(intent, settings.FullScreen, desktop.FullScreen(v.cx)),
+					v.contextToggle(intent, settings.AlwaysOnTop, v.cfg.Get().AlwaysOnTop),
+					v.contextToggle(intent, settings.TitleBar, v.cfg.Get().ShowTitleBar), ui.MenuSeparator{},
+					menuChoice(v.contextItem(settings.Preferences, solar.Settings), intent), menuChoice(v.contextItem(settings.Close, solar.CloseCircle), intent)}
+			}
 			// These snapshots are made on opening, just like the OS menu.
 			// Showing a popup never rebuilds the image or its bindings.
 			sub := func(id, text string, icon func() *core.SVG, items []desktop.MenuItem) core.Node {

@@ -1,4 +1,6 @@
 appName: FreeView
+viewTools: 看图操作
+infoCapture: 拍摄信息
 emptyTitle: 将图片、文件夹或压缩包拖到这里
 emptyHint: 也可以按 Ctrl+O 打开，按 P 打开设置
 openButton: 打开…

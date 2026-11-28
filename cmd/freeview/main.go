@@ -55,7 +55,7 @@ var startCfg = settings.Default()
 // window opens hidden and shows once ready (viewer.reveal): shown at
 // once, it would first show its title bar and no image.
 func App(app *core.Scope) {
-	app.SetTheme(grayTheme())
+	app.SetTheme(lightboxTheme())
 	desktop.SetShutdownMode(app, desktop.ShutdownOnMainWindowClose)
 	opts := desktop.WindowOptions{Hidden: true, Constraints: core.WindowConstraints{MinWidth: 320, MinHeight: 240}}
 	if f, ok := frames.frame("main"); ok && startCfg.RememberWindow {

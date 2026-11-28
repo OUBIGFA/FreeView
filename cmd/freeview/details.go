@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
 	"github.com/OUBIGFA/FreeView/internal/livephoto"
@@ -44,28 +45,67 @@ func (v *viewer) wantDetails() {
 	})
 }
 
-// detailsText is the overlay's lines past the first: the details read so
-// far and the read-ahead cache's counts.
-func (v *viewer) detailsText() string {
-	cx, e := v.cx, &v.extras
-	var b strings.Builder
-	if d := e.meta.Get(); d.seq == e.seq {
-		for _, f := range d.info.Fields {
-			b.WriteString("\n" + detailLabel(cx, f.Key) + "  " + f.Value)
-		}
-		if d.live {
-			b.WriteString("\n" + locales.InfoLive(cx))
-		}
-		if p := d.info.Prompt; p != "" {
-			if r := []rune(p); len(r) > promptShown {
-				p = string(r[:promptShown]) + "…"
-			}
-			b.WriteString("\n" + locales.InfoPrompt(cx) + "\n" + p)
-		}
+func (v *viewer) infoPanel(cx *core.Scope) core.Node {
+	cx.SetSubtreeAppearance(core.AppearanceDark)
+	colors := ui.ColorsOf(cx)
+	heading := func(id, title string) core.Text {
+		label := ui.Text(title, textTitle, ui.Semibold, colors.Text)
+		label.TestID, label.Role, label.Style.LineHeight = id, core.RoleHeader, 24
+		return label
 	}
-	st := v.stats
-	b.WriteString("\n" + locales.InfoCache(cx, strconv.Itoa(st.hits), strconv.Itoa(st.reads), strconv.Itoa(st.evictions)))
-	return b.String()
+	filename := heading("info-filename", "")
+	filename.ContentFunc = func() string { return v.img.Get().item.Name }
+	facts := ui.Textf(func() string {
+		pic := v.img.Get().pic
+		return v.positionText() + "   " + strconv.Itoa(pic.Width) + " × " + strconv.Itoa(pic.Height) + "   " + v.zoomText()
+	}, textBody, ui.Regular, colors.Text)
+	format := ui.Textf(func() string {
+		shown := v.img.Get()
+		return strings.ToUpper(shown.pic.Format) + "  ·  " + formatBytes(shown.item.Size)
+	}, textSmall, ui.Regular, colors.Muted)
+	diagnostics := ui.Textf(func() string {
+		v.img.Get()
+		stats := v.stats
+		return locales.InfoCache(cx, strconv.Itoa(stats.hits), strconv.Itoa(stats.reads), strconv.Itoa(stats.evictions))
+	}, textSmall, ui.Regular, colors.Muted)
+	diagnostics.TestID = "info-diagnostics"
+	return core.Scroll{TestID: "info-panel", StyleFunc: func() core.Style {
+		size := v.viewport.Get()
+		top := pick[core.Points](v.compactPanels(), 36, 48)
+		return core.Style{Position: core.Absolute, Right: core.Pt(16), Top: core.Pt(top), Width: core.Pt(min(344, max(0, size.Width-32))),
+			MaxHeight: core.Pt(max(0, min(size.Height*0.68, size.Height-top-v.bottomOverlayInset()-8))), CornerRadius: radiusPanel}
+	}, Children: []core.Node{core.View{TestID: "info", StyleFunc: func() core.Style {
+		space := pick[core.Points](v.compactPanels(), 8, 16)
+		return panelStyle().Merge(core.Style{Padding: core.All(space), Gap: space})
+	}, Children: []core.Node{
+		core.View{Style: core.Style{Gap: 4}, Children: []core.Node{filename, facts, format}},
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			v.img.Get()
+			detail := v.extras.meta.Get()
+			if detail.seq != v.extras.seq {
+				return core.Group{}
+			}
+			var sections core.Group
+			if len(detail.info.Fields) > 0 || detail.live {
+				rows := []core.Node{heading("info-capture", locales.InfoCapture(cx))}
+				for _, field := range detail.info.Fields {
+					rows = append(rows, ui.Text(detailLabel(cx, field.Key)+"  "+field.Value, textBody, ui.Regular, colors.Text))
+				}
+				if detail.live {
+					rows = append(rows, ui.Text(locales.InfoLive(cx), textBody, ui.Regular, colors.Text))
+				}
+				sections = append(sections, core.View{Style: core.Style{Gap: 4}, Children: rows})
+			}
+			if prompt := detail.info.Prompt; prompt != "" {
+				if runes := []rune(prompt); len(runes) > promptShown {
+					prompt = string(runes[:promptShown]) + "…"
+				}
+				sections = append(sections, core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
+					heading("info-prompt", locales.InfoPrompt(cx)), ui.Text(prompt, textBody, ui.Regular, colors.Text)}})
+			}
+			return sections
+		}), diagnostics,
+	}}}}
 }
 
 func detailLabel(cx *core.Scope, key string) string {

@@ -10,19 +10,35 @@
     },
     {
       "path": "assets/screenshots/FreeView-main.png",
-      "source": "FreeView UI design baseline, real private Windows desktop, 2026-11-28",
+      "source": "FreeView native window on a private Windows desktop, 2026-11-29",
       "license": "GPL-3.0-only",
       "reason": "README preview of the default window",
-      "bytes": 28723,
-      "sha256": "6d436a680b3098246b831aecba7a5e3fda3fc3084c73ccd1a058dfd517c47334"
+      "bytes": 23057,
+      "sha256": "801d5634148aa16c9ef6bc2ad08498d9d3be624643ac5809d033fbff0dd2dbcb"
     },
     {
       "path": "assets/screenshots/FreeView-preferences.png",
-      "source": "FreeView UI design baseline, real private Windows desktop, 2026-11-28",
+      "source": "FreeView native window on a private Windows desktop, 2026-11-29",
       "license": "GPL-3.0-only",
       "reason": "README preview of the Preferences window",
-      "bytes": 44943,
-      "sha256": "e05aabb4b8530e9d816bd64c9e6e52f56bc0d3290b943d2840cadd7bf27c2d68"
+      "bytes": 45438,
+      "sha256": "fe9ca8237832f31791fef9feb7aad57ad086c5f7fe947e0ad0456e558d1e90d9"
+    },
+    {
+      "path": "assets/screenshots/FreeView-lightbox.png",
+      "source": "FreeView native window with a project-created landscape fixture, private Windows desktop, 2026-11-29",
+      "license": "GPL-3.0-only",
+      "reason": "Design reference for on-demand image controls and thumbnail placement",
+      "bytes": 48786,
+      "sha256": "c4106cc67df7cb1788740cb5ff61efe2f038281d9f34eb9a4eec35f499dd91b1"
+    },
+    {
+      "path": "assets/screenshots/FreeView-preferences-dark.png",
+      "source": "FreeView native window with English and dark appearance selected in the test process, private Windows desktop, 2026-11-29",
+      "license": "GPL-3.0-only",
+      "reason": "Design reference for dark settings and original brand colors",
+      "bytes": 50409,
+      "sha256": "45b450c88fc7da21a8d53a5199d68ad0744691916ec808ae10fd67ebce457a08"
     }
   ]
 }

@@ -36,7 +36,7 @@ Go 和 nsgo 跟随官方最新稳定版。2026-11-26 核对：Go 1.27.4，nsgo v
 | `docs/` | 是 | 长期文档 |
 | `assets/branding/` | 是 | 品牌源图 |
 | `assets/icons/solar/` | 是 | 用到的 Solar Linear 图标原文件、许可和来源登记 |
-| `assets/screenshots/` | 是 | README 预览图；按二进制登记来源、许可和 SHA-256 |
+| `assets/screenshots/` | 是 | README 预览图与设计规范引用的实窗基准图；逐图登记来源、许可和 SHA-256 |
 | `tools/`、`tests/` | 是 | 图标生成、仓库检查、安装器构建、私有桌面测试工具和测试脚本 |
 | `.github/workflows/` | 是 | 只读检查；不接收发布密钥 |
 | `references/`、`third_party/` | 是 | 二进制登记、来源与许可记录 |
@@ -48,7 +48,7 @@ Go 和 nsgo 跟随官方最新稳定版。2026-11-26 核对：Go 1.27.4，nsgo v
 
 品牌源图是 `assets/branding/FreeView_logo.png`，与用户原有的 `dist/FreeView_logo.png` 字节一致。`nsgo build` 从源图生成应用和安装器图标；`tools/generate_icons.py` 另外生成多尺寸 PNG/ICO/ICNS 到 `dist/icons/`。
 
-README 预览图放在 `assets/screenshots/`，只使用 FreeView 的默认窗口和设置窗口截图。修改界面后重新截图，并更新二进制登记。
+README 预览图和界面设计基准图放在 `assets/screenshots/`，只保留长期文档实际引用的 FreeView 窗口截图。看图示例使用项目自制图片。修改对应页面后重新截图并更新二进制登记；其余验收截图不入库。
 
 ## 检查
 

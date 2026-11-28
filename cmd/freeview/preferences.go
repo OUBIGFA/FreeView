@@ -89,9 +89,9 @@ func openPreferences(v *viewer) {
 }
 
 const (
-	prefsSidebarWidth = 216
+	prefsSidebarWidth = 200
 	prefsPageMargin   = 32
-	prefsPageWidth    = 760
+	prefsPageWidth    = 704
 )
 
 type preferences struct{ v *viewer }
@@ -122,9 +122,16 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	catalog := core.Untracked(cx, func() []ui.SettingsCategory { return p.categories(cx) })
 	var nav []ui.SidebarItem
 	for _, c := range catalog {
+		label := ui.Text(c.Title, textBody, ui.Regular, colors.Text)
+		label.StyleFunc = func() core.Style {
+			if category.Get() == c.ID && strings.TrimSpace(query.Get()) == "" {
+				return core.Style{Color: colors.Text(), FontWeight: ui.Semibold}
+			}
+			return core.Style{Color: colors.Text()}
+		}
 		nav = append(nav, ui.SidebarItem{ID: c.ID, Text: c.Title, TestID: "settings-nav-" + c.ID,
 			Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(40)},
-				Children: []core.Node{ui.Icon(c.Icon, 20, colors.Muted), ui.Text(c.Title, textBody, ui.Regular, colors.Text)}}})
+				Children: []core.Node{ui.Icon(c.Icon, 20, colors.Muted), label}}})
 	}
 	current := func() ui.SettingsCategory {
 		for _, c := range catalog {
@@ -141,7 +148,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 		return current().Title
 	}, textHeading, ui.Semibold, colors.Text)
 	headingText.Role, headingText.MaxLines = core.RoleHeader, 1
-	headingText.Style.LineHeight = 32
+	headingText.Style.LineHeight = 36
 	heading := prefsColumn(core.View{Style: core.Style{Padding: core.Edges{Top: 32, Bottom: 24}}, Children: []core.Node{headingText}})
 	heading.Style.FlexShrink = 0
 	page := core.Dynamic(func(cx *core.Scope) core.Node {
@@ -217,7 +224,7 @@ func prefsRows(cx *core.Scope, categories []ui.SettingsCategory, searching bool)
 				title := ui.Text(item.Title, textBody, ui.Regular, colors.Text)
 				title.Style.LineHeight = 20
 				if item.Leading != nil {
-					title.Style.FontSize, title.Style.FontWeight = textHeading, ui.Semibold
+					title.Style.FontSize, title.Style.FontWeight, title.Style.LineHeight = textHeading, ui.Semibold, 36
 				}
 				labels := []core.Node{title}
 				if item.Description != "" {

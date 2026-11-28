@@ -97,6 +97,9 @@ type viewer struct {
 	slideshow *core.Signal[bool]
 	message   *core.Signal[string]
 	topHover  *core.Signal[bool]
+	dockHover *core.Signal[bool]
+	dockFocus *core.Signal[bool]
+	dockRefs  map[settings.Action]*core.Ref
 	menuOpen  *core.Signal[bool]
 	menuAt    *core.Signal[core.Point]
 
@@ -151,6 +154,8 @@ func newViewer(cx *core.Scope) *viewer {
 	v.slideshow = core.NewSignal(cx, false)
 	v.message = core.NewSignal(cx, "")
 	v.topHover = core.NewSignal(cx, false)
+	v.dockHover = core.NewSignal(cx, false)
+	v.dockFocus = core.NewSignal(cx, false)
 	v.menuOpen = core.NewSignal(cx, false)
 	v.menuAt = core.NewSignal(cx, core.Point{})
 	v.initExtras(cx)
@@ -299,18 +304,6 @@ func (v *viewer) hoverTop(over bool) {
 	})
 }
 
-// infoText describes the shown image for the information overlay.
-func (v *viewer) infoText() string {
-	img := v.img.Get()
-	if img.item.Name == "" {
-		return ""
-	}
-	return img.item.Name + "\n" + v.positionText() + "   " +
-		strconv.Itoa(img.pic.Width) + " × " + strconv.Itoa(img.pic.Height) + "   " +
-		locales.InfoZoom(v.cx, strconv.Itoa(int(math.Round(v.currentScale()*100)))) + "   " +
-		formatBytes(img.item.Size) + "   " + img.pic.Format + v.detailsText()
-}
-
 func formatBytes(n int64) string {
 	switch {
 	case n >= 1<<20:
@@ -355,13 +348,13 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 		return overlayStyle().Merge(core.Style{PointerEvents: core.PointerEventsNone}).Merge(extra)
 	}
 	return core.View{
-		TestID: "viewport",
+		TestID: "viewport", NoFocus: true,
 		StyleFunc: func() core.Style {
 			return core.Style{FlexGrow: 1, FlexShrink: 1, Overflow: core.Hidden, Background: core.RGB(viewportColor)}
 		},
 		OnLayout:      func(b core.Bounds) { v.viewport.Set(b.Size) },
-		OnMouseMove:   func(e core.MouseEvent) { v.pointer = e.Position; v.updateHand(); v.hoverStrip(e.Position) },
-		OnMouseLeave:  func(core.MouseEvent) { v.extras.stripOn.Set(false) },
+		OnMouseMove:   func(e core.MouseEvent) { v.pointer = e.Position; v.updateHand(); v.hoverBottom(e.Position) },
+		OnMouseLeave:  func(core.MouseEvent) { v.dockHover.Set(false); v.extras.stripOn.Set(false) },
 		OnWheel:       v.wheel,
 		OnPan:         v.pan,
 		OnPressDown:   func(e core.PressEvent) { v.downAt = e.Position },
@@ -381,8 +374,9 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 			v.imageView(0),
 			v.imageView(1),
 			v.smoothView(),
-			core.Show{When: func() bool { return v.navShown() && !v.img.Get().src.Empty() }, Then: v.navigator},
-			core.Show{When: func() bool { return v.cfg.Get().Filmstrip && v.extras.stripOn.Get() && v.cat != nil }, Then: v.filmstrip},
+			core.Show{When: v.hasDock, Then: v.lightboxDock},
+			core.Show{When: func() bool { return !v.extras.renaming.Get() && v.navShown() && !v.img.Get().src.Empty() }, Then: v.navigator},
+			core.Show{When: v.stripVisible, Then: v.filmstrip},
 			core.Show{When: func() bool { return v.extras.renaming.Get() && v.img.Get().item.Path != "" }, Then: v.renameBox},
 			// Without a title bar, a strip as tall as the hidden one moves the
 			// window: Windows drags it, maximizes it on a double click and
@@ -417,12 +411,8 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 				},
 			},
 			core.Show{
-				When: func() bool { return v.info.Get() && v.img.Get().item.Name != "" },
-				Then: func(cx *core.Scope) core.Node {
-					return core.Scroll{TestID: "info-panel", Style: core.Style{Position: core.Absolute, Left: core.Pt(16), Top: core.Pt(48),
-						MaxWidth: core.Pct(72), MaxHeight: core.Pct(64), CornerRadius: radiusPanel},
-						Children: []core.Node{core.Text{TestID: "info", ContentFunc: v.infoText, Style: overlayText(core.Style{MaxWidth: core.Pct(100)})}}}
-				},
+				When: func() bool { return !v.extras.renaming.Get() && v.info.Get() && v.img.Get().item.Name != "" },
+				Then: v.infoPanel,
 			},
 			core.Show{
 				When: func() bool {
@@ -457,7 +447,7 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 				},
 			},
 			core.Show{
-				When: func() bool { return v.message.Get() != "" },
+				When: func() bool { return v.message.Get() != "" && !v.extras.renaming.Get() },
 				Then: func(cx *core.Scope) core.Node {
 					return core.View{StyleFunc: func() core.Style {
 						return core.Style{Position: core.Absolute, Left: core.Pt(16), Right: core.Pt(16), Bottom: core.Pt(v.bottomOverlayInset()), AlignItems: core.AlignCenter, PointerEvents: core.PointerEventsNone}
@@ -490,14 +480,17 @@ func (v *viewer) renderEmpty(cx *core.Scope) core.Node {
 	cx.SetSubtreeAppearance(core.AppearanceDark)
 	return core.View{TestID: "empty",
 		Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Top: core.Pt(0), Bottom: core.Pt(0),
-			Padding: core.All(32), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 24},
+			Padding: core.All(24), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 20},
 		Children: []core.Node{
-			ui.Icon(solar.Gallery, 48, ui.Fixed(core.RGB(overlayMutedColor))),
-			core.Text{Content: locales.EmptyTitle(cx), Style: core.Style{Color: core.RGB(overlayTextColor),
-				FontSize: textHeading, FontWeight: ui.Semibold, LineHeight: 32, TextAlign: core.TextAlignCenter, MaxWidth: core.Pct(100)}},
+			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
+				ui.Icon(solar.Gallery, 32, ui.Fixed(core.RGB(overlayTextColor))),
+				core.Text{Content: locales.AppName(cx), Role: core.RoleHeader, Style: core.Style{Color: core.RGB(overlayTextColor), FontSize: textHeading, FontWeight: ui.Semibold, LineHeight: 36}},
+			}},
+			core.Text{Content: locales.EmptyTitle(cx), Style: core.Style{Color: core.RGB(overlayMutedColor),
+				FontSize: textBody, LineHeight: 20, TextAlign: core.TextAlignCenter, MaxWidth: core.Pct(100)}},
 			core.View{Style: core.Style{Direction: core.Row, Gap: 12}, Children: []core.Node{
 				ui.Button{Text: locales.OpenButton(cx), TestID: "open", OnPress: v.pick, Icon: solar.FolderOpen,
-					TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle().Merge(core.Style{MinWidth: core.Pt(120)})},
+					TextStyle: core.Style{FontSize: textBody}, Style: darkPrimaryStyle().Merge(core.Style{MinWidth: core.Pt(120)})},
 				ui.Button{Text: locales.PrefsTitle(cx), TestID: "empty-settings", Variant: ui.ButtonGhost,
 					TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(), OnPress: func() { openPreferences(v) }},
 			}},

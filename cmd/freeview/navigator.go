@@ -100,7 +100,7 @@ func (v *viewer) navigator(cx *core.Scope) core.Node {
 			nw, nh, _, _, _, _, _ := v.navGeometry()
 			return core.Style{Position: core.Absolute, Right: core.Pt(16), Bottom: core.Pt(v.bottomOverlayInset()),
 				Width: core.Pt(core.Points(nw)), Height: core.Pt(core.Points(nh)), Overflow: core.Hidden,
-				Background: core.RGBA(overlayColor, 0.96), CornerRadius: radiusControl, BorderWidth: 1, BorderColor: core.RGB(0x666666)}
+				Background: core.RGBA(overlayColor, 0.96), CornerRadius: radiusControl, BorderWidth: 1, BorderColor: core.RGB(overlayBorder)}
 		},
 		OnPressDown: func(ev core.PressEvent) { v.navigate(ev.Position) },
 		OnPan:       func(ev core.PanEvent) { v.navigate(ev.Position) },

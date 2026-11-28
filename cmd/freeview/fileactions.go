@@ -245,8 +245,10 @@ func (v *viewer) renameBox(cx *core.Scope) core.Node {
 			return core.Style{Position: core.Absolute, Left: core.Pt(16), Right: core.Pt(16), Bottom: core.Pt(v.bottomOverlayInset()), AlignItems: core.AlignCenter}
 		},
 		Children: []core.Node{core.View{
-			Style: core.Style{Background: core.RGBA(overlayColor, 0.98), BorderWidth: 1, BorderColor: core.RGB(0x666666),
-				CornerRadius: 16, BorderCurve: core.BorderCurveContinuous, Padding: core.All(24), Gap: 12, Width: core.Pct(100), MaxWidth: core.Pt(460)},
+			StyleFunc: func() core.Style {
+				return panelStyle().Merge(core.Style{CornerRadius: 16, Padding: core.All(pick[core.Points](v.compactPanels(), 16, 24)),
+					Gap: pick[core.Points](v.compactPanels(), 8, 12), Width: core.Pct(100), MaxWidth: core.Pt(460)})
+			},
 			Children: []core.Node{
 				ui.Text(locales.ActionRename(cx), textTitle, ui.Semibold, ui.ColorsOf(cx).Text),
 				core.Text{Content: locales.RenameHint(cx, filepath.Ext(path)), Style: core.Style{Color: core.RGB(overlayMutedColor), FontSize: textSmall, LineHeight: 20}},
@@ -254,7 +256,7 @@ func (v *viewer) renameBox(cx *core.Scope) core.Node {
 					Style: core.Style{FontSize: textBody, Height: core.Pt(controlHeight), CornerRadius: radiusControl}},
 				core.View{Style: core.Style{Direction: core.Row, JustifyContent: core.JustifyEnd, Gap: 8}, Children: []core.Node{
 					ui.Button{Text: locales.Cancel(cx), Variant: ui.ButtonGhost, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, TestID: "rename-cancel", OnPress: func() { v.extras.renaming.Set(false) }},
-					ui.Button{Text: locales.UpdateOk(cx), Variant: ui.ButtonPrimary, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, TestID: "rename-confirm", OnPress: func() { v.rename(draft.Get()) }},
+					ui.Button{Text: locales.UpdateOk(cx), Variant: ui.ButtonPrimary, Style: darkPrimaryStyle(), TextStyle: core.Style{FontSize: textBody}, TestID: "rename-confirm", OnPress: func() { v.rename(draft.Get()) }},
 				}},
 			}}}}
 }

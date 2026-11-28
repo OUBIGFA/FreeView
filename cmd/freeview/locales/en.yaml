@@ -1,4 +1,6 @@
 appName: FreeView
+viewTools: Image controls
+infoCapture: Capture details
 emptyTitle: Drop an image, folder or archive here
 emptyHint: "Or press Ctrl+O to open one, or P for preferences"
 openButton: Open…

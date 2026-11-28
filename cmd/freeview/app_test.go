@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"image"
+	"image/color"
 	"image/png"
 	"net/url"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/OUBIGFA/FreeView/assets/branding"
 	"github.com/OUBIGFA/FreeView/assets/icons/solar"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/settings"
@@ -64,6 +66,21 @@ func loadImages(app *nsgotest.App) {
 	}
 }
 
+func infoContents(app *nsgotest.App) string {
+	var lines []string
+	var collect func(*nsgotest.View)
+	collect = func(view *nsgotest.View) {
+		if view.Text != "" {
+			lines = append(lines, view.Text)
+		}
+		for _, child := range view.Children {
+			collect(child)
+		}
+	}
+	collect(app.Find("id:info"))
+	return strings.Join(lines, "\n")
+}
+
 // waitInfo waits for the information overlay to hold want, as the
 // images to show decode.
 func waitInfo(t *testing.T, app *nsgotest.App, want string) string {
@@ -74,7 +91,7 @@ func waitInfo(t *testing.T, app *nsgotest.App, want string) string {
 		if !app.Exists("id:info") {
 			return false
 		}
-		got = app.Find("id:info").Text
+		got = infoContents(app)
 		return strings.Contains(got, want)
 	})
 	if !strings.Contains(got, want) {
@@ -134,13 +151,13 @@ func TestKeepsTheImageUntilTheNextDecodes(t *testing.T) {
 	// Long enough for b2.png to be read, never decoded.
 	time.Sleep(200 * time.Millisecond)
 	app.Settle()
-	if got := app.Find("id:info").Text; !strings.Contains(got, "b1.png") {
+	if got := infoContents(app); !strings.Contains(got, "b1.png") {
 		t.Fatalf("info = %q before b2.png decoded, want b1.png still shown", got)
 	}
 	waitInfo(t, app, "b2.png\n2 / 2")
 	// Back to b1.png, which the other view holds decoded: at once.
 	app.Key("left")
-	app.WaitUntil(5*time.Second, func() bool { return strings.Contains(app.Find("id:info").Text, "b1.png") })
+	app.WaitUntil(5*time.Second, func() bool { return strings.Contains(infoContents(app), "b1.png") })
 }
 
 func TestOpensAnArchiveLikeAFolder(t *testing.T) {
@@ -328,8 +345,14 @@ func TestRemembersTheFrameBeforeMaximizing(t *testing.T) {
 
 // The About page shows the logo and sends each link to the browser.
 func TestAboutPage(t *testing.T) {
-	if logoPixels() == nil {
-		t.Fatal("the embedded logo does not decode")
+	mark := logoPixels()
+	source, err := png.Decode(bytes.NewReader(branding.Logo))
+	if err != nil || mark == nil {
+		t.Fatalf("cannot read the brand mark: %v", err)
+	}
+	want := color.RGBAModel.Convert(source.At(source.Bounds().Dx()/2, source.Bounds().Dy()/8))
+	if got := mark.RGBAAt(mark.Bounds().Dx()/2, mark.Bounds().Dy()/8); got != want {
+		t.Fatalf("About recolored the brand mark: got %v, source %v", got, want)
 	}
 	t.Setenv("AppData", t.TempDir())
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node { return preferences{v: newViewer(cx)}.Render(cx) },
