@@ -28,6 +28,18 @@ func noShell(err error) bool {
 	return false
 }
 
+// A shell without an image handler may return a file-type icon. That is
+// not a preview of the image and must be reported as unavailable.
+func TestFileWithoutThumbnailDoesNotReturnIcon(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "not-an-image.txt")
+	if err := os.WriteFile(path, []byte("not image data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if img, err := File(path, 96); err == nil || img != nil {
+		t.Fatal("file-type icon was returned as an image thumbnail")
+	}
+}
+
 func TestFilePNG(t *testing.T) {
 	// Mostly orange, with a small blue square, 600×300.
 	img := image.NewRGBA(image.Rect(0, 0, 600, 300))

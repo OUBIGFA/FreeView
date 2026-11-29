@@ -46,10 +46,12 @@ const (
 	// expect a single-threaded apartment.
 	coinitApartment = 0x2 | 0x4
 	rpcEChangedMode = 0x80010106
-	// SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK: keep the aspect ratio, and
+	// SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK | SIIGBF_THUMBNAILONLY:
+	// never substitute a file-type icon when no thumbnail handler exists;
+	// the caller can then use its image decoder. Keep the aspect ratio and
 	// accept a larger cached thumbnail rather than have the shell scale one
 	// to the exact size; it is scaled down here with a better filter.
-	siigbfFlags  = 0x0 | 0x1
+	siigbfFlags  = 0x0 | 0x1 | 0x8
 	biRGB        = 0
 	dibRGBColors = 0
 	// maxSize bounds the requested size, and four times it the bitmap the
