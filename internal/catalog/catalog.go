@@ -38,6 +38,9 @@ var archiveExts = []string{".zip", ".cbz", ".rar", ".cbr", ".7z", ".cb7", ".tar"
 // ImageExtensions returns the image file extensions, with their dots.
 func ImageExtensions() []string { return slices.Clone(imageExts) }
 
+// DesignExtensions are additional preview formats, listed only after opt-in.
+func DesignExtensions() []string { return []string{".ai", ".eps", ".pdf"} }
+
 // ArchiveExtensions returns the archive file extensions, with their dots.
 func ArchiveExtensions() []string { return slices.Clone(archiveExts) }
 
@@ -64,8 +67,13 @@ type Item struct {
 
 // Order says how a catalog is sorted.
 type Order struct {
-	By         string // "name", "modified" or "size"
-	Descending bool
+	By             string // "name", "modified" or "size"
+	Descending     bool
+	DesignPreviews bool
+}
+
+func (o Order) accepts(name string) bool {
+	return IsImage(name) || o.DesignPreviews && slices.Contains(DesignExtensions(), strings.ToLower(filepath.Ext(name)))
 }
 
 // Catalog is the images of one folder or archive.
@@ -97,7 +105,7 @@ func Open(ctx context.Context, target string, order Order) (*Catalog, int, error
 	case IsArchive(target):
 		c, err := openArchive(ctx, target, order)
 		return c, 0, err
-	case IsImage(target):
+	case order.accepts(target):
 		c, err := openDir(filepath.Dir(target), order)
 		if err != nil {
 			return nil, 0, err
@@ -117,7 +125,7 @@ func openDir(dir string, order Order) (*Catalog, error) {
 	}
 	c := &Catalog{Dir: dir}
 	for _, e := range entries {
-		if e.IsDir() || !IsImage(e.Name()) {
+		if e.IsDir() || !order.accepts(e.Name()) {
 			continue
 		}
 		info, err := e.Info()
@@ -140,7 +148,7 @@ func openArchive(ctx context.Context, file string, order Order) (*Catalog, error
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || !IsImage(p) {
+		if d.IsDir() || !order.accepts(p) {
 			return nil
 		}
 		info, err := d.Info()

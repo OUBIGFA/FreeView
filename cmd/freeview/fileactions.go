@@ -318,6 +318,9 @@ func (v *viewer) currentFile() string {
 
 func (v *viewer) pick() {
 	types := append(catalog.ImageExtensions(), catalog.ArchiveExtensions()...)
+	if v.cfg.Get().DesignPreviews {
+		types = append(types, catalog.DesignExtensions()...)
+	}
 	start := ""
 	if v.cat != nil {
 		start = v.cat.Dir

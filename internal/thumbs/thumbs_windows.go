@@ -131,6 +131,10 @@ func File(path string, size int) (*image.RGBA, error) {
 
 // pixels copies the bitmap hbm into premultiplied RGBA.
 func pixels(hbm uintptr) (*image.RGBA, error) {
+	return bitmapPixels(hbm, false)
+}
+
+func bitmapPixels(hbm uintptr, knownAlpha bool) (*image.RGBA, error) {
 	var bm struct { // BITMAP
 		typ, width, height, widthBytes int32
 		planes, bitsPixel              uint16
@@ -167,7 +171,7 @@ func pixels(hbm uintptr) (*image.RGBA, error) {
 	}
 	// The shell's bitmap is premultiplied BGRA, as AlphaBlend wants, but
 	// opaque images often come with alpha all zero: those are opaque.
-	opaque := true
+	opaque := !knownAlpha
 	for i := 3; i < len(img.Pix); i += 4 {
 		if img.Pix[i] != 0 {
 			opaque = false

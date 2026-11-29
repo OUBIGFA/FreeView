@@ -103,6 +103,8 @@ The window has no title bar by default. To move the window, drag anywhere in it.
 - Images inside archives cannot be deleted, renamed, or moved.
 - Very large animations (all frames exceeding half of the available cache) cannot be stepped through. GIF and WebP keep normal playback; APNG keeps its still preview and shows a message.
 - PSD/PSB files need a saved merged image. Enable Photoshop's "Maximize Compatibility" when saving them.
+- Enable "Preview design files in FreeView" in Preferences → Files to browse AI, EPS and PDF first-page previews in folders and archives. This is off by default; preview dimensions are not the original document resolution.
+- On the same page, optionally install Explorer thumbnails and previews for AI, PSD, PSB, EPS, SVG and PDF (PDF thumbnails only). Deselect formats already handled by another provider. Use the separate Ghostscript install button for EPS and older AI files without embedded previews. You choose whether to install these components and uninstall them separately from FreeView.
 - Photo details depend on what the image contains. FreeView currently reads them from JPEG, TIFF, PNG, WebP, and some RAW files. Long AI prompts show a preview; select "Copy full prompt" to get the complete text.
 - AVIF and RAW photos need a Windows extension from the Microsoft Store. If the extension is missing, FreeView tells you which one to install:
   - AVIF: AV1 Video Extension.

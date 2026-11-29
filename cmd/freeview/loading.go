@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
+	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/picture"
 )
 
@@ -22,7 +24,14 @@ func (v *viewer) open(target string) {
 	v.openSeq++
 	seq := v.openSeq
 	cfg := v.cfg.Get()
-	order := catalog.Order{By: string(cfg.Sort), Descending: cfg.SortDescending}
+	if !cfg.DesignPreviews && designpreview.Supports(target) && !catalog.IsImage(target) {
+		v.pendingDesign = target
+		v.openErr.Set(locales.DesignDisabled(v.cx))
+		v.reveal()
+		return
+	}
+	v.pendingDesign = ""
+	order := catalog.Order{By: string(cfg.Sort), Descending: cfg.SortDescending, DesignPreviews: cfg.DesignPreviews}
 	go func() {
 		cat, i, err := catalog.Open(context.Background(), target, order)
 		v.cx.Post(func() {
@@ -123,8 +132,9 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 	job := &pictureRead{cancel: cancel, selection: selection}
 	v.reads[item.Path] = job
 	cat := v.cat
+	design := v.cfg.Get().DesignPreviews
 	v.stats.reads++
-	go func() {
+	load := func() {
 		defer cancel()
 		select {
 		case v.readSlots <- struct{}{}:
@@ -135,7 +145,7 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 		if ctx.Err() != nil {
 			return
 		}
-		pic, err := readPicture(cat, item)
+		pic, err := readPictureWithDesign(ctx, cat, item, design)
 		v.cx.Post(func() {
 			if cat != v.cat || v.reads[item.Path] != job {
 				return
@@ -149,15 +159,41 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 				v.prefetch(v.index.Get())
 			}
 		})
-	}()
+	}
+	if design && designpreview.Supports(item.Name) {
+		// New document renders share the two low-priority enhancement workers;
+		// existing ordinary-image reads never wait for their process startup.
+		background(ctx, load)
+	} else {
+		go load()
+	}
 }
 
 func readPicture(cat *catalog.Catalog, item catalog.Item) (picture.Picture, error) {
+	return readPictureWithDesign(context.Background(), cat, item, false)
+}
+
+func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catalog.Item, enabled bool) (picture.Picture, error) {
 	data, err := cat.Read(item)
 	if err != nil {
 		return picture.Picture{}, err
 	}
-	return picture.Load(data, item.Name)
+	// PSD/PSB retain full-image decoding; the upstream preview is a
+	// fallback, so opting in cannot replace a good original with a thumbnail.
+	if !enabled || !designpreview.Supports(item.Name) {
+		return picture.Load(data, item.Name)
+	}
+	// SVG uses resvg when enabled, including text that the native viewer omits.
+	if catalog.IsImage(item.Name) && !strings.EqualFold(filepath.Ext(item.Name), ".svg") {
+		if pic, err := picture.Load(data, item.Name); err == nil {
+			return pic, nil
+		}
+	}
+	img, err := renderDesign(ctx, data, 2048)
+	if err != nil {
+		return picture.Picture{}, err
+	}
+	return picture.Picture{Pixels: img, Width: img.Bounds().Dx(), Height: img.Bounds().Dy(), Format: filepath.Ext(item.Name)[1:], Orientation: 1, Preview: true}, nil
 }
 
 // prefetch reads the images on either side of i ahead of time, so moving

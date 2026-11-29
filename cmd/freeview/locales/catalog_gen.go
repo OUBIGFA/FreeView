@@ -72,6 +72,8 @@ var Parameters = map[string][]string{
 	"VideoSaveFailed":         {"error_"},
 	"LoadDecodeFailed":        {"error_"},
 	"InfoCache":               {"hits", "reads", "evictions"},
+	"DesignInstalled":         {"version", "formats"},
+	"DesignInstallFailed":     {"error_"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -109,6 +111,8 @@ type Translation struct {
 	VideoSaveFailed         func(error_ string) string
 	LoadDecodeFailed        func(error_ string) string
 	InfoCache               func(hits string, reads string, evictions string) string
+	DesignInstalled         func(version string, formats string) string
+	DesignInstallFailed     func(error_ string) string
 }
 
 var supplied = map[string]Translation{}
@@ -342,6 +346,21 @@ const (
 	textPrefsKeyboardAnimation
 	textPrefsResetTitle
 	textPrefsResetHint
+	textDesignComponents
+	textDesignEnable
+	textDesignEnableHint
+	textDesignDisabled
+	textDesignPreviewLabel
+	textDesignShell
+	textDesignShellHint
+	textDesignNotInstalled
+	textDesignChecking
+	textDesignWorking
+	textDesignInstallOrChange
+	textDesignRemove
+	textDesignGSInstalled
+	textDesignGSHint
+	textDesignGSInstall
 	numTexts
 )
 
@@ -575,6 +594,21 @@ var keyOfText = [numTexts]string{
 	"prefsKeyboardAnimation",
 	"prefsResetTitle",
 	"prefsResetHint",
+	"designComponents",
+	"designEnable",
+	"designEnableHint",
+	"designDisabled",
+	"designPreviewLabel",
+	"designShell",
+	"designShellHint",
+	"designNotInstalled",
+	"designChecking",
+	"designWorking",
+	"designInstallOrChange",
+	"designRemove",
+	"designGSInstalled",
+	"designGSHint",
+	"designGSInstall",
 }
 
 // textsEn are the messages without arguments in en.
@@ -805,7 +839,22 @@ var textsEn = i18n.NewTexts(""+
 	"File actions"+
 	"Animation and slideshow"+
 	"Restore all default settings?"+
-	"Custom mouse actions, shortcuts and other settings will be reset, window positions are kept",
+	"Custom mouse actions, shortcuts and other settings will be reset, window positions are kept"+
+	"Design files"+
+	"Preview design files in FreeView"+
+	"Preview AI, EPS, SVG and the first page of PDF; use embedded previews when PSD or PSB cannot be decoded"+
+	"Enable design file previews in Settings → Files to open this file"+
+	"Preview, dimensions refer to this preview"+
+	"Explorer thumbnails and preview pane"+
+	"Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView"+
+	"Not installed, Explorer integration is off"+
+	"Checking installed components…"+
+	"Downloading or waiting for the installer…"+
+	"Install or choose formats…"+
+	"Uninstall…"+
+	"Ghostscript is installed; restart Explorer preview hosts if they cached its absence"+
+	"Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately"+
+	"Install Ghostscript…",
 	[]uint16{
 		8,
 		14,
@@ -1034,6 +1083,21 @@ var textsEn = i18n.NewTexts(""+
 		23,
 		29,
 		91,
+		12,
+		32,
+		103,
+		67,
+		41,
+		36,
+		283,
+		42,
+		32,
+		43,
+		28,
+		12,
+		83,
+		148,
+		22,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
@@ -1264,7 +1328,22 @@ var textsZhHans = i18n.NewTexts(""+
 	"文件操作"+
 	"动图与幻灯片"+
 	"恢复所有默认设置？"+
-	"自定义的鼠标操作、快捷键和其他设置都将恢复默认，窗口位置不受影响",
+	"自定义的鼠标操作、快捷键和其他设置都将恢复默认，窗口位置不受影响"+
+	"设计文件"+
+	"在 FreeView 中预览设计文件"+
+	"预览 AI、EPS、SVG 和 PDF 首页；PSD 或 PSB 无法解码时尝试内嵌预览"+
+	"请在设置 → 文件中开启设计文件预览后打开此文件"+
+	"预览，尺寸为预览图尺寸"+
+	"资源管理器缩略图与预览窗格"+
+	"可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理"+
+	"尚未安装，资源管理器集成已关闭"+
+	"正在检查已安装组件…"+
+	"正在下载或等待安装器完成…"+
+	"安装或选择格式…"+
+	"卸载…"+
+	"已安装 Ghostscript；资源管理器若已缓存缺失状态，需要重新打开预览进程"+
+	"用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载"+
+	"安装 Ghostscript…",
 	[]uint16{
 		8,
 		12,
@@ -1493,6 +1572,21 @@ var textsZhHans = i18n.NewTexts(""+
 		18,
 		27,
 		96,
+		12,
+		34,
+		84,
+		68,
+		33,
+		39,
+		241,
+		45,
+		30,
+		39,
+		24,
+		9,
+		96,
+		107,
+		21,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1635,6 +1729,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.InfoCache != nil {
 		s.InfoCache = t.InfoCache
+	}
+	if t.DesignInstalled != nil {
+		s.DesignInstalled = t.DesignInstalled
+	}
+	if t.DesignInstallFailed != nil {
+		s.DesignInstallFailed = t.DesignInstallFailed
 	}
 	supplied[lang] = s
 	Catalog.Add(lang)
@@ -3901,3 +4001,156 @@ func PrefsResetHint(cx *core.Scope) string { return For(cx).PrefsResetHint() }
 
 // PrefsResetHint is the package's PrefsResetHint in the language of msgs.
 func (msgs Messages) PrefsResetHint() string { return msgs.text(textPrefsResetHint) }
+
+// DesignComponents says "Design files"
+// in the language the app shows under cx.
+func DesignComponents(cx *core.Scope) string { return For(cx).DesignComponents() }
+
+// DesignComponents is the package's DesignComponents in the language of msgs.
+func (msgs Messages) DesignComponents() string { return msgs.text(textDesignComponents) }
+
+// DesignEnable says "Preview design files in FreeView"
+// in the language the app shows under cx.
+func DesignEnable(cx *core.Scope) string { return For(cx).DesignEnable() }
+
+// DesignEnable is the package's DesignEnable in the language of msgs.
+func (msgs Messages) DesignEnable() string { return msgs.text(textDesignEnable) }
+
+// DesignEnableHint says "Preview AI, EPS, SVG and the first page of PDF; use embedded previews when PSD or PSB cannot be decoded"
+// in the language the app shows under cx.
+func DesignEnableHint(cx *core.Scope) string { return For(cx).DesignEnableHint() }
+
+// DesignEnableHint is the package's DesignEnableHint in the language of msgs.
+func (msgs Messages) DesignEnableHint() string { return msgs.text(textDesignEnableHint) }
+
+// DesignDisabled says "Enable design file previews in Settings → Files to open this file"
+// in the language the app shows under cx.
+func DesignDisabled(cx *core.Scope) string { return For(cx).DesignDisabled() }
+
+// DesignDisabled is the package's DesignDisabled in the language of msgs.
+func (msgs Messages) DesignDisabled() string { return msgs.text(textDesignDisabled) }
+
+// DesignPreviewLabel says "Preview, dimensions refer to this preview"
+// in the language the app shows under cx.
+func DesignPreviewLabel(cx *core.Scope) string { return For(cx).DesignPreviewLabel() }
+
+// DesignPreviewLabel is the package's DesignPreviewLabel in the language of msgs.
+func (msgs Messages) DesignPreviewLabel() string { return msgs.text(textDesignPreviewLabel) }
+
+// DesignShell says "Explorer thumbnails and preview pane"
+// in the language the app shows under cx.
+func DesignShell(cx *core.Scope) string { return For(cx).DesignShell() }
+
+// DesignShell is the package's DesignShell in the language of msgs.
+func (msgs Messages) DesignShell() string { return msgs.text(textDesignShell) }
+
+// DesignShellHint says "Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView"
+// in the language the app shows under cx.
+func DesignShellHint(cx *core.Scope) string { return For(cx).DesignShellHint() }
+
+// DesignShellHint is the package's DesignShellHint in the language of msgs.
+func (msgs Messages) DesignShellHint() string { return msgs.text(textDesignShellHint) }
+
+// DesignNotInstalled says "Not installed, Explorer integration is off"
+// in the language the app shows under cx.
+func DesignNotInstalled(cx *core.Scope) string { return For(cx).DesignNotInstalled() }
+
+// DesignNotInstalled is the package's DesignNotInstalled in the language of msgs.
+func (msgs Messages) DesignNotInstalled() string { return msgs.text(textDesignNotInstalled) }
+
+// DesignChecking says "Checking installed components…"
+// in the language the app shows under cx.
+func DesignChecking(cx *core.Scope) string { return For(cx).DesignChecking() }
+
+// DesignChecking is the package's DesignChecking in the language of msgs.
+func (msgs Messages) DesignChecking() string { return msgs.text(textDesignChecking) }
+
+// DesignInstalled says "Installed {version} · Formats: {formats}"
+// in the language the app shows under cx.
+func DesignInstalled(cx *core.Scope, version string, formats string) string {
+	return For(cx).DesignInstalled(version, formats)
+}
+
+// DesignInstalled is the package's DesignInstalled in the language of msgs.
+func (msgs Messages) DesignInstalled(version string, formats string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DesignInstalled(version, formats))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DesignInstalled; f != nil {
+			return f(version, formats)
+		}
+		switch lang {
+		case "", "en":
+			return "Installed " + msgs.arg(version) + " · Formats: " + msgs.arg(formats)
+		case "zh-Hans":
+			return "已安装 " + version + " · 格式：" + formats
+		}
+	}
+}
+
+// DesignWorking says "Downloading or waiting for the installer…"
+// in the language the app shows under cx.
+func DesignWorking(cx *core.Scope) string { return For(cx).DesignWorking() }
+
+// DesignWorking is the package's DesignWorking in the language of msgs.
+func (msgs Messages) DesignWorking() string { return msgs.text(textDesignWorking) }
+
+// DesignInstallOrChange says "Install or choose formats…"
+// in the language the app shows under cx.
+func DesignInstallOrChange(cx *core.Scope) string { return For(cx).DesignInstallOrChange() }
+
+// DesignInstallOrChange is the package's DesignInstallOrChange in the language of msgs.
+func (msgs Messages) DesignInstallOrChange() string { return msgs.text(textDesignInstallOrChange) }
+
+// DesignRemove says "Uninstall…"
+// in the language the app shows under cx.
+func DesignRemove(cx *core.Scope) string { return For(cx).DesignRemove() }
+
+// DesignRemove is the package's DesignRemove in the language of msgs.
+func (msgs Messages) DesignRemove() string { return msgs.text(textDesignRemove) }
+
+// DesignInstallFailed says "Component operation failed: {error}"
+// in the language the app shows under cx.
+func DesignInstallFailed(cx *core.Scope, error_ string) string {
+	return For(cx).DesignInstallFailed(error_)
+}
+
+// DesignInstallFailed is the package's DesignInstallFailed in the language of msgs.
+func (msgs Messages) DesignInstallFailed(error_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DesignInstallFailed(error_))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DesignInstallFailed; f != nil {
+			return f(error_)
+		}
+		switch lang {
+		case "", "en":
+			return "Component operation failed: " + msgs.arg(error_)
+		case "zh-Hans":
+			return "组件操作失败：" + error_
+		}
+	}
+}
+
+// DesignGSInstalled says "Ghostscript is installed; restart Explorer preview hosts if they cached its absence"
+// in the language the app shows under cx.
+func DesignGSInstalled(cx *core.Scope) string { return For(cx).DesignGSInstalled() }
+
+// DesignGSInstalled is the package's DesignGSInstalled in the language of msgs.
+func (msgs Messages) DesignGSInstalled() string { return msgs.text(textDesignGSInstalled) }
+
+// DesignGSHint says "Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately"
+// in the language the app shows under cx.
+func DesignGSHint(cx *core.Scope) string { return For(cx).DesignGSHint() }
+
+// DesignGSHint is the package's DesignGSHint in the language of msgs.
+func (msgs Messages) DesignGSHint() string { return msgs.text(textDesignGSHint) }
+
+// DesignGSInstall says "Install Ghostscript…"
+// in the language the app shows under cx.
+func DesignGSInstall(cx *core.Scope) string { return For(cx).DesignGSInstall() }
+
+// DesignGSInstall is the package's DesignGSInstall in the language of msgs.
+func (msgs Messages) DesignGSInstall() string { return msgs.text(textDesignGSInstall) }

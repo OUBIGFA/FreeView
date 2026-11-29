@@ -254,3 +254,20 @@ prefsKeyboardFiles: 文件操作
 prefsKeyboardAnimation: 动图与幻灯片
 prefsResetTitle: 恢复所有默认设置？
 prefsResetHint: 自定义的鼠标操作、快捷键和其他设置都将恢复默认，窗口位置不受影响
+designComponents: 设计文件
+designEnable: 在 FreeView 中预览设计文件
+designEnableHint: 预览 AI、EPS、SVG 和 PDF 首页；PSD 或 PSB 无法解码时尝试内嵌预览
+designDisabled: 请在设置 → 文件中开启设计文件预览后打开此文件
+designPreviewLabel: 预览，尺寸为预览图尺寸
+designShell: 资源管理器缩略图与预览窗格
+designShellHint: 可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理
+designNotInstalled: 尚未安装，资源管理器集成已关闭
+designChecking: 正在检查已安装组件…
+designInstalled: "已安装 {version} · 格式：{formats}"
+designWorking: 正在下载或等待安装器完成…
+designInstallOrChange: 安装或选择格式…
+designRemove: 卸载…
+designInstallFailed: "组件操作失败：{error}"
+designGSInstalled: 已安装 Ghostscript；资源管理器若已缓存缺失状态，需要重新打开预览进程
+designGSHint: 用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载
+designGSInstall: 安装 Ghostscript…

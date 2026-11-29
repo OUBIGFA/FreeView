@@ -39,8 +39,9 @@ import (
 // Picture is an image ready to hand to nsgo: either its encoded Data or
 // decoded Pixels, never both.
 type Picture struct {
-	Data   []byte
-	Pixels *image.RGBA
+	Preview bool // design-file preview pixels, not the original document dimensions
+	Data    []byte
+	Pixels  *image.RGBA
 	// Width and Height are the stored pixel size, before Orientation.
 	Width, Height int
 	Format        string

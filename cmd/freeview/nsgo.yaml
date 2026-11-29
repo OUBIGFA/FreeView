@@ -26,6 +26,9 @@ file_types:
   - name: Comic archive
     extensions: [zip, cbz, rar, cbr, 7z, cb7, tar, cbt]
     role: viewer
+  - name: Design preview
+    extensions: [ai, eps, pdf]
+    role: viewer
 
 release:
   github: OUBIGFA/FreeView

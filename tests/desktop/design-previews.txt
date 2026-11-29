@@ -1,0 +1,28 @@
+# Private-desktop acceptance with fresh APPDATA, multiple_windows: true
+# Start with an AI/PDF path and design_previews absent
+sleep 900
+shot design-disabled.png
+post 0x100 0x50 0x00190001
+post 0x101 0x50 0xC0190001
+sleep 500
+other true
+omouse 0x201 1 70 236
+omouse 0x202 0 70 236
+sleep 400
+oshot design-settings-off.png
+responsive other
+# The app switch only, never a component installation button
+omouse 0x201 1 952 158
+omouse 0x202 0 952 158
+sleep 1800
+oshot design-settings-on.png
+shot design-preview.png
+frame other 150 100 836 599
+sleep 400
+oshot design-settings-minimum.png
+responsive main
+responsive other
+opost 0x10 0 0
+post 0x10 0 0
+sleep 500
+alive false

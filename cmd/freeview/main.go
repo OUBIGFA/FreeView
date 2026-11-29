@@ -5,6 +5,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"runtime/debug"
 	"strconv"
@@ -15,10 +16,18 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 
 	_ "github.com/OUBIGFA/FreeView/cmd/freeview/locales"
+	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == designpreview.WorkerArg {
+		if err := designpreview.Worker(os.Args[2:], os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	// Collect at half the default heap growth: decoding a photo makes
 	// garbage several times its pixels, and at the default the heap grew
 	// about 100 MB further while browsing 24 MP JPEGs, at no measurable

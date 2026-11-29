@@ -68,6 +68,15 @@ ICO、DDS、JPEG XR、HEIF/HEIC、AVIF、JPEG XL 和相机 RAW 由 Windows 映�
 
 ## 随安装包分发
 
+### ai-psd-thumbnails
+
+- 固定 [v0.4.0](https://github.com/teexiii/ai-psd-thumbnails/releases/tag/v0.4.0)，提交 `aa6b90003f72866083442ceef07be1b8c7f0302e`，MIT，Copyright (c) 2026 Tam L (teexiii)
+- 按[组件清单](../internal/designpreview/components.json)校验原版 MSI，再只读提取原版 `thumb_viewer.dll` 和 PDFium 148.0.7763.0；下载、提取、缓存和二进制均不入库。`tools/prepare_design_preview.py` 可复现提取，不执行系统安装
+- DLL 不修改；FreeView 子进程直接调用其 COM 接口。`internal/designpreview/legacy_ai.go` 从同一提交的 `crates/core/src/ai.rs::extract_ai_thumbnail` 移植，用于补齐发布版 COM 未分派到的旧 AI 内嵌预览路径；改为 Go JPEG 解码并限制像素预算
+- [上游与 PDFium 许可](licenses/ai-psd-thumbnails-pdfium.txt)、[Rust 依赖许可](licenses/ai-psd-thumbnails-rust.txt)由 `tools/design_preview_notices.py` 从固定来源汇总，保留原始署名。Rust 包按上游 Cargo.lock 校验，清单包含跨平台及开发依赖的超集；缺少许可正文的包从其固定源码提交补取，simd_helpers 使用作者明确追溯到 0.1.0 的 MIT 声明
+- 这些许可随 `EMBEDDED_COMPONENT_NOTICES.txt` 分发；安装器携带原版 MSI、DLL，默认不注册资源管理器扩展。MSI 与 Ghostscript 均由用户独立安装和卸载
+- Ghostscript 10.08.0（AGPL-3.0）只提供官方下载与安装入口，不随 FreeView 分发；下载后按清单中的官方 Release SHA-256 验证。测试仅从官方安装器提取可执行文件到临时目录，没有在开发机安装
+
 - 安装器会在程序目录写入 `LICENSE.txt`、`THIRD_PARTY_NOTICES.txt` 和 `EMBEDDED_COMPONENT_NOTICES.txt`
 - `THIRD_PARTY_NOTICES.txt` 由 nsgo 的正式构建流程根据实际链接的 Go 包生成，包含 FreeView、Solar 图标（MIT 正文与 CC BY 4.0 署名）、Go 运行时与标准库、依赖模块的许可正文和署名
 - `EMBEDDED_COMPONENT_NOTICES.txt` 由 `tools/generate_notices.py` 汇总已登记的 HEIC / JPEG XL 内嵌 WASM 代码许可，补足 Go 模块许可不能覆盖的 Rust / C++ 组件

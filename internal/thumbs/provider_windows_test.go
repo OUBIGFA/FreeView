@@ -1,0 +1,39 @@
+//go:build windows
+
+package thumbs
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestBundledProviderSVGAlphaAndInvalidData(t *testing.T) {
+	dir := os.Getenv("FREEVIEW_DESIGN_RUNTIME")
+	if dir == "" {
+		t.Skip("set FREEVIEW_DESIGN_RUNTIME to the verified upstream DLL folder")
+	}
+	for _, fill := range []string{"red", "none"} {
+		data := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="` + fill + `"/></svg>`)
+		img, err := Provider(filepath.Join(dir, "thumb_viewer.dll"), data, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if img.Bounds().Dx() != 32 || img.Bounds().Dy() != 32 {
+			t.Fatalf("aspect: %v", img.Bounds())
+		}
+		p := img.RGBAAt(16, 8)
+		if img.RGBAAt(0, 0).A != 0 {
+			t.Fatal("upstream letterbox must stay transparent")
+		}
+		if fill == "none" && p.A != 0 {
+			t.Fatalf("lost transparent alpha: %v", p)
+		}
+		if fill == "red" && (p.R < 240 || p.G > 10 || p.A != 255) {
+			t.Fatalf("bad pixel: %v", p)
+		}
+	}
+	if _, err := Provider(filepath.Join(dir, "thumb_viewer.dll"), []byte("broken"), 64); err == nil {
+		t.Fatal("invalid data succeeded")
+	}
+}

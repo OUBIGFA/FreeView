@@ -11,3 +11,8 @@ import (
 func File(path string, size int) (*image.RGBA, error) {
 	return nil, errors.ErrUnsupported
 }
+
+// Provider requires the Windows COM runtime.
+func Provider(path string, data []byte, size int) (*image.RGBA, error) {
+	return nil, errors.ErrUnsupported
+}

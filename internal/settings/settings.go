@@ -142,6 +142,7 @@ type Config struct {
 	OpenMaximized    bool                `yaml:"open_maximized"`    // maximize the viewer as it opens
 	MultipleWindows  bool                `yaml:"multiple_windows"`  // each launch opens its own window (qView's multiple instances); read as FreeView starts
 	AutoUpdate       bool                `yaml:"auto_update"`       // opt in to automatic checks; manual checks remain available
+	DesignPreviews   bool                `yaml:"design_previews"`   // opt in to the bundled design-file preview engine, separately from Explorer
 	Navigator        bool                `yaml:"navigator"`         // the overview at the bottom right while the image overflows the window
 	Filmstrip        bool                `yaml:"filmstrip"`         // the strip of thumbnails the mouse at the bottom shows
 	BottomToolbar    bool                `yaml:"bottom_toolbar"`    // opt-in navigation and zoom controls at the bottom edge

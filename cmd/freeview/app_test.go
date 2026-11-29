@@ -463,7 +463,7 @@ func TestFileTypesMatchTheCatalog(t *testing.T) {
 	if err := yaml.Unmarshal(data, &project); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][]string{"Image": catalog.ImageExtensions(), "Comic archive": catalog.ArchiveExtensions()}
+	want := map[string][]string{"Image": catalog.ImageExtensions(), "Comic archive": catalog.ArchiveExtensions(), "Design preview": catalog.DesignExtensions()}
 	for _, ft := range project.FileTypes {
 		var got []string
 		for _, e := range ft.Extensions {

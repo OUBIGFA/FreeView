@@ -61,7 +61,11 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 	}, textBody, ui.Regular, colors.Text)
 	format := ui.Textf(func() string {
 		shown := v.img.Get()
-		return strings.ToUpper(shown.pic.Format) + "  ·  " + formatBytes(shown.item.Size)
+		label := strings.ToUpper(shown.pic.Format) + "  ·  " + formatBytes(shown.item.Size)
+		if shown.pic.Preview {
+			label += "  ·  " + locales.DesignPreviewLabel(cx)
+		}
+		return label
 	}, textSmall, ui.Regular, colors.Muted)
 	diagnostics := ui.Textf(func() string {
 		v.img.Get()

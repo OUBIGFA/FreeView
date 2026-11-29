@@ -65,10 +65,13 @@ type shown struct {
 // viewer owns FreeView's state. Its fields are used on the engine's
 // goroutine only; loads run on goroutines and come back through Post.
 type viewer struct {
-	cx          *core.Scope
-	cfgPath     string
-	cfg         *core.Signal[settings.Config]
-	configSaved <-chan struct{} // completion of the last ordered settings write
+	cx            *core.Scope
+	cfgPath       string
+	cfg           *core.Signal[settings.Config]
+	configSaved   <-chan struct{} // completion of the last ordered settings write
+	pendingDesign string          // reopening an explicitly requested document after opt-in
+	designState   *core.Signal[designComponents]
+	designBusy    *core.Signal[bool]
 
 	cat   *catalog.Catalog
 	index *core.Signal[int]
@@ -141,6 +144,8 @@ func newViewer(cx *core.Scope) *viewer {
 	}
 	// Configs and images hold maps and slices: every Set is a change.
 	v.cfg = core.NewSignalFunc(cx, cfg, never[settings.Config])
+	v.designState = core.NewSignalFunc(cx, designComponents{}, never[designComponents])
+	v.designBusy = core.NewSignal(cx, false)
 	v.index = core.NewSignal(cx, -1)
 	v.count = core.NewSignal(cx, 0)
 	v.img = core.NewSignalFunc(cx, shown{}, never[shown])

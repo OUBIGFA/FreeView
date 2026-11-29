@@ -107,6 +107,8 @@ FreeView 通过 GitHub Release 检查更新。自动更新默认关闭，可在�
 - 压缩包中的图片不能删除、重命名或移动。
 - 动画图片太大时（所有帧超过可用缓存的一半），不能逐帧控制。GIF、WebP 保持普通播放；APNG 保留静态预览并显示提示。
 - PSD/PSB 显示文件中保存的合成图；保存文件时需要开启 Photoshop 的“最大兼容性”。
+- 在“设置 → 文件”开启“在 FreeView 中预览设计文件”后，可浏览文件夹和压缩包中的 AI、EPS、PDF 首页预览；默认关闭，预览图不代表原始分辨率
+- 同一页面可选择安装资源管理器缩略图与预览窗格组件，支持 AI、PSD、PSB、EPS、SVG 和 PDF（PDF 仅缩略图）；已有预览程序的格式请取消勾选。没有内嵌预览的 EPS、旧 AI 可通过单独的 Ghostscript 安装按钮补充支持，组件由用户选择安装，与 FreeView 分开卸载
 - 拍摄信息取决于图片实际保存的内容，目前读取 JPEG、TIFF、PNG、WebP 和部分 RAW 中的信息。长 AI 提示词在面板中显示预览，点“复制完整提示词”可取得全文。
 - AVIF 和 RAW 照片需要从 Microsoft Store 安装对应的 Windows 扩展。缺少扩展时，FreeView 会提示要安装哪一个：
   - AVIF：AV1 视频扩展。

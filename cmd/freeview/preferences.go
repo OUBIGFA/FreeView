@@ -19,6 +19,9 @@ import (
 func (v *viewer) setConfig(next settings.Config) {
 	prev := v.cfg.Get()
 	v.cfg.Set(next)
+	if prev.DesignPreviews != next.DesignPreviews {
+		v.reloadDesignCatalog()
+	}
 	if !next.BottomToolbar {
 		v.dockHover.Set(false)
 	}
@@ -104,6 +107,7 @@ type preferences struct{ v *viewer }
 // scroll view and its own page padding here.
 func (p preferences) Render(cx *core.Scope) core.Node {
 	v, colors := p.v, ui.ColorsOf(cx)
+	v.refreshDesignComponents()
 	onTop := core.NewMemo(cx, func() bool { return v.cfg.Get().AlwaysOnTop })
 	cx.Effect(func() {
 		desktop.SetWindowLevel(cx, pick(onTop.Get(), desktop.WindowLevelFloating, desktop.WindowLevelNormal))
@@ -389,6 +393,7 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 			}},
 		}},
 		{ID: "files", Title: locales.PrefsFiles(cx), Description: locales.PrefsFilesHint(cx), Icon: solar.FolderWithFiles, Groups: []ui.SettingsGroup{
+			p.designGroup(cx),
 			{ID: "delete", Title: locales.PrefsFilesGroup(cx), Items: []ui.SettingsItem{
 				{ID: "confirm-delete", Title: locales.PrefsConfirmDelete(cx), Control: toggle(func(c settings.Config) bool { return c.ConfirmDelete }, func(c *settings.Config, on bool) { c.ConfirmDelete = on }, v, "confirm-delete")},
 			}},

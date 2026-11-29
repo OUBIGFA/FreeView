@@ -1,0 +1,22 @@
+{
+  "upstream": "https://github.com/teexiii/ai-psd-thumbnails",
+  "version": "0.4.0",
+  "commit": "aa6b90003f72866083442ceef07be1b8c7f0302e",
+  "upgradeCode": "{F4B5BFA4-F277-4D9A-B8C2-7EF38B0357B9}",
+  "msi": {
+    "name": "ai-psd-thumbnails-0.4.0.msi",
+    "url": "https://github.com/teexiii/ai-psd-thumbnails/releases/download/v0.4.0/ai-psd-thumbnails-0.4.0.msi",
+    "size": 5353472,
+    "sha256": "06daa0b6ca6f13b27ec268361accda4d9fff16d51eb3b79d026af99358b302ff"
+  },
+  "files": [
+    {"name": "thumb_viewer.dll", "cabinetName": "FILE_ThumbViewerDll", "size": 4807680, "sha256": "bcddc22d5bf46c8ea2d4bca378a0d07c337aa89b537e82fcdc0cb50de4138dc4"},
+    {"name": "pdfium.dll", "cabinetName": "FILE_PdfiumDll", "size": 7122944, "sha256": "a63949dc46a7314bba619ac6cc1b3849627e137f542ae31b2b36b302841f77ae"}
+  ],
+  "ghostscript": {
+    "name": "gs10080w64.exe",
+    "url": "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10080/gs10080w64.exe",
+    "size": 65093120,
+    "sha256": "52a91b8bf09298788d7a57b9206127026c23eacd75405f0a131e26dc381dce50"
+  }
+}

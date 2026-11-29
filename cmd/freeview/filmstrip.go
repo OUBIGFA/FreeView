@@ -13,6 +13,7 @@ import (
 
 	"github.com/OUBIGFA/FreeView/internal/anim"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
+	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/thumbs"
 )
 
@@ -86,8 +87,20 @@ func (v *viewer) wantThumb(cat *catalog.Catalog, item catalog.Item) {
 	}
 	e.thumbAsked[key] = true
 	ctx := e.thumbWork
+	design := v.cfg.Get().DesignPreviews
 	background(ctx, func() {
-		img, err := makeThumb(cat, item)
+		var img *image.RGBA
+		var err error
+		if design && designpreview.Supports(item.Name) {
+			var data []byte
+			data, err = cat.Read(item)
+			if err == nil {
+				img, err = renderDesign(ctx, data, thumbSize)
+			}
+		}
+		if img == nil && ctx.Err() == nil {
+			img, err = makeThumb(cat, item)
+		}
 		v.cx.Post(func() {
 			if ctx.Err() != nil || !e.thumbAsked[key] {
 				return
