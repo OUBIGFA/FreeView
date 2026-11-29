@@ -201,6 +201,8 @@ infoGPS: Location
 infoSoftware: Software
 infoComment: Comment
 infoPrompt: AI prompt
+copyPrompt: Copy full prompt
+promptCopied: Full prompt copied
 infoLive: Live photo, its video can be exported
 infoCache: "Cache: {hits} hits, {reads} reads, {evictions} evictions"
 prefsEnhanceGroup: Enhancements

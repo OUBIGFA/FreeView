@@ -83,7 +83,7 @@ func Decode(data []byte, maxBytes int) (a *Animation, err error) {
 	case bytes.HasPrefix(data, pngSignature):
 		return decodeAPNG(data, maxBytes)
 	case isWebP(data):
-		return decodeWebP(data, maxBytes)
+		return decodeWebP(data, maxBytes, false)
 	}
 	return nil, ErrNotAnimated
 }
@@ -455,7 +455,20 @@ func webpStill(w, h int, frame []pngChunk) []byte {
 	return append(out, body...)
 }
 
-func decodeWebP(data []byte, maxBytes int) (*Animation, error) {
+// WebPPreview reuses the animation compositor for a thumbnail's first frame.
+// It never decodes later frames or spends their full-animation memory budget.
+func WebPPreview(data []byte, maxBytes int) (*image.RGBA, error) {
+	if !isWebP(data) {
+		return nil, ErrNotAnimated
+	}
+	a, err := decodeWebP(data, maxBytes, true)
+	if err != nil {
+		return nil, err
+	}
+	return a.Frames[0].Image, nil
+}
+
+func decodeWebP(data []byte, maxBytes int, preview bool) (*Animation, error) {
 	chunks := riffChunks(data[12:])
 	if len(chunks) == 0 || chunks[0].typ != "VP8X" || len(chunks[0].data) < 10 || chunks[0].data[0]&webpAnimation == 0 {
 		return nil, ErrNotAnimated
@@ -475,7 +488,12 @@ func decodeWebP(data []byte, maxBytes int) (*Animation, error) {
 			}
 		}
 	}
-	if err := checkBudget(w, h, len(anmf), maxBytes); err != nil {
+	count := len(anmf)
+	if preview && count >= 2 {
+		anmf = anmf[:1]
+		count = 2 // one canvas and its first composited frame
+	}
+	if err := checkBudget(w, h, count, maxBytes); err != nil {
 		return nil, err
 	}
 	canvas := image.NewRGBA(image.Rect(0, 0, w, h))

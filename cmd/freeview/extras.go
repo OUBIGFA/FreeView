@@ -173,6 +173,10 @@ func (v *viewer) commitExtras(s shown) {
 	case e.animated && (p.Format == "png" || cfg.AnimationSpeed != 1):
 		// nsgo shows APNG as a still and plays the others at normal speed.
 		v.withAnimation(func() {})
+	case !e.animated && cfg.ColorManagement && p.Format == "tiff":
+		// TIFF arrives as pixels; its original ICC profile is read only
+		// after display, without retaining another copy of the file.
+		v.withBase(func(*image.RGBA) {})
 	case !e.animated && cfg.ColorManagement && p.Data != nil && p.Format != "svg":
 		seq, data := e.seq, p.Data
 		v.background(func() {

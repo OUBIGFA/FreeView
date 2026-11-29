@@ -101,7 +101,9 @@ The window has no title bar by default. To move the window, drag anywhere in it.
 - This version of the installer is not digitally signed. Windows can show an "Unknown publisher" message.
 - FreeView reuses one main window by default. If you open another image, it appears in that window. Turn on "Allow several images open at once" on the General page in Preferences to open each image in a new window.
 - Images inside archives cannot be deleted, renamed, or moved.
-- Very large animations (all frames exceeding half of the available cache) cannot be stepped through and only play automatically.
+- Very large animations (all frames exceeding half of the available cache) cannot be stepped through. GIF and WebP keep normal playback; APNG keeps its still preview and shows a message.
+- PSD/PSB files need a saved merged image. Enable Photoshop's "Maximize Compatibility" when saving them.
+- Photo details depend on what the image contains. FreeView currently reads them from JPEG, TIFF, PNG, WebP, and some RAW files. Long AI prompts show a preview; select "Copy full prompt" to get the complete text.
 - AVIF and RAW photos need a Windows extension from the Microsoft Store. If the extension is missing, FreeView tells you which one to install:
   - AVIF: AV1 Video Extension.
   - RAW: Raw Image Extension. If the photo contains a full-size preview from the camera, FreeView shows the preview, because it opens faster.

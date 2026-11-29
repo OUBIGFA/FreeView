@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/OUBIGFA/FreeView/internal/anim"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/thumbs"
 )
@@ -118,6 +119,13 @@ func makeThumb(cat *catalog.Catalog, item catalog.Item) (*image.RGBA, error) {
 	}
 	if pic.Pixels != nil {
 		return thumbs.Image(pic.Pixels, thumbSize), nil
+	}
+	if pic.Format == "webp" && anim.IsAnimated(pic.Data) {
+		img, err := anim.WebPPreview(pic.Data, cacheBytes/2)
+		if err != nil {
+			return nil, err
+		}
+		return thumbs.Image(img, thumbSize), nil
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(pic.Data))
 	if err != nil {

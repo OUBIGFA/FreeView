@@ -139,6 +139,22 @@ func TestUnsupportedFileIsAnError(t *testing.T) {
 	}
 }
 
+// APNG is commonly saved with its own extension, including inside comics.
+func TestAPNGCanBeOpenedAndListed(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "animation.apng")
+	if err := os.WriteFile(file, pngBytes(t), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, i, err := Open(context.Background(), file, Order{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Items) != 1 || c.Items[i].Path != file {
+		t.Fatalf("APNG omitted from folder: %+v", c.Items)
+	}
+}
+
 func TestStepWrapsOnlyWhenLooping(t *testing.T) {
 	c := &Catalog{Items: make([]Item, 3)}
 	cases := []struct {

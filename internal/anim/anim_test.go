@@ -255,6 +255,19 @@ func TestAnimatedWebP(t *testing.T) {
 	}
 	// The first frame was disposed, so the second's leftmost columns are clear.
 	at(t, a.Frames[1].Image, 0, h/2, clear)
+	// A thumbnail needs only the first frame, even when later frames are damaged.
+	preview, err := WebPPreview(file, 2*a.Width*a.Height*4)
+	if err != nil || !bytes.Equal(preview.Pix, a.Frames[0].Image.Pix) {
+		t.Fatalf("WebP preview differs from its first frame: %v", err)
+	}
+	last := bytes.LastIndex(file, []byte("VP8L"))
+	file[last+8] = 0 // invalid signature in the second frame's lossless bitstream
+	if _, err := WebPPreview(file, 2*a.Width*a.Height*4); err != nil {
+		t.Fatalf("preview decoded a later frame: %v", err)
+	}
+	if _, err := Decode(file, 1<<26); err == nil {
+		t.Fatal("damaged later frame was not detected")
+	}
 }
 
 func TestPlayerKeepsTimeExact(t *testing.T) {

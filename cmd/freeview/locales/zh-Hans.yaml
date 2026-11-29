@@ -201,6 +201,8 @@ infoGPS: 位置
 infoSoftware: 软件
 infoComment: 注释
 infoPrompt: AI 提示词
+copyPrompt: 复制完整提示词
+promptCopied: 已复制完整提示词
 infoLive: 实况照片，可导出视频
 infoCache: "缓存：命中 {hits}，读取 {reads}，淘汰 {evictions}"
 prefsEnhanceGroup: 增强

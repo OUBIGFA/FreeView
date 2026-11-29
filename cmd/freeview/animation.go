@@ -45,6 +45,10 @@ func (v *viewer) withAnimation(fn func()) {
 			if err != nil {
 				if errors.Is(err, anim.ErrTooLarge) {
 					v.flash(locales.AnimTooLarge(v.cx))
+				} else {
+					// A valid default PNG can hide damaged animation frames.
+					// Explain why playback stopped instead of silently showing a still.
+					v.flash(locales.LoadDecodeFailed(v.cx, err.Error()))
 				}
 				return
 			}

@@ -1,5 +1,7 @@
 # FreeView 开发路线
 
+2026-11-29 按七类宣传功能完成[核查与修复](feature-audit-2026-11-29.md)，包括 APNG 入口、TIFF 色彩管理、PNG/WebP EXIF、完整提示词复制及动画 WebP 缩略图。
+
 本文区分已实现、已知限制和后续计划。功能目标是用实际测试数据达到甚至超过 Honeyview；没有测量依据时，不承诺速度、内存或体积指标。
 
 2026-11-28 完成一次系统审核：加载去重、异步失效、设置保存、文件操作和格式预算的修复见[审核记录](audit-2026-11-28.md)，职责边界见[架构说明](architecture.md)。增强功能按画质、动图、鸟瞰图、缩略图和信息拆分；`extras.go` 保留公共状态与后台入口。
@@ -20,7 +22,7 @@
 | 主题 | 实现 | 验证 |
 | --- | --- | --- |
 | 列出、排序、导航 | `internal/catalog`：文件夹用 `os.ReadDir`，名称排序用 Windows 的 `StrCmpLogicalW`（与资源管理器一致） | 单元测试；在私有桌面中实测 |
-| 压缩包 | 用 `github.com/mholt/archives` 把压缩包当作 `io/fs` 文件系统读取 | ZIP：单元测试和界面测试；7z：私有桌面实测；RAR/TAR：未用实际文件验证 |
+| 压缩包 | 用 `github.com/mholt/archives` 把压缩包当作 `io/fs` 文件系统读取 | ZIP：单元测试和界面测试；7z：私有桌面实测；RAR/TAR：2026-11-29 使用真实容器验证列出、读取与实窗切图，见[核心功能核查](feature-audit-2026-11-29.md) |
 | 解码 | JPEG/PNG/GIF/WebP（含动图）和 SVG 由 nsgo 解码（SVG 尺寸用 `core.ParseSVG` 读取）。BMP/TIFF 由 `golang.org/x/image` 解码成像素。ICO、HEIF/HEIC、AVIF、JPEG XL 和 RAW 由 Windows WIC 解码成像素（`internal/picture/wic_windows.go`）：HEIF/AVIF、JPEG XL、RAW 按容器 GUID 指定解码器，缺少扩展时报出要安装的 Microsoft Store 扩展。HEIC 和 JPEG XL 在 WIC 失败时改用 gen2brain/heic、gen2brain/jpegxl（WebAssembly，wazero，`nodynamic` 标签）；RAW 有全尺寸内嵌预览时显示预览。EXIF 方向用 `rwcarlsen/goexif` 读取，RAW 用 WIC 的 `System.Photo.Orientation` | 单元测试（ICO、SVG、损坏文件）；本机（26H2）用样本实测：AVIF（含 irot 旋转，WIC 已转正）、HEIC、ICO、SVG、DNG/NEF/CR3 正常显示，JPEG XL 未装扩展时由 gen2brain/jpegxl 解码（单元测试编码再解码），HEIC 兜底解码与 WIC 结果的红色通道平均差 2.9/255；HEIC 兜底第二次解码 222 ms，WIC 39 ms；私有桌面截图核对 |
 | 缩放、平移、旋转 | 按图片像素和屏幕像素比计算位置；用 nsgo Transform 处理旋转和镜像 | 无界面测试检查缩放百分比；私有桌面检查平移 |
 | 输入绑定 | `internal/settings` 定义动作、鼠标操作和快捷键，存为 YAML。键盘用 `Scope.OnKey`；滚轮、拖动、双击、右键用 nsgo 事件；中键和侧键由 `internal/winmouse` 子类化窗口接收 | 单元测试；私有桌面实测改过的中键和滚轮绑定 |
@@ -60,7 +62,7 @@
 
 1. **测量性能。** 在同一台机器、同一组有公开许可的测试文件上，对比 qView、Honeyview 和 FreeView。记录启动到首帧、切图延迟、缩放和平移的延迟、内存和体积。报告中位数和尾部数据，区分冷缓存和热缓存。
 2. **提升显示质量和速度。** 根据测量结果决定是否预先缩小、是否预先解码。
-3. **补齐 Honeyview 对标功能。** 包括更多格式（先核对解码库的许可和体积）、动图控制、双页阅读、压缩包之间跳转、EXIF 详情、ICC 色彩。
+3. **补齐 Honeyview 对标功能。** 包括更多格式（先核对解码库的许可和体积）、双页阅读、压缩包之间跳转，以及扩大现有 EXIF 与 ICC 功能的兼容范围。动图控制、常用 EXIF 详情和 ICC 色彩管理已实现，不再列为待实现功能。
 4. **发布后维护。** 代码签名、更新渠道，以及随新版本同步安装包中的第三方许可。
 
 每项实现前先对照 qView 的行为。复制或翻译 qView 源码时，登记文件、提交、许可、署名和修改。

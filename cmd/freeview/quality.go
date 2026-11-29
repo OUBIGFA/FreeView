@@ -30,10 +30,10 @@ func (v *viewer) withBase(fn func(*image.RGBA)) {
 	case e.base != nil:
 		fn(e.base)
 		return
-	case s.pic.Pixels != nil && !(v.cfg.Get().ColorManagement && s.pic.Data != nil):
+	case s.pic.Pixels != nil && !(v.cfg.Get().ColorManagement && s.pic.Format == "tiff"):
 		fn(s.pic.Pixels)
 		return
-	case s.pic.Data == nil || s.pic.Format == "svg":
+	case s.pic.Data == nil && s.pic.Pixels == nil || s.pic.Format == "svg":
 		return
 	}
 	e.waiting = append(e.waiting, fn)
@@ -43,8 +43,15 @@ func (v *viewer) withBase(fn func(*image.RGBA)) {
 	seq, data := e.seq, s.pic.Data
 	target := v.colorTarget()
 	v.background(func() {
+		var err error
+		if data == nil {
+			data, err = s.cat.Read(s.item)
+		}
 		to, converted := target(data)
-		img, err := colorprofile.Convert(data, to)
+		img := s.pic.Pixels
+		if err == nil && (converted || img == nil) {
+			img, err = colorprofile.Convert(data, to)
+		}
 		v.cx.Post(func() {
 			if seq != e.seq {
 				return
@@ -57,6 +64,10 @@ func (v *viewer) withBase(fn func(*image.RGBA)) {
 			e.base = img
 			if converted && e.frames == nil {
 				v.slots[v.front.Get()].Set(core.ImageSource{Pixels: img})
+				// An earlier shrink may still contain unconverted pixels.
+				e.smoothScale = 0
+				e.smooth.Set(core.ImageSource{})
+				v.scheduleSmooth()
 			}
 			for _, fn := range waiting {
 				fn(img)

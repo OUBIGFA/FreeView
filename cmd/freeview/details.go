@@ -101,7 +101,10 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 					prompt = string(runes[:promptShown]) + "…"
 				}
 				sections = append(sections, core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
-					heading("info-prompt", locales.InfoPrompt(cx)), ui.Text(prompt, textBody, ui.Regular, colors.Text)}})
+					heading("info-prompt", locales.InfoPrompt(cx)),
+					ui.Button{TestID: "copy-prompt", Text: locales.CopyPrompt(cx), Variant: ui.ButtonGhost, Style: buttonStyle(),
+						OnPress: func() { cx.SetClipboard(detail.info.Prompt); v.flash(locales.PromptCopied(cx)) }},
+					ui.Text(prompt, textBody, ui.Regular, colors.Text)}})
 			}
 			return sections
 		}), diagnostics,

@@ -9,6 +9,7 @@ import (
 	"image/gif"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -145,10 +146,11 @@ func TestEdgeClicks(t *testing.T) {
 func TestInfoShowsThePrompt(t *testing.T) {
 	dir := t.TempDir()
 	data := pngOf(t, 40, 30)
-	body := []byte("parameters\x00a red fox\nSteps: 20")
+	prompt := "a red fox\nSteps: 20" + strings.Repeat("\n完整提示词", 140)
+	body := []byte("parameters\x00\x00\x00\x00\x00" + prompt)
 	chunk := binary.BigEndian.AppendUint32(nil, uint32(len(body)))
-	chunk = append(append(chunk, "tEXt"...), body...)
-	chunk = binary.BigEndian.AppendUint32(chunk, crc32.ChecksumIEEE(append([]byte("tEXt"), body...)))
+	chunk = append(append(chunk, "iTXt"...), body...)
+	chunk = binary.BigEndian.AppendUint32(chunk, crc32.ChecksumIEEE(append([]byte("iTXt"), body...)))
 	data = append(append(append([]byte(nil), data[:len(data)-12]...), chunk...), data[len(data)-12:]...)
 	if err := os.WriteFile(filepath.Join(dir, "f.png"), data, 0o644); err != nil {
 		t.Fatal(err)
@@ -156,7 +158,11 @@ func TestInfoShowsThePrompt(t *testing.T) {
 	app := start(t)
 	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "f.png")))
 	app.Key("i")
-	waitInfo(t, app, "AI prompt\na red fox\nSteps: 20")
+	waitInfo(t, app, "a red fox\nSteps: 20")
+	app.Press("id:copy-prompt")
+	if app.Clipboard != prompt {
+		t.Errorf("copy prompt lost text beyond the preview: got %d runes, want %d", len([]rune(app.Clipboard)), len([]rune(prompt)))
+	}
 }
 
 // The animation keys step through a GIF's frames, and say when an image

@@ -55,7 +55,7 @@ func Read(data []byte) Info {
 	if bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
 		info.Prompt = pngPrompt(pngTexts(data))
 	}
-	x, err := exif.Decode(bytes.NewReader(data))
+	x, err := exif.Decode(bytes.NewReader(exifData(data)))
 	if err != nil {
 		return info
 	}
@@ -101,6 +101,39 @@ func Read(data []byte) Info {
 		}
 	}
 	return info
+}
+
+// exifData unwraps the standard PNG eXIf and WebP EXIF chunks. The EXIF
+// parser handles JPEG and TIFF itself, but cannot recognize these containers.
+// WebP writers use both bare TIFF and the JPEG-style Exif prefix.
+func exifData(data []byte) []byte {
+	if bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
+		for p := 8; p+12 <= len(data); {
+			n := int(binary.BigEndian.Uint32(data[p:]))
+			if n > len(data)-p-12 {
+				break
+			}
+			if string(data[p+4:p+8]) == "eXIf" {
+				return data[p+8 : p+8+n]
+			}
+			if string(data[p+4:p+8]) == "IEND" {
+				break
+			}
+			p += n + 12
+		}
+	} else if len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP" {
+		for p := 12; p+8 <= len(data); {
+			n := int(binary.LittleEndian.Uint32(data[p+4:]))
+			if n > len(data)-p-8 {
+				break
+			}
+			if string(data[p:p+4]) == "EXIF" {
+				return data[p+8 : p+8+n]
+			}
+			p += 8 + n + n%2
+		}
+	}
+	return data
 }
 
 // exposure writes aperture, shutter time, ISO and focal length as

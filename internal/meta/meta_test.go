@@ -82,3 +82,38 @@ func TestNoEXIF(t *testing.T) {
 		t.Errorf("%+v", info)
 	}
 }
+
+// The same camera EXIF can live in PNG or WebP, with no JPEG wrapper.
+func TestPhotoDetailsInPNGAndWebP(t *testing.T) {
+	// TIFF IFD: Model ASCII at offset 26, followed by its terminating NUL.
+	model := []byte("Audit Camera\x00")
+	ex := []byte{'I', 'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x10, 1, 2, 0}
+	ex = binary.LittleEndian.AppendUint32(ex, uint32(len(model)))
+	ex = binary.LittleEndian.AppendUint32(ex, 26)
+	ex = binary.LittleEndian.AppendUint32(ex, 0)
+	ex = append(ex, model...)
+	webp := func(payload []byte) []byte {
+		body := binary.LittleEndian.AppendUint32([]byte("WEBPEXIF"), uint32(len(payload)))
+		body = append(body, payload...)
+		if len(payload)%2 != 0 {
+			body = append(body, 0)
+		}
+		return append(binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(len(body))), body...)
+	}
+	for name, data := range map[string][]byte{
+		"tiff":          ex,
+		"png":           pngWith(t, chunk("eXIf", ex)),
+		"webp":          webp(ex),
+		"webp-prefixed": webp(append([]byte("Exif\x00\x00"), ex...)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := Read(data)
+			if len(got.Fields) != 1 || got.Fields[0] != (Field{Camera, "Audit Camera"}) {
+				t.Fatalf("camera lost in %s: %+v", name, got)
+			}
+			for n := range len(data) {
+				Read(data[:n])
+			}
+		})
+	}
+}

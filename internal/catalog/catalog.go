@@ -29,7 +29,7 @@ import (
 // are decoded by nsgo (animated GIF and WebP included); BMP and TIFF by
 // golang.org/x/image; ICO, HEIF, AVIF, JPEG XL and RAW by Windows
 // (package picture).
-var imageExts = append([]string{".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".gif", ".webp", ".bmp", ".dib", ".tif", ".tiff"},
+var imageExts = append([]string{".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".apng", ".gif", ".webp", ".bmp", ".dib", ".tif", ".tiff"},
 	picture.Extensions()...)
 
 // archiveExts are the archives FreeView opens like folders.

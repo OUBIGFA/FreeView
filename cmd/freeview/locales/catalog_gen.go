@@ -290,6 +290,8 @@ const (
 	textInfoSoftware
 	textInfoComment
 	textInfoPrompt
+	textCopyPrompt
+	textPromptCopied
 	textInfoLive
 	textPrefsEnhanceGroup
 	textPrefsNavigator
@@ -521,6 +523,8 @@ var keyOfText = [numTexts]string{
 	"infoSoftware",
 	"infoComment",
 	"infoPrompt",
+	"copyPrompt",
+	"promptCopied",
 	"infoLive",
 	"prefsEnhanceGroup",
 	"prefsNavigator",
@@ -750,6 +754,8 @@ var textsEn = i18n.NewTexts(""+
 	"Software"+
 	"Comment"+
 	"AI prompt"+
+	"Copy full prompt"+
+	"Full prompt copied"+
 	"Live photo, its video can be exported"+
 	"Enhancements"+
 	"Overview"+
@@ -976,6 +982,8 @@ var textsEn = i18n.NewTexts(""+
 		8,
 		7,
 		9,
+		16,
+		18,
 		37,
 		12,
 		8,
@@ -1205,6 +1213,8 @@ var textsZhHans = i18n.NewTexts(""+
 	"软件"+
 	"注释"+
 	"AI 提示词"+
+	"复制完整提示词"+
+	"已复制完整提示词"+
 	"实况照片，可导出视频"+
 	"增强"+
 	"鸟瞰图"+
@@ -1431,6 +1441,8 @@ var textsZhHans = i18n.NewTexts(""+
 		6,
 		6,
 		12,
+		21,
+		24,
 		30,
 		6,
 		9,
@@ -3499,6 +3511,20 @@ func InfoPrompt(cx *core.Scope) string { return For(cx).InfoPrompt() }
 
 // InfoPrompt is the package's InfoPrompt in the language of msgs.
 func (msgs Messages) InfoPrompt() string { return msgs.text(textInfoPrompt) }
+
+// CopyPrompt says "Copy full prompt"
+// in the language the app shows under cx.
+func CopyPrompt(cx *core.Scope) string { return For(cx).CopyPrompt() }
+
+// CopyPrompt is the package's CopyPrompt in the language of msgs.
+func (msgs Messages) CopyPrompt() string { return msgs.text(textCopyPrompt) }
+
+// PromptCopied says "Full prompt copied"
+// in the language the app shows under cx.
+func PromptCopied(cx *core.Scope) string { return For(cx).PromptCopied() }
+
+// PromptCopied is the package's PromptCopied in the language of msgs.
+func (msgs Messages) PromptCopied() string { return msgs.text(textPromptCopied) }
 
 // InfoLive says "Live photo, its video can be exported"
 // in the language the app shows under cx.
