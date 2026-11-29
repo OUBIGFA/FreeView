@@ -293,6 +293,8 @@ const (
 	textPrefsNavigator
 	textPrefsNavigatorHint
 	textPrefsFilmstrip
+	textPrefsBottomToolbar
+	textPrefsBottomToolbarHint
 	textPrefsFilmstripHint
 	textPrefsSmoothZoom
 	textPrefsSmoothZoomHint
@@ -520,6 +522,8 @@ var keyOfText = [numTexts]string{
 	"prefsNavigator",
 	"prefsNavigatorHint",
 	"prefsFilmstrip",
+	"prefsBottomToolbar",
+	"prefsBottomToolbarHint",
 	"prefsFilmstripHint",
 	"prefsSmoothZoom",
 	"prefsSmoothZoomHint",
@@ -745,6 +749,8 @@ var textsEn = i18n.NewTexts(""+
 	"Overview"+
 	"When the image overflows the window, show all of it and the visible part at the bottom right; click or drag to move there"+
 	"Thumbnail strip"+
+	"Bottom toolbar"+
+	"Show navigation and zoom controls when the pointer pauses at the bottom edge"+
 	"Show the folder's thumbnails when the mouse is at the bottom of the window"+
 	"Smooth when shrinking"+
 	"Resample shrunk images once the view is still, so fine lines do not alias"+
@@ -967,6 +973,8 @@ var textsEn = i18n.NewTexts(""+
 		8,
 		121,
 		15,
+		14,
+		76,
 		74,
 		21,
 		73,
@@ -1192,6 +1200,8 @@ var textsZhHans = i18n.NewTexts(""+
 	"鸟瞰图"+
 	"图片超出窗口时在右下角显示整张图和当前区域，可点击或拖动定位"+
 	"底部缩略图带"+
+	"底部工具条"+
+	"鼠标在窗口底边停留时显示翻页和缩放按钮"+
 	"鼠标移到窗口底部时显示同一文件夹的缩略图"+
 	"缩小时平滑显示"+
 	"缩小显示的图片停稳后重新采样，细线不起锯齿"+
@@ -1414,6 +1424,8 @@ var textsZhHans = i18n.NewTexts(""+
 		9,
 		90,
 		18,
+		15,
+		57,
 		60,
 		21,
 		63,
@@ -3520,6 +3532,20 @@ func PrefsFilmstrip(cx *core.Scope) string { return For(cx).PrefsFilmstrip() }
 
 // PrefsFilmstrip is the package's PrefsFilmstrip in the language of msgs.
 func (msgs Messages) PrefsFilmstrip() string { return msgs.text(textPrefsFilmstrip) }
+
+// PrefsBottomToolbar says "Bottom toolbar"
+// in the language the app shows under cx.
+func PrefsBottomToolbar(cx *core.Scope) string { return For(cx).PrefsBottomToolbar() }
+
+// PrefsBottomToolbar is the package's PrefsBottomToolbar in the language of msgs.
+func (msgs Messages) PrefsBottomToolbar() string { return msgs.text(textPrefsBottomToolbar) }
+
+// PrefsBottomToolbarHint says "Show navigation and zoom controls when the pointer pauses at the bottom edge"
+// in the language the app shows under cx.
+func PrefsBottomToolbarHint(cx *core.Scope) string { return For(cx).PrefsBottomToolbarHint() }
+
+// PrefsBottomToolbarHint is the package's PrefsBottomToolbarHint in the language of msgs.
+func (msgs Messages) PrefsBottomToolbarHint() string { return msgs.text(textPrefsBottomToolbarHint) }
 
 // PrefsFilmstripHint says "Show the folder's thumbnails when the mouse is at the bottom of the window"
 // in the language the app shows under cx.

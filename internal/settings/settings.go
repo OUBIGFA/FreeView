@@ -143,6 +143,7 @@ type Config struct {
 	MultipleWindows  bool                `yaml:"multiple_windows"`  // each launch opens its own window (qView's multiple instances); read as FreeView starts
 	Navigator        bool                `yaml:"navigator"`         // the overview at the bottom right while the image overflows the window
 	Filmstrip        bool                `yaml:"filmstrip"`         // the strip of thumbnails the mouse at the bottom shows
+	BottomToolbar    bool                `yaml:"bottom_toolbar"`    // opt-in navigation and zoom controls at the bottom edge
 	SmoothZoom       bool                `yaml:"smooth_zoom"`       // resample the still view at screen resolution
 	ColorManagement  bool                `yaml:"color_management"`  // convert embedded ICC profiles to the monitor's
 	EdgeClicks       bool                `yaml:"edge_clicks"`       // a click at the left or right edge moves, at a top corner turns
@@ -160,9 +161,9 @@ func Default() Config {
 	return Config{
 		Fit: FitShrink, Sort: SortName, Loop: true, SlideshowSeconds: 3, ZoomStep: 1.25,
 		ShowInfo: false, ConfirmDelete: true, HoverTitle: true, HoverTitlePlace: TitleRight, RememberWindow: true,
-		// The overview and the thumbnails stay off until the user turns them on,
+		// The overview, thumbnails and bottom toolbar are opt-in,
 		// keeping the window as bare as qView's.
-		Navigator: false, Filmstrip: false, SmoothZoom: true, ColorManagement: true, AnimationSpeed: 1,
+		Navigator: false, Filmstrip: false, BottomToolbar: false, SmoothZoom: true, ColorManagement: true, AnimationSpeed: 1,
 		Mouse: map[Gesture]Action{
 			WheelUp: Previous, WheelDown: Next, CtrlWheelUp: ZoomIn, CtrlWheelDown: ZoomOut,
 			ShiftWheelUp: RotateLeft, ShiftWheelDown: RotateRight, AltWheelUp: First, AltWheelDown: Last,

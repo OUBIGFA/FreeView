@@ -21,7 +21,7 @@ func lightboxPhotos(t *testing.T, app *nsgotest.App) {
 }
 
 func TestLightboxDockByPointerAndKeyboard(t *testing.T) {
-	app := start(t)
+	app := startWith(t, func(c *settings.Config) { c.BottomToolbar = true })
 	app.SetEnvironment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop})
 	lightboxPhotos(t, app)
 	app.HoverAt("id:viewport", core.Point{X: 400, Y: 300})
@@ -29,10 +29,12 @@ func TestLightboxDockByPointerAndKeyboard(t *testing.T) {
 		t.Fatal("resting canvas must keep a keyboard-accessible, invisible dock")
 	}
 	app.HoverAt("id:viewport", core.Point{X: 400, Y: 598})
+	app.Advance(400 * time.Millisecond)
 	if app.Find("id:lightbox-dock").Style.Opacity == 0 {
 		t.Fatal("bottom edge did not reveal the dock")
 	}
 	app.HoverAt("id:viewport", core.Point{X: 400, Y: 250})
+	app.Advance(450 * time.Millisecond)
 	if app.Find("id:lightbox-dock").Style.Opacity != 0 {
 		t.Fatal("dock stayed on the picture after leaving the edge")
 	}
@@ -61,7 +63,7 @@ func TestLightboxDockByPointerAndKeyboard(t *testing.T) {
 }
 
 func TestLightboxPanelsInSmallWindow(t *testing.T) {
-	app := start(t)
+	app := startWith(t, func(c *settings.Config) { c.BottomToolbar = true })
 	app.Resize(320, 240)
 	lightboxPhotos(t, app)
 	app.Key("i")
@@ -71,6 +73,7 @@ func TestLightboxPanelsInSmallWindow(t *testing.T) {
 	}
 	app.Key("t")
 	app.HoverAt("id:viewport", core.Point{X: 160, Y: 238})
+	app.Advance(400 * time.Millisecond)
 	dock := app.Find("id:lightbox-dock")
 	strip := app.Find("id:filmstrip")
 	if dock.Frame.Size.Width > 320 || strip.Frame.Origin.Y+strip.Frame.Size.Height > dock.Frame.Origin.Y {
@@ -91,8 +94,80 @@ func TestLightboxPanelsInSmallWindow(t *testing.T) {
 	app.WaitFor("id:info-panel", time.Second)
 }
 
+// The old broad hover zones opened the two surfaces on separate mouse
+// moves. Exercise the actual viewport events and intermediate painted styles.
+func TestLightboxHoverIntentAndMotion(t *testing.T) {
+	app := startWith(t, func(c *settings.Config) { c.BottomToolbar = true }, nsgotest.ManualFrames())
+	lightboxPhotos(t, app)
+	app.Key("t")
+	app.Advance(300 * time.Millisecond)
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 300})
+	app.Advance(500 * time.Millisecond)
+	for _, y := range []core.Points{450, 540, 580} {
+		app.HoverAt("id:viewport", core.Point{X: 400, Y: y})
+		app.Advance(500 * time.Millisecond)
+		if app.Find("id:lightbox-dock").Style.Opacity != 0 || app.Exists("id:filmstrip") {
+			t.Fatalf("bottom controls opened before reaching the edge at y=%v", y)
+		}
+	}
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 598})
+	app.Advance(60 * time.Millisecond)
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 300})
+	app.Advance(500 * time.Millisecond)
+	if app.Find("id:lightbox-dock").Style.Opacity != 0 || app.Exists("id:filmstrip") {
+		t.Fatal("a quick pass over the edge left a pending reveal")
+	}
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 598})
+	app.Advance(180 * time.Millisecond)
+	dock, strip := app.Find("id:lightbox-dock"), app.Find("id:filmstrip")
+	if dock.Style.Opacity <= 0 || dock.Style.Opacity >= 1 || dock.Style.Opacity != strip.Style.Opacity {
+		t.Fatalf("dock and thumbnails must fade in together: dock=%v strip=%v", dock.Style.Opacity, strip.Style.Opacity)
+	}
+	if dock.Style.Transform.TranslateY <= 0 || dock.Style.Transform.TranslateY > 8 {
+		t.Fatalf("entrance should use a small translation: %v", dock.Style.Transform)
+	}
+	app.Advance(300 * time.Millisecond)
+	stripY := app.Find("id:filmstrip").Frame.Origin.Y
+	app.Hover("id:strip-1")
+	app.Advance(500 * time.Millisecond)
+	if app.Find("id:lightbox-dock").Style.Opacity != 1 {
+		t.Fatal("moving from the dock into thumbnails closed the controls")
+	}
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 300})
+	app.Advance(120 * time.Millisecond)
+	if app.Find("id:lightbox-dock").Style.Opacity != 1 {
+		t.Fatal("controls disappeared without the leave grace period")
+	}
+	app.Advance(180 * time.Millisecond)
+	dock, strip = app.Find("id:lightbox-dock"), app.Find("id:filmstrip")
+	if dock.Style.Opacity <= 0 || dock.Style.Opacity >= 1 || dock.Style.Opacity != strip.Style.Opacity || strip.Frame.Origin.Y != stripY {
+		t.Fatalf("exit must fade together without moving the strip into the dock: dock=%v strip=%v", dock.Style, strip.Style)
+	}
+	// Returning during the exit must reverse from the current opacity,
+	// without mounting a second strip or flashing to fully visible.
+	before := dock.Style.Opacity
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 598})
+	if after := app.Find("id:lightbox-dock").Style.Opacity; after != before {
+		t.Fatalf("re-entering jumped opacity from %v to %v", before, after)
+	}
+	app.Advance(60 * time.Millisecond)
+	if after := app.Find("id:lightbox-dock").Style.Opacity; after <= before || after >= 1 {
+		t.Fatalf("exit did not reverse smoothly: before=%v after=%v", before, after)
+	}
+	if len(app.QueryMounted("id:filmstrip")) != 1 {
+		t.Fatal("rapid re-entry duplicated the thumbnail strip")
+	}
+	app.Advance(300 * time.Millisecond)
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 300})
+	app.Advance(500 * time.Millisecond)
+	if app.Find("id:lightbox-dock").Style.Opacity != 0 || app.Exists("id:filmstrip") {
+		t.Fatal("controls remained after the exit finished")
+	}
+}
+
 func TestLightboxPreservesReassignedTab(t *testing.T) {
 	app := startWith(t, func(config *settings.Config) {
+		config.BottomToolbar = true
 		config.Keys[settings.Info] = []string{"i"}
 		config.Keys[settings.Next] = []string{"tab"}
 	})
@@ -107,6 +182,58 @@ func TestLightboxPreservesReassignedTab(t *testing.T) {
 	app.Key("shift+tab")
 	if !app.Find("id:dock-in").Focused {
 		t.Fatal("reverse traversal should still reach the dock")
+	}
+}
+
+func TestLightboxToolbarIsOptIn(t *testing.T) {
+	app := start(t)
+	lightboxPhotos(t, app)
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 598})
+	app.Advance(500 * time.Millisecond)
+	app.Key("tab")
+	if app.Exists("id:lightbox-dock") || !app.Exists("id:info") {
+		t.Fatal("disabled toolbar must stay absent without losing Tab's image-info action")
+	}
+	app.Key("t")
+	app.WaitFor("id:strip-1", time.Second)
+	if app.Exists("id:lightbox-dock") || app.Find("id:filmstrip").Frame.Origin.Y < 490 {
+		t.Fatal("thumbnails must work independently without leaving a toolbar gap")
+	}
+}
+
+func TestLightboxReducedMotion(t *testing.T) {
+	app := startWith(t, func(c *settings.Config) { c.BottomToolbar = true }, nsgotest.ManualFrames())
+	app.SetEnvironment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, ReduceMotion: true})
+	lightboxPhotos(t, app)
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 598})
+	app.Advance(150 * time.Millisecond)
+	if app.Find("id:lightbox-dock").Style.Opacity != 1 || app.Find("id:lightbox-dock").Style.Transform.TranslateY != 0 {
+		t.Fatal("reduced motion must reveal without an animated intermediate state")
+	}
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 300})
+	app.Advance(250 * time.Millisecond)
+	if app.Find("id:lightbox-dock").Style.Opacity != 0 {
+		t.Fatal("reduced motion must hide as soon as the leave grace ends")
+	}
+}
+
+func TestHoverTitleFadesBeforeUnmounting(t *testing.T) {
+	app, v := inspectViewer(t, nsgotest.ManualFrames())
+	lightboxPhotos(t, app)
+	app.Post(func() { v.hoverTop(true) })
+	app.Advance(80 * time.Millisecond)
+	if opacity := app.Find("id:hover-title").Style.Opacity; opacity <= 0 || opacity >= 1 {
+		t.Fatalf("title entrance jumped to %v", opacity)
+	}
+	app.Advance(250 * time.Millisecond)
+	app.Post(func() { v.hoverTop(false) })
+	app.Advance(360 * time.Millisecond)
+	if opacity := app.Find("id:hover-title").Style.Opacity; opacity <= 0 || opacity >= 1 {
+		t.Fatalf("title must fade after its leave delay, got %v", opacity)
+	}
+	app.Advance(200 * time.Millisecond)
+	if app.Exists("id:hover-title") {
+		t.Fatal("title was not removed after fading out")
 	}
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -13,7 +14,7 @@ import (
 )
 
 func (v *viewer) hasDock() bool {
-	return !v.img.Get().src.Empty() && !v.extras.renaming.Get() && !v.menuOpen.Get()
+	return v.cfg.Get().BottomToolbar && !v.img.Get().src.Empty() && !v.extras.renaming.Get() && !v.menuOpen.Get()
 }
 
 func (v *viewer) dockVisible() bool {
@@ -21,13 +22,49 @@ func (v *viewer) dockVisible() bool {
 }
 
 func (v *viewer) hoverBottom(point core.Point) {
-	zone := dockMargin + dockHeight + 8
-	if v.extras.stripOn.GetUntracked() && v.dockHover.GetUntracked() {
-		height, _ := v.stripMetrics()
-		zone += height + 8
+	// A narrow entrance expresses intent; once open, the complete controls
+	// and the gap between them remain a safe pointer corridor.
+	zone := core.Points(16)
+	if v.dockHover.GetUntracked() || v.extras.stripOn.GetUntracked() || v.dockReveal.GetUntracked() > 0 || v.stripReveal.GetUntracked() > 0 {
+		zone = dockMargin
+		if v.hasDock() {
+			zone += dockHeight + 8
+		}
+		if v.cfg.Get().Filmstrip && v.count.Get() > 1 {
+			height, _ := v.stripMetrics()
+			zone += height + 8
+		}
 	}
-	v.dockHover.Set(point.Y >= v.viewport.Get().Height-zone)
-	v.hoverStrip(point)
+	viewport := v.viewport.Get()
+	on := point.X >= 0 && point.X < viewport.Width && point.Y >= viewport.Height-zone && point.Y < viewport.Height
+	v.scheduleBottom(on)
+}
+
+func (v *viewer) scheduleBottom(on bool) {
+	if v.bottomTimer != nil && v.bottomWanted == on {
+		return // Moving inside the same zone must not restart the dwell.
+	}
+	if v.bottomTimer != nil {
+		v.bottomTimer()
+		v.bottomTimer = nil
+	}
+	v.bottomWanted = on
+	apply := func() {
+		v.dockHover.Set(on && v.cfg.Get().BottomToolbar)
+		v.extras.stripOn.Set(on && v.cfg.Get().Filmstrip && v.count.Get() > 1)
+	}
+	if on && (v.dockReveal.GetUntracked() > 0 || v.stripReveal.GetUntracked() > 0) {
+		apply() // Reverse an interrupted exit from its current appearance.
+		return
+	}
+	if !on && !v.dockHover.GetUntracked() && !v.extras.stripOn.GetUntracked() {
+		return
+	}
+	delay := 120 * time.Millisecond
+	if !on {
+		delay = 240 * time.Millisecond
+	}
+	v.bottomTimer = v.cx.AfterFunc(delay, func() { v.bottomTimer = nil; apply() })
 }
 
 func (v *viewer) zoomText() string {
@@ -45,6 +82,10 @@ func (v *viewer) enterDock() {
 }
 
 func (v *viewer) leaveDock() {
+	if v.bottomTimer != nil {
+		v.bottomTimer()
+		v.bottomTimer = nil
+	}
 	for _, ref := range v.dockRefs {
 		ref.Blur()
 	}
@@ -75,10 +116,7 @@ func (v *viewer) lightboxDock(cx *core.Scope) core.Node {
 			width := min(core.Points(296), max(0, viewWidth-2*dockMargin))
 			style := panelStyle().Merge(core.Style{Position: core.Absolute, Left: core.Pt((viewWidth - width) / 2), Bottom: core.Pt(dockMargin),
 				Width: core.Pt(width), Height: core.Pt(dockHeight), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, Padding: core.Symmetric(4, 8)})
-			if !v.dockVisible() {
-				style.Opacity, style.PointerEvents = core.Alpha(0), core.PointerEventsNone
-			}
-			return style
+			return style.Merge(overlayMotionStyle(v.dockReveal.Get(), v.dockVisible()))
 		}, Children: []core.Node{button("previous", settings.Previous, "", solar.AltArrowLeft), position,
 			button("next", settings.Next, "", solar.AltArrowRight), button("out", settings.ZoomOut, "−", nil), fit, button("in", settings.ZoomIn, "+", nil)}}
 }

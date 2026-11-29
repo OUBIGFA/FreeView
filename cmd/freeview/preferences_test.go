@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -10,6 +11,40 @@ import (
 
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
+
+func TestPreferencesBottomToolbarPersists(t *testing.T) {
+	appData := t.TempDir()
+	t.Setenv("APPDATA", appData)
+	var viewer *viewer
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		viewer = newViewer(cx)
+		return preferences{v: viewer}.Render(cx)
+	}, nsgotest.Size(1040, 700))
+	waitSaved := func() {
+		t.Helper()
+		var saved <-chan struct{}
+		app.Post(func() { saved = viewer.configSaved })
+		app.Settle()
+		select {
+		case <-saved:
+		case <-time.After(time.Second):
+			t.Fatal("settings write did not complete")
+		}
+	}
+	app.Press("id:settings-nav-browse")
+	app.Press("id:bottom-toolbar")
+	waitSaved()
+	config, err := settings.Load(filepath.Join(appData, "FreeView", "config.yaml"))
+	if err != nil || !config.BottomToolbar || config.Filmstrip {
+		t.Fatalf("toolbar switch did not save independently: config=%+v err=%v", config, err)
+	}
+	app.Press("id:bottom-toolbar")
+	waitSaved()
+	config, err = settings.Load(filepath.Join(appData, "FreeView", "config.yaml"))
+	if err != nil || config.BottomToolbar {
+		t.Fatalf("toolbar switch did not save its disabled state: err=%v", err)
+	}
+}
 
 // Actual controls must fit the minimum window in both languages and
 // appearances; search and shortcut recording must still operate there.
@@ -66,7 +101,7 @@ func TestPreferencesCategoriesKeepAllControls(t *testing.T) {
 			}{
 				{"general", []string{"always-on-top", "title-bar", "hover-title", "hover-title-place", "remember-window", "open-maximized", "multiple-windows"}},
 				{"display", []string{"fit", "zoom-step", "show-info", "navigator", "smooth-zoom", "color-management"}},
-				{"browse", []string{"sort", "descending", "loop", "slideshow", "edge-clicks", "filmstrip", "animation-speed"}},
+				{"browse", []string{"sort", "descending", "loop", "slideshow", "edge-clicks", "filmstrip", "bottom-toolbar", "animation-speed"}},
 				{"files", []string{"confirm-delete", "external-editor", "target-folder"}},
 			} {
 				app.Press("id:settings-nav-" + page.id)

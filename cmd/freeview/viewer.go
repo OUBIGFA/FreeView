@@ -92,16 +92,21 @@ type viewer struct {
 	rotate *core.Signal[int] // clockwise degrees, a multiple of 90
 	mirror *core.Signal[bool]
 
-	viewport  *core.Signal[core.Size]
-	info      *core.Signal[bool]
-	slideshow *core.Signal[bool]
-	message   *core.Signal[string]
-	topHover  *core.Signal[bool]
-	dockHover *core.Signal[bool]
-	dockFocus *core.Signal[bool]
-	dockRefs  map[settings.Action]*core.Ref
-	menuOpen  *core.Signal[bool]
-	menuAt    *core.Signal[core.Point]
+	viewport     *core.Signal[core.Size]
+	info         *core.Signal[bool]
+	slideshow    *core.Signal[bool]
+	message      *core.Signal[string]
+	topHover     *core.Signal[bool]
+	topReveal    *core.Signal[float64]
+	dockHover    *core.Signal[bool]
+	dockFocus    *core.Signal[bool]
+	dockRefs     map[settings.Action]*core.Ref
+	dockReveal   *core.Signal[float64]
+	stripReveal  *core.Signal[float64]
+	bottomWanted bool
+	bottomTimer  func() bool
+	menuOpen     *core.Signal[bool]
+	menuAt       *core.Signal[core.Point]
 
 	pointer    core.Point // last pointer position in the viewport
 	downAt     core.Point // where the left button last went down
@@ -159,6 +164,12 @@ func newViewer(cx *core.Scope) *viewer {
 	v.menuOpen = core.NewSignal(cx, false)
 	v.menuAt = core.NewSignal(cx, core.Point{})
 	v.initExtras(cx)
+	v.dockReveal = overlayReveal(cx, v.dockVisible)
+	v.stripReveal = overlayReveal(cx, v.stripVisible)
+	v.topReveal = overlayReveal(cx, func() bool {
+		c := v.cfg.Get()
+		return !c.ShowTitleBar && c.HoverTitle && v.topHover.Get() && v.img.Get().item.Name != ""
+	})
 	if loadErr != nil {
 		v.flash(locales.PrefsLoadFailed(cx, loadErr.Error()))
 	}
@@ -295,12 +306,10 @@ func (v *viewer) hoverTop(over bool) {
 		return
 	}
 	seq := v.hoverSeq
-	time.AfterFunc(hoverHide, func() {
-		v.cx.Post(func() {
-			if seq == v.hoverSeq {
-				v.topHover.Set(false)
-			}
-		})
+	v.cx.AfterFunc(hoverHide, func() {
+		if seq == v.hoverSeq {
+			v.topHover.Set(false)
+		}
 	})
 }
 
@@ -354,7 +363,7 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 		},
 		OnLayout:      func(b core.Bounds) { v.viewport.Set(b.Size) },
 		OnMouseMove:   func(e core.MouseEvent) { v.pointer = e.Position; v.updateHand(); v.hoverBottom(e.Position) },
-		OnMouseLeave:  func(core.MouseEvent) { v.dockHover.Set(false); v.extras.stripOn.Set(false) },
+		OnMouseLeave:  func(core.MouseEvent) { v.scheduleBottom(false) },
 		OnWheel:       v.wheel,
 		OnPan:         v.pan,
 		OnPressDown:   func(e core.PressEvent) { v.downAt = e.Position },
@@ -376,7 +385,7 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 			v.smoothView(),
 			core.Show{When: v.hasDock, Then: v.lightboxDock},
 			core.Show{When: func() bool { return !v.extras.renaming.Get() && v.navShown() && !v.img.Get().src.Empty() }, Then: v.navigator},
-			core.Show{When: v.stripVisible, Then: v.filmstrip},
+			core.Show{When: v.stripMounted, Then: v.filmstrip},
 			core.Show{When: func() bool { return v.extras.renaming.Get() && v.img.Get().item.Path != "" }, Then: v.renameBox},
 			// Without a title bar, a strip as tall as the hidden one moves the
 			// window: Windows drags it, maximizes it on a double click and
@@ -417,7 +426,7 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 			core.Show{
 				When: func() bool {
 					c := v.cfg.Get()
-					return !c.ShowTitleBar && c.HoverTitle && v.topHover.Get() && v.img.Get().item.Name != ""
+					return !c.ShowTitleBar && c.HoverTitle && (v.topHover.Get() || v.topReveal.Get() > 0) && v.img.Get().item.Name != ""
 				},
 				Then: func(cx *core.Scope) core.Node {
 					return core.View{TestID: "hover-title",
@@ -429,7 +438,7 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 							case settings.TitleCenter:
 								align = core.AlignCenter
 							}
-							return core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Top: core.Pt(0),
+							return core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Top: core.Pt(0), Opacity: core.Alpha(float32(v.topReveal.Get())),
 								MinHeight: core.Pt(desktop.TitleBar(cx).Top), Padding: core.Symmetric(4, 16),
 								AlignItems: align, JustifyContent: core.JustifyCenter, PointerEvents: core.PointerEventsNone}
 						},

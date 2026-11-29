@@ -22,14 +22,14 @@ import (
 )
 
 // inspectViewer keeps all state access on the engine through App.Post.
-func inspectViewer(t *testing.T) (*nsgotest.App, *viewer) {
+func inspectViewer(t *testing.T, options ...nsgotest.Option) (*nsgotest.App, *viewer) {
 	t.Helper()
 	t.Setenv("APPDATA", t.TempDir())
 	var v *viewer
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		v = newViewer(cx)
 		return v.render(cx)
-	}, nsgotest.Size(800, 600))
+	}, append([]nsgotest.Option{nsgotest.Size(800, 600)}, options...)...)
 	return app, v
 }
 
@@ -139,6 +139,13 @@ func TestDisablingSmoothZoomHidesExistingResult(t *testing.T) {
 		}
 	})
 	app.Settle()
+	// The profile cannot be removed while the asynchronous settings write
+	// is still creating its replacement file.
+	select {
+	case <-v.configSaved:
+	case <-time.After(3 * time.Second):
+		t.Fatal("settings write did not finish")
+	}
 }
 
 func TestRapidSettingsChangesPersistTheLatest(t *testing.T) {

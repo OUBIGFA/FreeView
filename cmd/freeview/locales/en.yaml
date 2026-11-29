@@ -205,6 +205,8 @@ prefsEnhanceGroup: Enhancements
 prefsNavigator: Overview
 prefsNavigatorHint: When the image overflows the window, show all of it and the visible part at the bottom right; click or drag to move there
 prefsFilmstrip: Thumbnail strip
+prefsBottomToolbar: Bottom toolbar
+prefsBottomToolbarHint: Show navigation and zoom controls when the pointer pauses at the bottom edge
 prefsFilmstripHint: Show the folder's thumbnails when the mouse is at the bottom of the window
 prefsSmoothZoom: Smooth when shrinking
 prefsSmoothZoomHint: Resample shrunk images once the view is still, so fine lines do not alias

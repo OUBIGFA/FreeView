@@ -15,16 +15,6 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/thumbs"
 )
 
-// hoverStrip shows the strip of thumbnails while the pointer is near the
-// bottom of the viewport, when the strip is on.
-func (v *viewer) hoverStrip(p core.Point) {
-	height, _ := v.stripMetrics()
-	on := v.cfg.Get().Filmstrip && v.count.Get() > 1 && p.Y >= v.viewport.Get().Height-height-v.stripInset()
-	if on != v.extras.stripOn.GetUntracked() {
-		v.extras.stripOn.Set(on)
-	}
-}
-
 // stripRange is the items the strip shows: as many as fit, around the
 // shown one.
 func (v *viewer) stripRange() (from, to int) {
@@ -43,7 +33,7 @@ func (v *viewer) filmstrip(cx *core.Scope) core.Node {
 			height, cell := v.stripMetrics()
 			width := core.Points((to-from)*cell + 8)
 			return panelStyle().Merge(core.Style{Position: core.Absolute, Left: core.Pt((v.viewport.Get().Width - width) / 2), Bottom: core.Pt(v.stripInset()),
-				Width: core.Pt(width), Height: core.Pt(height), Padding: core.All(4), Direction: core.Row, JustifyContent: core.JustifyCenter, AlignItems: core.AlignCenter, Gap: 8})
+				Width: core.Pt(width), Height: core.Pt(height), Padding: core.All(4), Direction: core.Row, JustifyContent: core.JustifyCenter, AlignItems: core.AlignCenter, Gap: 8}).Merge(overlayMotionStyle(v.stripReveal.Get(), v.stripVisible()))
 		},
 		Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
 			from, to := v.stripRange()

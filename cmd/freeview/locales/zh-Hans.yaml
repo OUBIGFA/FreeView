@@ -205,6 +205,8 @@ prefsEnhanceGroup: 增强
 prefsNavigator: 鸟瞰图
 prefsNavigatorHint: 图片超出窗口时在右下角显示整张图和当前区域，可点击或拖动定位
 prefsFilmstrip: 底部缩略图带
+prefsBottomToolbar: 底部工具条
+prefsBottomToolbarHint: 鼠标在窗口底边停留时显示翻页和缩放按钮
 prefsFilmstripHint: 鼠标移到窗口底部时显示同一文件夹的缩略图
 prefsSmoothZoom: 缩小时平滑显示
 prefsSmoothZoomHint: 缩小显示的图片停稳后重新采样，细线不起锯齿

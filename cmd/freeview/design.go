@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -79,7 +81,9 @@ func panelStyle() core.Style {
 }
 
 func (v *viewer) stripInset() core.Points {
-	if v.dockVisible() {
+	// Reserve the dock's place through its entire fade, so thumbnails never
+	// jump down when the pointer starts leaving.
+	if v.hasDock() {
 		return dockMargin + dockHeight + 8
 	}
 	return dockMargin
@@ -88,7 +92,41 @@ func (v *viewer) stripInset() core.Points {
 func (v *viewer) compactPanels() bool { return v.viewport.Get().Height < 360 }
 
 func (v *viewer) stripVisible() bool {
-	return v.cfg.Get().Filmstrip && v.extras.stripOn.Get() && v.cat != nil && (!v.extras.renaming.Get() || !v.compactPanels())
+	return v.cfg.Get().Filmstrip && v.extras.stripOn.Get() && v.cat != nil && !v.menuOpen.Get() && (!v.extras.renaming.Get() || !v.compactPanels())
+}
+
+func (v *viewer) stripMounted() bool {
+	return v.stripVisible() || v.stripReveal.Get() > 0 && v.cfg.Get().Filmstrip && !v.menuOpen.Get() && (!v.extras.renaming.Get() || !v.compactPanels())
+}
+
+// Use nsgo's cancellable tween, including its reduced-motion handling.
+// Reading the current value without tracking lets an interrupted exit
+// reverse smoothly, without recreating thumbnails or restarting each frame.
+func overlayReveal(cx *core.Scope, visible func() bool) *core.Signal[float64] {
+	value := core.NewSignal(cx, 0.0)
+	shown := core.NewMemo(cx, visible)
+	cx.Effect(func() {
+		on, reduced := shown.Get(), cx.Env().ReduceMotion()
+		to, duration := 0.0, 167*time.Millisecond
+		if on {
+			to, duration = 1, 250*time.Millisecond
+		}
+		from := value.GetUntracked()
+		if reduced || from == to {
+			value.Set(to)
+			return
+		}
+		cx.Tween(from, to, core.TimingConfig{Duration: duration, Easing: core.BezierEasing(core.EaseOut)}, value.Set, nil)
+	})
+	return value
+}
+
+func overlayMotionStyle(progress float64, interactive bool) core.Style {
+	style := core.Style{Opacity: core.Alpha(float32(progress)), Transform: core.Transform{TranslateY: core.Points(8 * (1 - progress))}}
+	if !interactive {
+		style.PointerEvents = core.PointerEventsNone
+	}
+	return style
 }
 
 func (v *viewer) stripMetrics() (height core.Points, cell int) {
@@ -101,7 +139,7 @@ func (v *viewer) stripMetrics() (height core.Points, cell int) {
 // bottomOverlayInset keeps transient panels and the navigator above the
 // thumbnail strip, rather than covering its interactive thumbnails.
 func (v *viewer) bottomOverlayInset() core.Points {
-	if v.stripVisible() {
+	if v.stripMounted() {
 		height, _ := v.stripMetrics()
 		return v.stripInset() + height + 8
 	}

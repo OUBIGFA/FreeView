@@ -19,6 +19,9 @@ import (
 func (v *viewer) setConfig(next settings.Config) {
 	prev := v.cfg.Get()
 	v.cfg.Set(next)
+	if !next.BottomToolbar {
+		v.dockHover.Set(false)
+	}
 	if path := v.cfgPath; path != "" {
 		snapshot := next.Clone()
 		// Chain writes in event order. A mutex inside the goroutine alone
@@ -178,9 +181,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	}, Children: []core.Node{
 		core.View{TestID: "settings-sidebar", Style: core.Style{Width: core.Pt(prefsSidebarWidth), FlexShrink: 0},
 			StyleFunc: func() core.Style { return core.Style{Background: cx.Palette().Colors["sidebar"]} }, Children: []core.Node{
-				core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Height: core.Pt(72), Padding: core.Symmetric(16, 20)},
-					Children: []core.Node{ui.Icon(solar.Gallery, 24, colors.Text), ui.Text("FreeView", textTitle, ui.Semibold, colors.Text)}},
-				core.View{Style: core.Style{Padding: core.Edges{Right: 12, Bottom: 24, Left: 12}}, Children: []core.Node{searchField(cx, query)}},
+				core.View{Style: core.Style{Padding: core.Edges{Top: 24, Right: 12, Bottom: 24, Left: 12}}, Children: []core.Node{searchField(cx, query)}},
 				core.View{Style: ui.FillRest, Children: []core.Node{ui.Sidebar{Sections: []ui.SidebarSection{{Items: nav}}, Selected: category.Get,
 					OnSelect: func(id string) { category.Set(id); query.Set("") }}}},
 				core.View{Style: core.Style{Padding: core.Edges{Top: 12, Right: 12, Bottom: 16, Left: 12}}, Children: []core.Node{reset}},
@@ -379,6 +380,7 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 				{ID: "descending", Title: locales.PrefsSortDescending(cx), Control: toggle(func(c settings.Config) bool { return c.SortDescending }, func(c *settings.Config, on bool) { c.SortDescending = on }, v, "descending")},
 				{ID: "loop", Title: locales.PrefsLoop(cx), Control: toggle(func(c settings.Config) bool { return c.Loop }, func(c *settings.Config, on bool) { c.Loop = on }, v, "loop")},
 				{ID: "filmstrip", Title: locales.PrefsFilmstrip(cx), Description: locales.PrefsFilmstripHint(cx), Control: toggle(func(c settings.Config) bool { return c.Filmstrip }, func(c *settings.Config, on bool) { c.Filmstrip = on }, v, "filmstrip")},
+				{ID: "bottom-toolbar", Title: locales.PrefsBottomToolbar(cx), Description: locales.PrefsBottomToolbarHint(cx), Control: toggle(func(c settings.Config) bool { return c.BottomToolbar }, func(c *settings.Config, on bool) { c.BottomToolbar = on }, v, "bottom-toolbar")},
 				{ID: "edge-clicks", Title: locales.PrefsEdgeClicks(cx), Description: locales.PrefsEdgeClicksHint(cx), Control: toggle(func(c settings.Config) bool { return c.EdgeClicks }, func(c *settings.Config, on bool) { c.EdgeClicks = on }, v, "edge-clicks")},
 			}},
 			{ID: "playback", Title: locales.PrefsKeyboardAnimation(cx), Items: []ui.SettingsItem{

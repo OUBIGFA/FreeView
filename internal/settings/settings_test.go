@@ -187,7 +187,7 @@ func TestWindowsRejectsNonFiniteFramesAndHandlesNull(t *testing.T) {
 // falls back to normal.
 func TestEnhancementDefaults(t *testing.T) {
 	c := Default()
-	if c.Navigator || c.Filmstrip || !c.SmoothZoom || !c.ColorManagement || c.EdgeClicks || c.AnimationSpeed != 1 {
+	if c.Navigator || c.Filmstrip || c.BottomToolbar || !c.SmoothZoom || !c.ColorManagement || c.EdgeClicks || c.AnimationSpeed != 1 {
 		t.Errorf("defaults %+v", c)
 	}
 	p := filepath.Join(t.TempDir(), "config.yaml")
@@ -196,7 +196,7 @@ func TestEnhancementDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.AnimationSpeed != 1 || !got.Navigator {
+	if got.AnimationSpeed != 1 || !got.Navigator || got.BottomToolbar {
 		t.Errorf("loaded speed %v navigator %v", got.AnimationSpeed, got.Navigator)
 	}
 }

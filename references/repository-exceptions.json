@@ -21,8 +21,8 @@
       "source": "FreeView native window on a private Windows desktop, 2026-11-29",
       "license": "GPL-3.0-only",
       "reason": "README preview of the Preferences window",
-      "bytes": 45438,
-      "sha256": "fe9ca8237832f31791fef9feb7aad57ad086c5f7fe947e0ad0456e558d1e90d9"
+      "bytes": 47586,
+      "sha256": "7edcc27565726af482c9c6644b15a0fd7cf6295f6cf2656f300ebcef02f5f5b6"
     },
     {
       "path": "assets/screenshots/FreeView-lightbox.png",
@@ -37,8 +37,8 @@
       "source": "FreeView native window with English and dark appearance selected in the test process, private Windows desktop, 2026-11-29",
       "license": "GPL-3.0-only",
       "reason": "Design reference for dark settings and original brand colors",
-      "bytes": 50409,
-      "sha256": "45b450c88fc7da21a8d53a5199d68ad0744691916ec808ae10fd67ebce457a08"
+      "bytes": 47944,
+      "sha256": "20166769f507ecbea2a7d56a5e74d21487707f3acac9e6b6fccbd726d0b96862"
     }
   ]
 }

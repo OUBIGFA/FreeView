@@ -31,7 +31,7 @@ func folder(t *testing.T, sizes map[string][2]int) string {
 
 // startWith runs the viewer with the preferences change makes to the
 // defaults.
-func startWith(t *testing.T, change func(*settings.Config)) *nsgotest.App {
+func startWith(t *testing.T, change func(*settings.Config), options ...nsgotest.Option) *nsgotest.App {
 	appData := t.TempDir()
 	t.Setenv("APPDATA", appData)
 	c := settings.Default()
@@ -39,7 +39,7 @@ func startWith(t *testing.T, change func(*settings.Config)) *nsgotest.App {
 	if err := settings.Save(filepath.Join(appData, "FreeView", "config.yaml"), c); err != nil {
 		t.Fatal(err)
 	}
-	return nsgotest.Start(t, Root, nsgotest.Size(800, 600))
+	return nsgotest.Start(t, Root, append([]nsgotest.Option{nsgotest.Size(800, 600)}, options...)...)
 }
 
 func waitMessage(t *testing.T, app *nsgotest.App, want string) {
