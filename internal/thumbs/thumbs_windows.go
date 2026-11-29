@@ -67,7 +67,10 @@ func (h hresult) Error() string { return fmt.Sprintf("shell error 0x%08X", uint3
 // com is a COM interface pointer.
 type com unsafe.Pointer
 
-// call calls method slot of o with args after o itself.
+// call calls method slot of o with args after o itself. Pointer conversions
+// stay in the call expression so Go pins output buffers across stack growth.
+//
+//go:uintptrescapes
 func call(o com, slot int, args ...uintptr) error {
 	vtbl := *(*unsafe.Pointer)(o)
 	fn := *(*uintptr)(unsafe.Add(vtbl, slot*int(unsafe.Sizeof(uintptr(0)))))
@@ -77,8 +80,6 @@ func call(o com, slot int, args ...uintptr) error {
 	}
 	return nil
 }
-
-func ptr[T any](p *T) uintptr { return uintptr(unsafe.Pointer(p)) }
 
 // File returns a thumbnail of the image file at path no larger than
 // size×size pixels, keeping its aspect ratio, through the Windows shell:
@@ -105,21 +106,22 @@ func File(path string, size int) (*image.RGBA, error) {
 	}
 	var factory com
 	if hr, _, _ := shCreateItemFromParsingName.Call(uintptr(unsafe.Pointer(name)), 0,
-		ptr(&iidShellItemImageFactory), ptr(&factory)); int32(hr) < 0 {
+		uintptr(unsafe.Pointer(&iidShellItemImageFactory)), uintptr(unsafe.Pointer(&factory))); int32(hr) < 0 {
 		return nil, hresult(hr)
 	}
 	defer call(factory, 2) // IUnknown::Release
 	// GetImage takes a SIZE by value: on 64-bit Windows its two int32s
 	// travel together in one register, on 32-bit as two stack words.
-	var args []uintptr
-	if unsafe.Sizeof(uintptr(0)) == 8 {
-		args = []uintptr{uintptr(uint64(uint32(size)) | uint64(uint32(size))<<32)}
-	} else {
-		args = []uintptr{uintptr(size), uintptr(size)}
-	}
 	var hbm uintptr
-	if err := call(factory, 3, append(args, siigbfFlags, ptr(&hbm))...); err != nil { // IShellItemImageFactory::GetImage
-		return nil, err
+	var bitmapErr error
+	if unsafe.Sizeof(uintptr(0)) == 8 {
+		packed := uintptr(uint64(uint32(size)) | uint64(uint32(size))<<32)
+		bitmapErr = call(factory, 3, packed, siigbfFlags, uintptr(unsafe.Pointer(&hbm)))
+	} else {
+		bitmapErr = call(factory, 3, uintptr(size), uintptr(size), siigbfFlags, uintptr(unsafe.Pointer(&hbm)))
+	}
+	if bitmapErr != nil {
+		return nil, bitmapErr
 	}
 	defer deleteObject.Call(hbm)
 	img, err := pixels(hbm)
@@ -140,7 +142,7 @@ func bitmapPixels(hbm uintptr, knownAlpha bool) (*image.RGBA, error) {
 		planes, bitsPixel              uint16
 		bits                           uintptr
 	}
-	if n, _, _ := getObject.Call(hbm, unsafe.Sizeof(bm), ptr(&bm)); n == 0 || bm.width <= 0 || bm.height == 0 {
+	if n, _, _ := getObject.Call(hbm, unsafe.Sizeof(bm), uintptr(unsafe.Pointer(&bm))); n == 0 || bm.width <= 0 || bm.height == 0 {
 		return nil, errors.New("unreadable thumbnail bitmap")
 	}
 	w, h := int(bm.width), int(max(bm.height, -bm.height))
@@ -166,7 +168,7 @@ func bitmapPixels(hbm uintptr, knownAlpha bool) (*image.RGBA, error) {
 	bi.size = 40 // sizeof(BITMAPINFOHEADER)
 	bi.width, bi.height, bi.planes, bi.bitCount, bi.compression = int32(w), -int32(h), 1, 32, biRGB
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	if n, _, _ := getDIBits.Call(dc, hbm, 0, uintptr(h), ptr(&img.Pix[0]), ptr(&bi), dibRGBColors); int(n) != h {
+	if n, _, _ := getDIBits.Call(dc, hbm, 0, uintptr(h), uintptr(unsafe.Pointer(&img.Pix[0])), uintptr(unsafe.Pointer(&bi)), dibRGBColors); int(n) != h {
 		return nil, errors.New("thumbnail bitmap copy failed")
 	}
 	// The shell's bitmap is premultiplied BGRA, as AlphaBlend wants, but

@@ -25,7 +25,7 @@ func TestBundledPreviewPaneOnPrivateDesktop(t *testing.T) {
 	user := windows.NewLazySystemDLL("user32.dll")
 	old, _, _ := user.NewProc("GetThreadDesktop").Call(uintptr(windows.GetCurrentThreadId()))
 	name := windows.StringToUTF16Ptr("FreeView-preview-test")
-	desk, _, err := user.NewProc("CreateDesktopW").Call(ptr(name), 0, 0, 0, 0x10000000, 0)
+	desk, _, err := user.NewProc("CreateDesktopW").Call(uintptr(unsafe.Pointer(name)), 0, 0, 0, 0x10000000, 0)
 	if desk == 0 {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestBundledPreviewPaneOnPrivateDesktop(t *testing.T) {
 	}
 	defer coUninitialize.Call()
 	class := windows.StringToUTF16Ptr("STATIC")
-	parent, _, err := user.NewProc("CreateWindowExW").Call(0, ptr(class), 0, 0x80000000, 0, 0, 256, 256, 0, 0, 0, 0)
+	parent, _, err := user.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), 0, 0x80000000, 0, 0, 256, 256, 0, 0, 0, 0)
 	if parent == 0 {
 		t.Fatal(err)
 	}
@@ -59,17 +59,17 @@ func TestBundledPreviewPaneOnPrivateDesktop(t *testing.T) {
 	iidInit := guid{0xb824b49d, 0x22ac, 0x4161, [8]byte{0xac, 0x8a, 0x99, 0x16, 0xe8, 0xfa, 0x3f, 0x7f}}
 	iidPreview := guid{0x8895b1c6, 0xb41f, 0x4c1c, [8]byte{0xa5, 0x62, 0x0d, 0x56, 0x42, 0x50, 0x83, 0x6f}}
 	var factory, init, preview com
-	hr, _, _ = syscall.SyscallN(proc, ptr(&clsid), ptr(&iidFactory), ptr(&factory))
+	hr, _, _ = syscall.SyscallN(proc, uintptr(unsafe.Pointer(&clsid)), uintptr(unsafe.Pointer(&iidFactory)), uintptr(unsafe.Pointer(&factory)))
 	if int32(hr) < 0 {
 		t.Fatal(hresult(hr))
 	}
 	defer call(factory, 2)
-	if err = call(factory, 3, 0, ptr(&iidInit), ptr(&init)); err != nil {
+	if err = call(factory, 3, 0, uintptr(unsafe.Pointer(&iidInit)), uintptr(unsafe.Pointer(&init))); err != nil {
 		t.Fatal(err)
 	}
 	defer call(init, 2)
 	data := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="red"/></svg>`)
-	stream, _, _ := windows.NewLazySystemDLL("shlwapi.dll").NewProc("SHCreateMemStream").Call(ptr(&data[0]), uintptr(len(data)))
+	stream, _, _ := windows.NewLazySystemDLL("shlwapi.dll").NewProc("SHCreateMemStream").Call(uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)))
 	if stream == 0 {
 		t.Fatal("no stream")
 	}
@@ -77,12 +77,12 @@ func TestBundledPreviewPaneOnPrivateDesktop(t *testing.T) {
 	if err = call(init, 3, stream, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err = call(init, 0, ptr(&iidPreview), ptr(&preview)); err != nil {
+	if err = call(init, 0, uintptr(unsafe.Pointer(&iidPreview)), uintptr(unsafe.Pointer(&preview))); err != nil {
 		t.Fatal(err)
 	}
 	defer call(preview, 2)
 	rect := [4]int32{0, 0, 256, 256}
-	if err = call(preview, 3, parent, ptr(&rect)); err != nil {
+	if err = call(preview, 3, parent, uintptr(unsafe.Pointer(&rect))); err != nil {
 		t.Fatal(err)
 	}
 	if err = call(preview, 5); err != nil {

@@ -41,17 +41,17 @@ func Provider(path string, data []byte, size int) (*image.RGBA, error) {
 	iidInit := guid{0xb824b49d, 0x22ac, 0x4161, [8]byte{0xac, 0x8a, 0x99, 0x16, 0xe8, 0xfa, 0x3f, 0x7f}}
 	iidThumb := guid{0xe357fccd, 0xa995, 0x4576, [8]byte{0xb0, 0x1f, 0x23, 0x46, 0x30, 0x15, 0x4e, 0x96}}
 	var factory, init, provider com
-	hr, _, _ = syscall.SyscallN(factoryProc, ptr(&clsid), ptr(&iidFactory), ptr(&factory))
+	hr, _, _ = syscall.SyscallN(factoryProc, uintptr(unsafe.Pointer(&clsid)), uintptr(unsafe.Pointer(&iidFactory)), uintptr(unsafe.Pointer(&factory)))
 	if int32(hr) < 0 {
 		return nil, hresult(hr)
 	}
 	defer call(factory, 2)
-	if err = call(factory, 3, 0, ptr(&iidInit), ptr(&init)); err != nil {
+	if err = call(factory, 3, 0, uintptr(unsafe.Pointer(&iidInit)), uintptr(unsafe.Pointer(&init))); err != nil {
 		return nil, err
 	}
 	defer call(init, 2)
 	streamProc := windows.NewLazySystemDLL("shlwapi.dll").NewProc("SHCreateMemStream")
-	stream, _, _ := streamProc.Call(ptr(&data[0]), uintptr(len(data)))
+	stream, _, _ := streamProc.Call(uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)))
 	runtime.KeepAlive(data)
 	if stream == 0 {
 		return nil, errors.New("cannot create design preview stream")
@@ -60,13 +60,13 @@ func Provider(path string, data []byte, size int) (*image.RGBA, error) {
 	if err = call(init, 3, stream, 0); err != nil {
 		return nil, err
 	}
-	if err = call(init, 0, ptr(&iidThumb), ptr(&provider)); err != nil {
+	if err = call(init, 0, uintptr(unsafe.Pointer(&iidThumb)), uintptr(unsafe.Pointer(&provider))); err != nil {
 		return nil, err
 	}
 	defer call(provider, 2)
 	var bitmap uintptr
 	var alpha uint32
-	if err = call(provider, 3, uintptr(size), ptr(&bitmap), ptr(&alpha)); err != nil {
+	if err = call(provider, 3, uintptr(size), uintptr(unsafe.Pointer(&bitmap)), uintptr(unsafe.Pointer(&alpha))); err != nil {
 		return nil, err
 	}
 	if bitmap == 0 {
