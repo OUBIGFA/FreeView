@@ -17,7 +17,7 @@ var all = map[string]func() *core.SVG{
 	"rotate-clockwise.svg": RotateClockwise, "clapperboard-play.svg": ClapperboardPlay,
 	"copy.svg": Copy, "link-minimalistic-2.svg": LinkMinimalistic2, "trash-bin-minimalistic.svg": TrashBinMinimalistic,
 	"settings.svg": Settings, "close-circle.svg": CloseCircle, "posts-carousel-horizontal.svg": PostsCarouselHorizontal,
-	"mouse.svg": Mouse, "keyboard.svg": Keyboard, "info-circle.svg": InfoCircle,
+	"mouse.svg": Mouse, "keyboard.svg": Keyboard, "info-circle.svg": InfoCircle, "restart.svg": Restart,
 }
 
 // Every file has an accessor, the icons draw in the color they inherit,

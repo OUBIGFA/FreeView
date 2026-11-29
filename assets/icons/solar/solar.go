@@ -40,6 +40,7 @@ var (
 	Mouse                   = icon("mouse.svg")
 	Keyboard                = icon("keyboard.svg")
 	InfoCircle              = icon("info-circle.svg")
+	Restart                 = icon("restart.svg")
 )
 
 // source is the embedded file name, as it is upstream.

@@ -30,6 +30,7 @@ FreeView 界面上的图标取自 [saoudi-h/solar-icons](https://github.com/saou
 | `mouse.svg` | `packages/core/svgs/devices/Linear/mouse.svg` | 鼠标设置 | 573 | `50507fc2234372f9cc114bef8abe586493f10f87141943525c5b5ba539828367` |
 | `keyboard.svg` | `packages/core/svgs/devices/Linear/keyboard.svg` | 键盘设置 | 1588 | `e3595b54dc0ef21f8c132e104168c5b93cc6ee86c775a067cd81827c154d1576` |
 | `info-circle.svg` | `packages/core/svgs/ui/Linear/info-circle.svg` | 关于设置 | 379 | `57acd8e8a15528ce6fc2e654fa61daa4ef8069222eb063926e2d4a1417978742` |
+| `restart.svg` | `packages/core/svgs/arrows/Linear/restart.svg` | 恢复默认设置 | 448 | `3fecb9e676f0f3dddabd3ebdd5d8e1aadeb9b27680999e64a91af2e42bdc5b9b` |
 | `LICENSE` | `LICENSE` | MIT 许可 | 1322 | `79ca906d7d543e10e4630cddb239c3765678fa18d624a33b99b65bf19e51741a` |
 | `LICENSE-THIRD-PARTY` | `LICENSE-THIRD-PARTY` | CC BY 4.0 署名说明 | 685 | `055cc14f0eca227d9af49d408e3c5d3407fb688158e123b28f67177e1ec5f7d8` |
 

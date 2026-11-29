@@ -110,7 +110,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	})
 	category, query := core.NewSignal(cx, "general"), core.NewSignal(cx, "")
 	resets := core.NewSignal(cx, 0)
-	reset := ui.Button{Text: locales.PrefsReset(cx), Variant: ui.ButtonGhost, TestID: "reset", TextStyle: core.Style{FontSize: textBody},
+	reset := ui.Button{Text: locales.PrefsReset(cx), Icon: solar.Restart, Variant: ui.ButtonGhost, TestID: "reset", TextStyle: core.Style{FontSize: textBody},
 		Style: buttonStyle().Merge(core.Style{Width: core.Pct(100)}), OnPress: func() {
 			cx.ShowAlert(core.AlertConfig{Title: locales.PrefsResetTitle(cx), Message: locales.PrefsResetHint(cx), Cancelable: true,
 				Actions: []core.AlertAction{{Label: locales.PrefsReset(cx), Role: core.AlertDestructive}, {Label: locales.Cancel(cx), Role: core.AlertCancel}}}, func(i int) {
