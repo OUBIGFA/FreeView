@@ -30,7 +30,25 @@ func inspectViewer(t *testing.T, options ...nsgotest.Option) (*nsgotest.App, *vi
 		v = newViewer(cx)
 		return v.render(cx)
 	}, append([]nsgotest.Option{nsgotest.Size(800, 600)}, options...)...)
+	t.Cleanup(func() { waitViewerSettingsSaved(t, app, v) })
 	return app, v
+}
+
+// Finish the UI's save queue before TempDir cleanup, including failed tests.
+// Otherwise Windows can remove a directory during its final atomic save.
+func waitViewerSettingsSaved(t *testing.T, app *nsgotest.App, v *viewer) {
+	t.Helper()
+	var saved <-chan struct{}
+	app.Post(func() { saved = v.configSaved })
+	app.Settle()
+	if saved == nil {
+		return
+	}
+	select {
+	case <-saved:
+	case <-time.After(time.Second):
+		t.Error("settings write did not complete before cleanup")
+	}
 }
 
 func TestCopyDecodedImagePreservesPixels(t *testing.T) {

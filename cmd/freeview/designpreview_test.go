@@ -27,6 +27,7 @@ func TestDesignSettingsDoNotInstallUntilClicked(t *testing.T) {
 	installGhostscript = func() error { gs.Add(1); return errors.New("fixture download failed") }
 	var v *viewer
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node { v = newViewer(cx); return preferences{v: v}.Render(cx) }, nsgotest.Size(1040, 700), nsgotest.PendingAlerts())
+	t.Cleanup(func() { waitViewerSettingsSaved(t, app, v) })
 	app.Press("id:settings-nav-files")
 	if installs.Load() != 0 || gs.Load() != 0 {
 		t.Fatal("opening settings installed a component")
