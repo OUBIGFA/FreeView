@@ -55,7 +55,7 @@ FreeView is an image viewer for Windows. It opens images, folders, and archives 
 
 FreeView runs on 64-bit Windows 10 and Windows 11. See the download page for the latest version and release notes.
 
-FreeView checks GitHub Releases for updates. If an older installation has no update checker or still uses the old update mechanism, manually download and run the latest installer from the download page.
+FreeView checks GitHub Releases for updates. Automatic updates are off by default; enable them in Settings → About, or click Check now at any time. If an older installation has no update checker or still uses the old update mechanism, manually download and run the latest installer from the download page.
 
 The installer installs FreeView for your user account. You do not need administrator rights. After you install FreeView, open it from the Start menu. You can also create a desktop shortcut during installation.
 

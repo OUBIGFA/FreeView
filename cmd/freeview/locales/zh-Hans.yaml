@@ -125,8 +125,10 @@ aboutFeedback: 问题反馈
 aboutFeedbackHint: 在 GitHub 上报告问题或提出建议
 aboutFeedbackButton: 反馈问题
 aboutUpdates: 软件更新
+aboutAutoUpdate: 自动更新
+aboutAutoUpdateHint: 默认关闭，开启后在启动时检查，每天最多一次；安装前会询问
 aboutCheckUpdates: 检查更新
-aboutCheckUpdatesHint: 每天自动检查一次；发现新版本时询问是否下载安装，安装后自动重新打开
+aboutCheckUpdatesHint: 关闭自动更新时也可立即检查；下载安装前会询问
 aboutCheckNow: 立即检查
 aboutReleases: 更新日志
 aboutReleasesHint: 在 GitHub 上查看各版本的变化和下载

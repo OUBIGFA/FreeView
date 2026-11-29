@@ -46,6 +46,43 @@ func TestPreferencesBottomToolbarPersists(t *testing.T) {
 	}
 }
 
+func TestPreferencesAutoUpdatePersistsAndResets(t *testing.T) {
+	appData := t.TempDir()
+	t.Setenv("APPDATA", appData)
+	var v *viewer
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		v = newViewer(cx)
+		return preferences{v: v}.Render(cx)
+	}, nsgotest.Size(1040, 700), nsgotest.PendingAlerts())
+	app.Press("id:settings-nav-about")
+	for _, enabled := range []bool{true, false, true} {
+		app.Press("id:auto-update")
+		var saved <-chan struct{}
+		app.Post(func() { saved = v.configSaved })
+		app.Settle()
+		select {
+		case <-saved:
+		case <-time.After(time.Second):
+			t.Fatal("settings write did not complete")
+		}
+		cfg, err := settings.Load(filepath.Join(appData, "FreeView", "config.yaml"))
+		if err != nil || cfg.AutoUpdate != enabled {
+			t.Fatalf("automatic update switch did not save %v: %v", enabled, err)
+		}
+	}
+	app.Press("id:reset")
+	app.Answer(0)
+	app.Post(func() {
+		if v.cfg.Get().AutoUpdate {
+			t.Error("restore defaults left automatic updates enabled")
+		}
+	})
+	app.Type("id:settings-search", "update")
+	if !app.Exists("id:auto-update") || !app.Exists("id:about-check-updates") {
+		t.Fatal("search lost an update control")
+	}
+}
+
 // Actual controls must fit the minimum window in both languages and
 // appearances; search and shortcut recording must still operate there.
 func TestPreferencesLayoutMatrix(t *testing.T) {

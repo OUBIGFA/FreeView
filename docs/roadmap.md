@@ -40,7 +40,7 @@
 | 信息、文件操作 | 信息浮层打开时才在后台读取 EXIF（相机、镜头、拍摄参数、时间、位置）、PNG 文本块里的 AI 提示词和实况照片标记（`internal/meta`、`internal/livephoto`）。重命名（F2）、复制/移动到文件夹（F7/F8）、外部编辑器、文件属性、导出实况照片视频（`internal/fileops`）。设置项 `edge_clicks` 打开点击边缘切图。加载失败按“文件不存在”“格式不支持”“解码失败”分别提示 | 单元测试；无界面测试（重命名、Esc 取消、边缘点击、提示词）；私有桌面截图核对重命名框 |
 | 更多格式 | DDS、JPEG XR 由 WIC 解码；PSD/PSB 合成图、QOI、TGA、Radiance HDR、OpenEXR 由纯 Go 模块解码（`internal/picture/formats.go`，HDR/EXR 用 Reinhard 色调映射）；iOS 实况照片 `.livp` 显示其中的静态图 | 单元测试 |
 | 内存 | 垃圾回收比例设为 50%（默认 100%）；切图停下 1 秒后调用 `debug.FreeOSMemory` 把解码留下的内存还给系统 | 私有桌面 `deskrun mem`，10 张 6000×4000 JPEG 逐张浏览：静止后私有内存 997 MB → 606 MB，工作集 769 MB → 378 MB，浏览中工作集峰值 776 MB → 650 MB；CPU 时间 6.6 s → 7.0 s（单次测量） |
-| 自动更新 | `internal/update` 读 `api.github.com` 的最新 Release（不含草稿和预发布），要求 tag 为 `v<版本>`，且有 `FreeView-<版本>.exe` 附件和 GitHub 给出的 SHA-256；用 `Masterminds/semver` 比较版本。每天最多检查一次（上次时间记在 `%APPDATA%\FreeView\update-check`），发现新版本时询问；确认后下载到 `%LOCALAPPDATA%\FreeView\updates`，校验后以 `/S /RELAUNCH` 运行安装器，安装器关闭 FreeView、安装并重新打开。“关于”页的“立即检查”随时检查。Release 里只有安装器，没有更新源 | 单元测试用本地假服务器检查版本比较、摘要不符、无摘要和检查间隔；尚未用真实 Release 走完更新 |
+| 自动更新 | `internal/update` 读 `api.github.com` 的最新 Release（不含草稿和预发布），要求 tag 为 `v<版本>`，且有 `FreeView-<版本>.exe` 附件和 GitHub 给出的 SHA-256；用 `Masterminds/semver` 比较版本。「设置 → 关于 → 自动更新」默认关闭（旧配置缺少 `auto_update` 时也关闭），开启后在启动时每天最多检查一次（上次时间记在 `%APPDATA%\FreeView\update-check`），发现新版本时询问；确认后下载到 `%LOCALAPPDATA%\FreeView\updates`，校验后以 `/S /RELAUNCH` 运行安装器，安装器关闭 FreeView、安装并重新打开。“关于”页的“立即检查”随时检查。Release 里只有安装器，没有更新源 | 单元测试用本地假服务器检查版本比较、摘要不符、无摘要和检查间隔；尚未用真实 Release 走完更新 |
 
 ## 已知限制
 

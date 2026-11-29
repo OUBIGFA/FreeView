@@ -12,6 +12,7 @@ import (
 
 	"github.com/OUBIGFA/FreeView/assets/branding"
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
+	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
 const (
@@ -67,7 +68,7 @@ func appVersion(cx *core.Scope) string {
 
 // aboutGroups is the About page: the app and its version, its repository,
 // updates and licenses. Links open in the browser.
-func aboutGroups(cx *core.Scope) []ui.SettingsGroup {
+func aboutGroups(cx *core.Scope, v *viewer) []ui.SettingsGroup {
 	open := func(url string) func() { return func() { openWebURL(cx, url) } }
 	button := func(id, text string, press func()) core.Node {
 		return ui.Button{Text: text, Variant: ui.ButtonOutline, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, TestID: id, OnPress: press}
@@ -83,8 +84,10 @@ func aboutGroups(cx *core.Scope) []ui.SettingsGroup {
 				Control: button("about-feedback", locales.AboutFeedbackButton(cx), open(repositoryURL+"/issues"))},
 		}},
 		{ID: "updates", Title: locales.AboutUpdates(cx), Items: []ui.SettingsItem{
+			{ID: "auto-update", Title: locales.AboutAutoUpdate(cx), Description: locales.AboutAutoUpdateHint(cx),
+				Control: toggle(func(c settings.Config) bool { return c.AutoUpdate }, func(c *settings.Config, on bool) { c.AutoUpdate = on }, v, "auto-update")},
 			{ID: "check-updates", Title: locales.AboutCheckUpdates(cx), Description: locales.AboutCheckUpdatesHint(cx),
-				Control: button("about-check-updates", locales.AboutCheckNow(cx), func() { checkUpdates(cx, true) })},
+				Control: button("about-check-updates", locales.AboutCheckNow(cx), func() { v.checkUpdates(true) })},
 			{ID: "releases", Title: locales.AboutReleases(cx),
 				Control: button("about-releases", locales.AboutOpen(cx), open(repositoryURL+"/releases"))},
 		}},

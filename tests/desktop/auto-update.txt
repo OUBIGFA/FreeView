@@ -1,0 +1,38 @@
+# Run with tools/deskrun from an ignored output folder and a fresh APPDATA
+# whose FreeView/config.yaml has only multiple_windows: true
+# At 100% scaling, screenshots show the default-off switch, its enabled
+# state, the saved state after reopening settings, and the minimum layout
+# Inspect the resulting config.yaml for auto_update: true
+sleep 1200
+post 0x100 0x50 0x00190001
+post 0x101 0x50 0xC0190001
+sleep 600
+other true
+omouse 0x201 1 55 356
+omouse 0x202 0 55 356
+sleep 300
+oshot auto-update-off.png
+omouse 0x201 1 952 438
+omouse 0x202 0 952 438
+sleep 500
+oshot auto-update-on.png
+responsive other
+opost 0x10 0 0
+sleep 300
+other false
+post 0x100 0x50 0x00190001
+post 0x101 0x50 0xC0190001
+sleep 400
+other true
+omouse 0x201 1 55 356
+omouse 0x202 0 55 356
+sleep 300
+oshot auto-update-reopened.png
+frame other 150 100 836 599
+sleep 300
+oshot auto-update-minimum.png
+responsive main
+responsive other
+post 0x10 0 0
+sleep 500
+alive false

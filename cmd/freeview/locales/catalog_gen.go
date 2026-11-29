@@ -230,6 +230,8 @@ const (
 	textAboutFeedbackHint
 	textAboutFeedbackButton
 	textAboutUpdates
+	textAboutAutoUpdate
+	textAboutAutoUpdateHint
 	textAboutCheckUpdates
 	textAboutCheckUpdatesHint
 	textAboutCheckNow
@@ -459,6 +461,8 @@ var keyOfText = [numTexts]string{
 	"aboutFeedbackHint",
 	"aboutFeedbackButton",
 	"aboutUpdates",
+	"aboutAutoUpdate",
+	"aboutAutoUpdateHint",
 	"aboutCheckUpdates",
 	"aboutCheckUpdatesHint",
 	"aboutCheckNow",
@@ -686,8 +690,10 @@ var textsEn = i18n.NewTexts(""+
 	"Report a problem or make a suggestion on GitHub"+
 	"Report an issue"+
 	"Updates"+
+	"Automatic updates"+
+	"Off by default; when enabled, checks after startup at most once a day and asks before installing"+
 	"Check for updates"+
-	"Checks once a day; asks before it downloads and installs a new version, then opens FreeView again"+
+	"Check now even when automatic updates are off; asks before downloading and installing"+
 	"Check now"+
 	"Release notes"+
 	"See what changed in each version and download it on GitHub"+
@@ -911,7 +917,9 @@ var textsEn = i18n.NewTexts(""+
 		15,
 		7,
 		17,
-		97,
+		96,
+		17,
+		85,
 		9,
 		13,
 		58,
@@ -1137,8 +1145,10 @@ var textsZhHans = i18n.NewTexts(""+
 	"在 GitHub 上报告问题或提出建议"+
 	"反馈问题"+
 	"软件更新"+
+	"自动更新"+
+	"默认关闭，开启后在启动时检查，每天最多一次；安装前会询问"+
 	"检查更新"+
-	"每天自动检查一次；发现新版本时询问是否下载安装，安装后自动重新打开"+
+	"关闭自动更新时也可立即检查；下载安装前会询问"+
 	"立即检查"+
 	"更新日志"+
 	"在 GitHub 上查看各版本的变化和下载"+
@@ -1362,7 +1372,9 @@ var textsZhHans = i18n.NewTexts(""+
 		12,
 		12,
 		12,
-		99,
+		84,
+		12,
+		66,
 		12,
 		12,
 		47,
@@ -2706,6 +2718,20 @@ func AboutUpdates(cx *core.Scope) string { return For(cx).AboutUpdates() }
 // AboutUpdates is the package's AboutUpdates in the language of msgs.
 func (msgs Messages) AboutUpdates() string { return msgs.text(textAboutUpdates) }
 
+// AboutAutoUpdate says "Automatic updates"
+// in the language the app shows under cx.
+func AboutAutoUpdate(cx *core.Scope) string { return For(cx).AboutAutoUpdate() }
+
+// AboutAutoUpdate is the package's AboutAutoUpdate in the language of msgs.
+func (msgs Messages) AboutAutoUpdate() string { return msgs.text(textAboutAutoUpdate) }
+
+// AboutAutoUpdateHint says "Off by default; when enabled, checks after startup at most once a day and asks before installing"
+// in the language the app shows under cx.
+func AboutAutoUpdateHint(cx *core.Scope) string { return For(cx).AboutAutoUpdateHint() }
+
+// AboutAutoUpdateHint is the package's AboutAutoUpdateHint in the language of msgs.
+func (msgs Messages) AboutAutoUpdateHint() string { return msgs.text(textAboutAutoUpdateHint) }
+
 // AboutCheckUpdates says "Check for updates"
 // in the language the app shows under cx.
 func AboutCheckUpdates(cx *core.Scope) string { return For(cx).AboutCheckUpdates() }
@@ -2713,7 +2739,7 @@ func AboutCheckUpdates(cx *core.Scope) string { return For(cx).AboutCheckUpdates
 // AboutCheckUpdates is the package's AboutCheckUpdates in the language of msgs.
 func (msgs Messages) AboutCheckUpdates() string { return msgs.text(textAboutCheckUpdates) }
 
-// AboutCheckUpdatesHint says "Checks once a day; asks before it downloads and installs a new version, then opens FreeView again"
+// AboutCheckUpdatesHint says "Check now even when automatic updates are off; asks before downloading and installing"
 // in the language the app shows under cx.
 func AboutCheckUpdatesHint(cx *core.Scope) string { return For(cx).AboutCheckUpdatesHint() }
 

@@ -125,8 +125,10 @@ aboutFeedback: Feedback
 aboutFeedbackHint: Report a problem or make a suggestion on GitHub
 aboutFeedbackButton: Report an issue
 aboutUpdates: Updates
+aboutAutoUpdate: Automatic updates
+aboutAutoUpdateHint: Off by default; when enabled, checks after startup at most once a day and asks before installing
 aboutCheckUpdates: Check for updates
-aboutCheckUpdatesHint: Checks once a day; asks before it downloads and installs a new version, then opens FreeView again
+aboutCheckUpdatesHint: Check now even when automatic updates are off; asks before downloading and installing
 aboutCheckNow: Check now
 aboutReleases: Release notes
 aboutReleasesHint: See what changed in each version and download it on GitHub

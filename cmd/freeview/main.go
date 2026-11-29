@@ -62,12 +62,15 @@ func App(app *core.Scope) {
 		opts.Frame = f
 	}
 	desktop.SetMainWindow(app, desktop.OpenWindow(app, opts, Root))
-	// Later than the first image, which should not wait for the network.
-	time.AfterFunc(10*time.Second, func() { app.Post(func() { checkDaily(app) }) })
 }
 
 // Root is the main window: the viewer, which owns all state.
 func Root(cx *core.Scope) core.Node {
 	desktop.SetMenuBar(cx, desktop.MenuBarAutoHide)
-	return newViewer(cx).render(cx)
+	v := newViewer(cx)
+	// Read the live preference after the first image; a startup snapshot
+	// would ignore a switch turned off while this timer was waiting.
+	timer := time.AfterFunc(10*time.Second, func() { cx.Post(v.checkDaily) })
+	cx.Cleanup(func() { timer.Stop() })
+	return v.render(cx)
 }

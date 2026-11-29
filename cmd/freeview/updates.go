@@ -17,6 +17,7 @@ import (
 
 var (
 	updateClient update.Client
+	updateApp    = core.App // build identity, replaceable in HTTP integration tests
 	// working is set from the start of a check until its answer is dealt
 	// with, and through a download, so only one runs at a time.
 	working atomic.Bool
@@ -24,7 +25,7 @@ var (
 
 // canUpdate is false for a development build, which has no release version.
 func canUpdate() bool {
-	app := core.App()
+	app := updateApp()
 	return app.Version != "" && !app.Development
 }
 
@@ -40,8 +41,8 @@ func updateDir() (dir, checked string) {
 
 // checkDaily checks in the background when the last check is a day old,
 // and says something only when a newer version is out.
-func checkDaily(cx *core.Scope) {
-	if !canUpdate() {
+func (v *viewer) checkDaily() {
+	if !v.cfg.Get().AutoUpdate || !canUpdate() {
 		return
 	}
 	_, checked := updateDir()
@@ -50,12 +51,18 @@ func checkDaily(cx *core.Scope) {
 	if checked == "" || !update.Due(checked, time.Now()) {
 		return
 	}
-	checkUpdates(cx, false)
+	v.checkUpdates(false)
 }
 
 // checkUpdates asks GitHub for a newer version. A manual check also says
 // that FreeView is up to date or that the check failed.
-func checkUpdates(cx *core.Scope, manual bool) {
+func (v *viewer) checkUpdates(manual bool) {
+	if !manual && !v.cfg.Get().AutoUpdate {
+		return
+	}
+	// The viewer owns the reply, so closing or changing the About page
+	// cannot discard it and leave the shared busy flag set forever.
+	cx := v.cx
 	if !canUpdate() {
 		if manual {
 			cx.ShowAlert(core.AlertConfig{Title: locales.AppName(cx), Message: locales.AboutDevelopment(cx), Cancelable: true,
@@ -66,13 +73,18 @@ func checkUpdates(cx *core.Scope, manual bool) {
 	if !working.CompareAndSwap(false, true) {
 		return
 	}
-	version := core.App().Version
+	version := updateApp().Version
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		rel, found, err := updateClient.Latest(ctx, version)
 		cx.Post(func() {
 			working.Store(false)
+			// Turning the switch off also suppresses a pending automatic
+			// result; a check the user explicitly requested still replies.
+			if !manual && !v.cfg.Get().AutoUpdate {
+				return
+			}
 			if err != nil {
 				log.Printf("update: %v", err)
 				if manual {

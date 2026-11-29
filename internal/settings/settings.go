@@ -141,6 +141,7 @@ type Config struct {
 	RememberWindow   bool                `yaml:"remember_window"`   // open the viewer at its last size and place
 	OpenMaximized    bool                `yaml:"open_maximized"`    // maximize the viewer as it opens
 	MultipleWindows  bool                `yaml:"multiple_windows"`  // each launch opens its own window (qView's multiple instances); read as FreeView starts
+	AutoUpdate       bool                `yaml:"auto_update"`       // opt in to automatic checks; manual checks remain available
 	Navigator        bool                `yaml:"navigator"`         // the overview at the bottom right while the image overflows the window
 	Filmstrip        bool                `yaml:"filmstrip"`         // the strip of thumbnails the mouse at the bottom shows
 	BottomToolbar    bool                `yaml:"bottom_toolbar"`    // opt-in navigation and zoom controls at the bottom edge

@@ -407,7 +407,7 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 		}},
 		{ID: "mouse", Title: locales.PrefsMouse(cx), Description: locales.PrefsMouseHint(cx), Icon: solar.Mouse, Groups: p.mouseGroups(cx)},
 		{ID: "keyboard", Title: locales.PrefsKeyboard(cx), Description: locales.PrefsKeyboardHint(cx), Icon: solar.Keyboard, Groups: p.keyboardGroups(cx)},
-		{ID: "about", Title: locales.PrefsAbout(cx), Description: locales.PrefsAboutHint(cx), Icon: solar.InfoCircle, Groups: aboutGroups(cx)},
+		{ID: "about", Title: locales.PrefsAbout(cx), Description: locales.PrefsAboutHint(cx), Icon: solar.InfoCircle, Groups: aboutGroups(cx, v)},
 	}
 }
 

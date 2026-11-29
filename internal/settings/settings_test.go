@@ -8,6 +8,32 @@ import (
 	"testing"
 )
 
+func TestAutoUpdateDefaultsAndPersistence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	for _, data := range []string{"", "loop: false\n"} {
+		if data != "" {
+			if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cfg, err := Load(path)
+		if err != nil || cfg.AutoUpdate {
+			t.Fatalf("new or old configuration enabled automatic updates: %+v, %v", cfg, err)
+		}
+	}
+	for _, enabled := range []bool{true, false} {
+		cfg := Default()
+		cfg.AutoUpdate = enabled
+		if err := Save(path, cfg); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Load(path)
+		if err != nil || got.AutoUpdate != enabled {
+			t.Fatalf("automatic update preference did not survive reload: %+v, %v", got, err)
+		}
+	}
+}
+
 func TestConcurrentSavesUseIndependentFiles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	start := make(chan struct{})
