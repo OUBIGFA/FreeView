@@ -497,12 +497,10 @@ func (v *viewer) renderEmpty(cx *core.Scope) core.Node {
 			}},
 			core.Text{Content: locales.EmptyTitle(cx), Style: core.Style{Color: core.RGB(overlayMutedColor),
 				FontSize: textBody, LineHeight: 20, TextAlign: core.TextAlignCenter, MaxWidth: core.Pct(100)}},
-			core.View{Style: core.Style{Direction: core.Row, Gap: 12}, Children: []core.Node{
-				ui.Button{Text: locales.OpenButton(cx), TestID: "open", OnPress: v.pick, Icon: solar.FolderOpen,
-					TextStyle: core.Style{FontSize: textBody}, Style: darkPrimaryStyle().Merge(core.Style{MinWidth: core.Pt(120)})},
-				ui.Button{Text: locales.PrefsTitle(cx), TestID: "empty-settings", Variant: ui.ButtonGhost,
-					TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(), OnPress: func() { openPreferences(v) }},
-			}},
+			// The empty page has one quiet action; settings remain in the menu.
+			ui.Button{Text: locales.OpenButton(cx), TestID: "open", OnPress: v.pick, Icon: solar.FolderOpen,
+				Variant: ui.ButtonGhost, TextStyle: core.Style{FontSize: textBody},
+				Style: buttonStyle().Merge(core.Style{MinWidth: core.Pt(120)})},
 		},
 	}
 }

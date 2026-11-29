@@ -13,8 +13,8 @@
       "source": "FreeView native window on a private Windows desktop, 2026-11-29",
       "license": "GPL-3.0-only",
       "reason": "README preview of the default window",
-      "bytes": 23057,
-      "sha256": "801d5634148aa16c9ef6bc2ad08498d9d3be624643ac5809d033fbff0dd2dbcb"
+      "bytes": 22243,
+      "sha256": "2e970c8f672aa2ffcdbece4ecc90a4db0f8c4ebd06480ed3515dc209da68e670"
     },
     {
       "path": "assets/screenshots/FreeView-preferences.png",
