@@ -120,6 +120,13 @@ const (
 	TitleRight  TitlePlace = "right"
 )
 
+// MinBottomTrigger and MaxBottomTrigger bound BottomTrigger, in points:
+// a narrow zone opens the bottom panels late, a tall one early.
+const (
+	MinBottomTrigger = 4
+	MaxBottomTrigger = 160
+)
+
 // AnimationSpeeds are the playback speeds offered, slowest first; the
 // faster and slower actions step through them.
 var AnimationSpeeds = []float64{0.25, 0.5, 0.75, 1, 1.5, 2, 4}
@@ -145,6 +152,7 @@ type Config struct {
 	DesignPreviews   bool                `yaml:"design_previews"`   // opt in to the bundled design-file preview engine, separately from Explorer
 	Navigator        bool                `yaml:"navigator"`         // the overview at the bottom right while the image overflows the window
 	Filmstrip        bool                `yaml:"filmstrip"`         // the strip of thumbnails the mouse at the bottom shows
+	BottomTrigger    int                 `yaml:"bottom_trigger"`    // points above the bottom edge where the pointer opens the strip and toolbar
 	BottomToolbar    bool                `yaml:"bottom_toolbar"`    // opt-in navigation and zoom controls at the bottom edge
 	SmoothZoom       bool                `yaml:"smooth_zoom"`       // resample the still view at screen resolution
 	ColorManagement  bool                `yaml:"color_management"`  // convert embedded ICC profiles to the monitor's
@@ -166,6 +174,7 @@ func Default() Config {
 		// The overview, thumbnails and bottom toolbar are opt-in,
 		// keeping the window as bare as qView's.
 		Navigator: false, Filmstrip: false, BottomToolbar: false, SmoothZoom: true, ColorManagement: true, AnimationSpeed: 1,
+		BottomTrigger: 16,
 		Mouse: map[Gesture]Action{
 			WheelUp: Previous, WheelDown: Next, CtrlWheelUp: ZoomIn, CtrlWheelDown: ZoomOut,
 			ShiftWheelUp: RotateLeft, ShiftWheelDown: RotateRight, AltWheelUp: First, AltWheelDown: Last,
@@ -276,6 +285,9 @@ func (c Config) normalized() Config {
 	}
 	if math.IsNaN(c.ZoomStep) || c.ZoomStep <= 1 || c.ZoomStep > 4 {
 		c.ZoomStep = d.ZoomStep
+	}
+	if c.BottomTrigger < MinBottomTrigger || c.BottomTrigger > MaxBottomTrigger {
+		c.BottomTrigger = d.BottomTrigger
 	}
 	if !slices.Contains(AnimationSpeeds, c.AnimationSpeed) {
 		c.AnimationSpeed = d.AnimationSpeed

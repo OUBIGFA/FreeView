@@ -212,6 +212,8 @@ prefsFilmstrip: 底部缩略图带
 prefsBottomToolbar: 底部工具条
 prefsBottomToolbarHint: 鼠标在窗口底边停留时显示翻页和缩放按钮
 prefsFilmstripHint: 鼠标移到窗口底部时显示同一文件夹的缩略图
+prefsBottomTrigger: 底部触发高度
+prefsBottomTriggerHint: 鼠标离窗口底边多近时显示缩略图带和底部工具条，数值越大越早出现
 prefsSmoothZoom: 缩小时平滑显示
 prefsSmoothZoomHint: 缩小显示的图片停稳后重新采样，细线不起锯齿
 prefsColorManagement: 色彩管理

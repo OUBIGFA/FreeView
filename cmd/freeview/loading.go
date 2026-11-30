@@ -56,8 +56,12 @@ func (v *viewer) setCatalog(cat *catalog.Catalog, i int) {
 	v.extras.thumbWork, v.extras.thumbCancel = context.WithCancel(context.Background())
 	v.extras.thumbAsked = map[string]bool{}
 	v.next = shown{}
-	v.slots[1-v.front.Get()].Set(core.ImageSource{})
-	v.ready[1-v.front.Get()] = false
+	for k := range v.slots {
+		if k != v.front.Get() {
+			v.slots[k].Set(core.ImageSource{})
+			v.ready[k] = false
+		}
+	}
 	v.cat = cat
 	v.cache, v.cacheOrder = map[string]picture.Picture{}, nil
 	v.cx.Batch(func() {
@@ -158,6 +162,7 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 				v.present(item, pic, err)
 				v.prefetch(v.index.Get())
 			}
+			v.warm()
 		})
 	}
 	if design && designpreview.Supports(item.Name) {
@@ -271,22 +276,95 @@ func (v *viewer) forget(path string) {
 }
 
 // present puts a read image on screen: at once when there is nothing to
-// decode or a view holds it decoded, else once the back view decoded it
+// decode or a view holds it decoded, else once a hidden view decoded it
 // (loaded), the current image staying until then.
 func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
 	s := shown{cat: v.cat, seq: v.loadSeq, item: item, pic: pic, err: err, src: core.ImageSource{Data: pic.Data, Pixels: pic.Pixels}}
-	front := v.front.Get()
-	back := 1 - front
-	switch {
-	case err == nil && pic.Pixels == nil && v.ready[front] && sameData(s.src, v.slots[front].Get()):
-		v.commit(s, front)
-	case err != nil || pic.Pixels != nil || (v.ready[back] && sameData(s.src, v.slots[back].Get())):
+	if err == nil && pic.Pixels == nil {
+		for k := range v.slots {
+			if v.ready[k] && sameData(s.src, v.slots[k].Get()) {
+				v.commit(s, k)
+				return
+			}
+		}
+	}
+	k := v.spareSlot(s.src)
+	if err != nil || pic.Pixels != nil {
 		// nsgo shows pixels without a blank, as an error shows nothing.
-		v.commit(s, back)
-	default:
-		v.next = s
-		v.ready[back] = false
-		v.slots[back].Set(s.src)
+		v.commit(s, k)
+		return
+	}
+	v.next, v.nextSlot = s, k
+	// A view still decoding this image ahead keeps going; loaded follows.
+	if !sameData(s.src, v.slots[k].Get()) {
+		v.ready[k] = false
+		v.slots[k].Set(s.src)
+	}
+}
+
+// spareSlot picks the hidden view to decode src in: one decoding it
+// already, else one not holding a neighbor of the current image.
+func (v *viewer) spareSlot(src core.ImageSource) int {
+	front, spare := v.front.Get(), -1
+	for k := range v.slots {
+		if k == front {
+			continue
+		}
+		if sameData(src, v.slots[k].Get()) {
+			return k
+		}
+		if spare < 0 || !v.holdsNeighbor(k) {
+			spare = k
+		}
+	}
+	return spare
+}
+
+// neighbors returns the cached pictures on either side of the current
+// image, those a step can show next.
+func (v *viewer) neighbors() []picture.Picture {
+	i := v.index.Get()
+	if v.cat == nil || i < 0 || i >= len(v.cat.Items) {
+		return nil
+	}
+	var pics []picture.Picture
+	for _, d := range []int{1, -1} {
+		if j := v.cat.Step(i, d, v.cfg.Get().Loop); j >= 0 && j != i {
+			if pic, ok := v.cache[v.cat.Items[j].Path]; ok {
+				pics = append(pics, pic)
+			}
+		}
+	}
+	return pics
+}
+
+func (v *viewer) holdsNeighbor(k int) bool {
+	return slices.ContainsFunc(v.neighbors(), func(p picture.Picture) bool {
+		return sameData(core.ImageSource{Data: p.Data}, v.slots[k].Get())
+	})
+}
+
+// warm has the hidden views decode the shown image's cached neighbors,
+// after the shown image is on screen, so a step to one shows at once.
+// It waits while a selection decodes, which needs the cores more. An
+// animation is left out: nsgo would decode all of its frames.
+func (v *viewer) warm() {
+	if !v.next.src.Empty() {
+		return
+	}
+	for _, pic := range v.neighbors() {
+		src := core.ImageSource{Data: pic.Data}
+		if pic.Data == nil || pic.Pixels != nil || animatedPicture(pic) ||
+			int64(pic.Width)*int64(pic.Height)*4 > int64(cacheBytes/4) ||
+			slices.ContainsFunc(v.slots[:], func(s *core.Signal[core.ImageSource]) bool { return sameData(src, s.Get()) }) {
+			continue
+		}
+		k := v.spareSlot(src)
+		if k < 0 || v.holdsNeighbor(k) {
+			continue
+		}
+		v.ready[k] = false
+		v.slots[k].Set(src)
 	}
 }
 
@@ -297,10 +375,18 @@ func sameData(a, b core.ImageSource) bool {
 }
 
 // loaded follows image view k decoding its source, or failing to: when
-// it is the back view's next image, that image replaces the shown one.
+// it is the view decoding next, that image replaces the shown one. A
+// view that failed decoding ahead is cleared, so a later step decodes
+// again and reports the error.
 func (v *viewer) loaded(k int, err error) {
 	v.ready[k] = err == nil
-	if k == v.front.Get() || v.next.src.Empty() || v.next.seq != v.loadSeq {
+	if k == v.front.Get() {
+		return
+	}
+	if k != v.nextSlot || v.next.src.Empty() || v.next.seq != v.loadSeq {
+		if err != nil {
+			v.slots[k].Set(core.ImageSource{})
+		}
 		return
 	}
 	s := v.next
@@ -329,6 +415,8 @@ func (v *viewer) commit(s shown, k int) {
 	})
 	v.reveal()
 	v.trimMemory()
+	v.warm()
+	v.prefetchStrip()
 }
 
 // trimMemory hands the memory decoding left behind back to Windows once

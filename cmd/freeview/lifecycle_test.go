@@ -245,3 +245,67 @@ func TestFilmstripRequestsSurviveNavigation(t *testing.T) {
 	released = true
 	app.WaitUntil(3*time.Second, func() bool { return len(v.extras.thumbs) == 2 })
 }
+
+// With the strip on but hidden, its thumbnails are made once the image
+// stays shown, so opening the strip finds them.
+func TestHiddenStripPrefetchesThumbnails(t *testing.T) {
+	dir := folder(t, map[string][2]int{"a.png": {40, 30}, "b.png": {40, 30}, "c.png": {40, 30}})
+	app, v := inspectViewer(t)
+	app.Post(func() { v.update(func(c *settings.Config) { c.Filmstrip = true }) })
+	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "b.png")))
+	app.Key("i")
+	waitInfo(t, app, "b.png")
+	app.WaitUntil(5*time.Second, func() bool {
+		var n int
+		app.Post(func() { n = len(v.extras.thumbs) })
+		app.Settle()
+		return n == 3
+	})
+	if app.Exists("id:filmstrip") {
+		t.Fatal("the strip showed without the mouse at the bottom")
+	}
+}
+
+// The bottom trigger height decides how far above the bottom edge the
+// pointer opens the strip.
+func TestBottomTriggerHeightOpensTheStrip(t *testing.T) {
+	dir := folder(t, map[string][2]int{"a.png": {40, 30}, "b.png": {40, 30}})
+	app, v := inspectViewer(t)
+	app.Post(func() { v.update(func(c *settings.Config) { c.Filmstrip = true }) })
+	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "a.png")))
+	app.Key("i")
+	waitInfo(t, app, "a.png")
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 540})
+	app.Advance(time.Second)
+	if app.Exists("id:filmstrip") {
+		t.Fatal("60 points above the bottom opened the strip with the default 16")
+	}
+	app.Post(func() { v.update(func(c *settings.Config) { c.BottomTrigger = 80 }) })
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 300})
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 540})
+	app.WaitFor("id:filmstrip", 5*time.Second)
+}
+
+// A design file's thumbnail carries its type's icon; a photo's does not.
+func TestDesignThumbnailsShowTheirTypeIcon(t *testing.T) {
+	dir := folder(t, map[string][2]int{"a.png": {40, 30}})
+	svg := `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="red"/></svg>`
+	if err := os.WriteFile(filepath.Join(dir, "b.svg"), []byte(svg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	app, v := inspectViewer(t)
+	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "a.png")))
+	app.Key("i")
+	waitInfo(t, app, "a.png")
+	app.Key("t")
+	app.WaitFor("id:strip-1", 5*time.Second)
+	if app.Exists("id:strip-badge-0") {
+		t.Fatal("a PNG thumbnail has a type icon")
+	}
+	app.WaitUntil(5*time.Second, func() bool {
+		var icon bool
+		app.Post(func() { icon = v.extras.typeIcons[".svg"] != nil })
+		app.Settle()
+		return icon && app.Exists("id:strip-badge-1")
+	})
+}

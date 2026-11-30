@@ -39,6 +39,7 @@
 
 - 应用改动语言文件后运行 `go tool nsgo i18n .` 重新生成 `locales/catalog_gen.go`，并提交生成结果。
 - 在 bash 中给测试进程指定设置目录时，要设置 `APPDATA`（大写）；设置 `AppData` 不会生效。
+- 仓库文本文件用 LF。用 Python 改文件时以 `newline=''` 读写，否则会改成 CRLF；改完用 `git ls-files --eol` 核对。
 - Release 只上传安装器 `FreeView-<版本>.exe`，不上传 `.sha256`、appcast 或其他文件。自动更新不用更新源：`internal/update` 读 GitHub 最新 Release 的 tag 和安装器附件，用 GitHub 接口给出的 SHA-256（`digest`）校验下载，再以 `/S /RELAUNCH` 静默安装。因此 tag 必须是 `v<版本>`，附件必须叫 `FreeView-<版本>.exe`；换名或换格式会让已安装的用户检查不到更新。
 - Release 安装器附件不设置额外显示标签，不在文件名后显示源码提交号；来源提交与校验值留在本地交付记录
 - 设计文件预览与资源管理器扩展分别启用，默认关闭；Ghostscript 等独立组件仅在用户点击安装按钮后下载并打开安装向导。构建只提取并校验组件，不在开发机安装或注册它们

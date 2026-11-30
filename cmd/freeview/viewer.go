@@ -5,7 +5,10 @@ import (
 	"image"
 	"io/fs"
 	"math"
+	"net/url"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -26,6 +29,9 @@ const (
 	// cacheEntries bounds the images kept read ahead: the shown one, one
 	// on either side and the last few left, so stepping back is instant.
 	cacheEntries = 6
+	// imageViews is the shown image's view plus one hidden view for each
+	// neighbor: stepping either way then finds its image decoded.
+	imageViews = 3
 	// touchpadStep is how far a touchpad scrolls for one wheel gesture.
 	touchpadStep = 120
 	// revealWait is the longest the main window stays hidden waiting for
@@ -77,13 +83,17 @@ type viewer struct {
 	index *core.Signal[int]
 	count *core.Signal[int]
 	img   *core.Signal[shown]
-	// The two image views take turns: the one at front shows img and the
-	// other decodes next, which replaces img once it loaded. nsgo blanks
+	// The image views take turns: the one at front shows img, a hidden
+	// one decodes next, which replaces img once it loaded, and the hidden
+	// ones decode the shown image's neighbors ahead (warm). nsgo blanks
 	// an image view while it decodes a new source, so one view alone would
-	// flash the background between images.
-	slots [2]*core.Signal[core.ImageSource]
-	front *core.Signal[int]
-	next  shown // what the other view decodes; next.src is empty when none
+	// flash the background between images; reading a file ahead only
+	// skips the disk, as nsgo decodes in the view, so a 26 MP JPEG still
+	// took about half a second to a second per step without warm views.
+	slots    [imageViews]*core.Signal[core.ImageSource]
+	front    *core.Signal[int]
+	next     shown // what view nextSlot decodes; next.src is empty when none
+	nextSlot int
 	// openErr is what failed opening a folder or archive, "" otherwise.
 	openErr *core.Signal[string]
 
@@ -121,7 +131,7 @@ type viewer struct {
 	openSeq    uint64
 	reads      map[string]*pictureRead
 	readSlots  chan struct{}
-	ready      [2]bool
+	ready      [imageViews]bool
 	messageSeq uint64
 	hoverSeq   uint64
 	slideSeq   uint64
@@ -357,6 +367,21 @@ func (v *viewer) imageBox() (x, y, w, h float64) {
 	return float64(vp.Width)/2 + float64(o.X), float64(vp.Height)/2 + float64(o.Y), float64(p.Width) * pp, float64(p.Height) * pp
 }
 
+// droppedPath returns the local path of a dropped file: URL, "" for
+// another URL. core.FileFromURL refuses folders, which open as an image
+// folder here; open reports a path that does not exist.
+func droppedPath(uri string) string {
+	u, err := url.Parse(uri)
+	if err != nil || u.Scheme != "file" || u.Path == "" {
+		return ""
+	}
+	p := filepath.FromSlash(u.Path)
+	if u.Host != "" {
+		return `\\` + u.Host + p // file://server/share/x
+	}
+	return strings.TrimPrefix(p, `\`) // file:///<drive>:/dir
+}
+
 func (v *viewer) render(cx *core.Scope) core.Node {
 	overlayText := func(extra core.Style) core.Style {
 		return overlayStyle().Merge(core.Style{PointerEvents: core.PointerEventsNone}).Merge(extra)
@@ -376,8 +401,8 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 		OnContextMenu: func(e core.ContextMenuEvent) { v.pointer = e.Position; v.gesture(settings.RightClick, &e.Position) },
 		OnFileDrop: func(uris []string) {
 			for _, u := range uris {
-				if f, err := core.FileFromURL(u); err == nil && f.Path != "" {
-					v.open(f.Path)
+				if path := droppedPath(u); path != "" {
+					v.open(path)
 					return
 				}
 			}
@@ -387,6 +412,7 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 			core.Func(v.contextMenu),
 			v.imageView(0),
 			v.imageView(1),
+			v.imageView(2),
 			v.smoothView(),
 			core.Show{When: v.hasDock, Then: v.lightboxDock},
 			core.Show{When: func() bool { return !v.extras.renaming.Get() && v.navShown() && !v.img.Get().src.Empty() }, Then: v.navigator},

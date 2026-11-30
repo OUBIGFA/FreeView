@@ -304,6 +304,8 @@ const (
 	textPrefsBottomToolbar
 	textPrefsBottomToolbarHint
 	textPrefsFilmstripHint
+	textPrefsBottomTrigger
+	textPrefsBottomTriggerHint
 	textPrefsSmoothZoom
 	textPrefsSmoothZoomHint
 	textPrefsColorManagement
@@ -552,6 +554,8 @@ var keyOfText = [numTexts]string{
 	"prefsBottomToolbar",
 	"prefsBottomToolbarHint",
 	"prefsFilmstripHint",
+	"prefsBottomTrigger",
+	"prefsBottomTriggerHint",
 	"prefsSmoothZoom",
 	"prefsSmoothZoomHint",
 	"prefsColorManagement",
@@ -798,6 +802,8 @@ var textsEn = i18n.NewTexts(""+
 	"Bottom toolbar"+
 	"Show navigation and zoom controls when the pointer pauses at the bottom edge"+
 	"Show the folder's thumbnails when the mouse is at the bottom of the window"+
+	"Bottom trigger height"+
+	"How close to the bottom edge the mouse shows the thumbnail strip and bottom toolbar; a larger value shows them sooner"+
 	"Smooth when shrinking"+
 	"Resample shrunk images once the view is still, so fine lines do not alias"+
 	"Color management"+
@@ -1041,6 +1047,8 @@ var textsEn = i18n.NewTexts(""+
 		14,
 		76,
 		74,
+		21,
+		117,
 		21,
 		73,
 		16,
@@ -1287,6 +1295,8 @@ var textsZhHans = i18n.NewTexts(""+
 	"底部工具条"+
 	"鼠标在窗口底边停留时显示翻页和缩放按钮"+
 	"鼠标移到窗口底部时显示同一文件夹的缩略图"+
+	"底部触发高度"+
+	"鼠标离窗口底边多近时显示缩略图带和底部工具条，数值越大越早出现"+
 	"缩小时平滑显示"+
 	"缩小显示的图片停稳后重新采样，细线不起锯齿"+
 	"色彩管理"+
@@ -1530,6 +1540,8 @@ var textsZhHans = i18n.NewTexts(""+
 		15,
 		57,
 		60,
+		18,
+		93,
 		21,
 		63,
 		12,
@@ -3705,6 +3717,20 @@ func PrefsFilmstripHint(cx *core.Scope) string { return For(cx).PrefsFilmstripHi
 
 // PrefsFilmstripHint is the package's PrefsFilmstripHint in the language of msgs.
 func (msgs Messages) PrefsFilmstripHint() string { return msgs.text(textPrefsFilmstripHint) }
+
+// PrefsBottomTrigger says "Bottom trigger height"
+// in the language the app shows under cx.
+func PrefsBottomTrigger(cx *core.Scope) string { return For(cx).PrefsBottomTrigger() }
+
+// PrefsBottomTrigger is the package's PrefsBottomTrigger in the language of msgs.
+func (msgs Messages) PrefsBottomTrigger() string { return msgs.text(textPrefsBottomTrigger) }
+
+// PrefsBottomTriggerHint says "How close to the bottom edge the mouse shows the thumbnail strip and bottom toolbar; a larger value shows them sooner"
+// in the language the app shows under cx.
+func PrefsBottomTriggerHint(cx *core.Scope) string { return For(cx).PrefsBottomTriggerHint() }
+
+// PrefsBottomTriggerHint is the package's PrefsBottomTriggerHint in the language of msgs.
+func (msgs Messages) PrefsBottomTriggerHint() string { return msgs.text(textPrefsBottomTriggerHint) }
 
 // PrefsSmoothZoom says "Smooth when shrinking"
 // in the language the app shows under cx.

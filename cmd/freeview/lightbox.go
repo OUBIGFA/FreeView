@@ -22,18 +22,21 @@ func (v *viewer) dockVisible() bool {
 }
 
 func (v *viewer) hoverBottom(point core.Point) {
-	// A narrow entrance expresses intent; once open, the complete controls
-	// and the gap between them remain a safe pointer corridor.
-	zone := core.Points(16)
+	// A narrow entrance expresses intent, its height set in the
+	// preferences; once open, the complete controls and the gap between
+	// them remain a safe pointer corridor. The open zone never shrinks
+	// below the entrance, or a tall entrance would close what it opened.
+	zone := core.Points(v.cfg.Get().BottomTrigger)
 	if v.dockHover.GetUntracked() || v.extras.stripOn.GetUntracked() || v.dockReveal.GetUntracked() > 0 || v.stripReveal.GetUntracked() > 0 {
-		zone = dockMargin
+		corridor := dockMargin
 		if v.hasDock() {
-			zone += dockHeight + 8
+			corridor += dockHeight + 8
 		}
 		if v.cfg.Get().Filmstrip && v.count.Get() > 1 {
 			height, _ := v.stripMetrics()
-			zone += height + 8
+			corridor += height + 8
 		}
+		zone = max(zone, corridor)
 	}
 	viewport := v.viewport.Get()
 	on := point.X >= 0 && point.X < viewport.Width && point.Y >= viewport.Height-zone && point.Y < viewport.Height

@@ -18,6 +18,7 @@ import (
 
 	"github.com/OUBIGFA/FreeView/internal/anim"
 	"github.com/OUBIGFA/FreeView/internal/meta"
+	"github.com/OUBIGFA/FreeView/internal/picture"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
@@ -41,6 +42,12 @@ const (
 	stripCell   = 80
 	thumbSize   = 144
 	thumbCache  = 400
+	// stripPrefetchDelay is how long an image stays shown before the
+	// hidden strip's thumbnails are made.
+	stripPrefetchDelay = 600 * time.Millisecond
+	// typeBadgeSize is the side of the type icon on a design thumbnail,
+	// a quarter of the cell, as Explorer's overlay is of a thumbnail.
+	typeBadgeSize = 20
 	// promptShown bounds the prompt in the information overlay.
 	promptShown = 600
 )
@@ -67,6 +74,11 @@ func background(ctx context.Context, fn func()) {
 // background captures the image lifetime on the engine goroutine. Work
 // waiting for a slot is discarded when the image is replaced or closed.
 func (v *viewer) background(fn func()) { background(v.extras.work, fn) }
+
+// animatedPicture reports whether p is an animated GIF, APNG or WebP.
+func animatedPicture(p picture.Picture) bool {
+	return (p.Format == "gif" || p.Format == "png" || p.Format == "webp") && anim.IsAnimated(p.Data)
+}
 
 func (v *viewer) cancelExtras() {
 	if v.extras.cancel != nil {
@@ -105,6 +117,8 @@ type extras struct {
 	thumbOrder  []string
 	thumbAsked  map[string]bool
 	thumbsAdded *core.Signal[int]
+	// typeIcons are the file type icons by extension, nil while asked.
+	typeIcons map[string]*image.RGBA
 
 	player   *anim.Player
 	frames   *anim.Animation
@@ -145,7 +159,7 @@ func (v *viewer) initExtras(cx *core.Scope) {
 	e.stripOn = core.NewSignal(cx, false)
 	e.thumbsAdded = core.NewSignal(cx, 0)
 	e.renaming = core.NewSignal(cx, false)
-	e.thumbs, e.thumbAsked = map[string]*image.RGBA{}, map[string]bool{}
+	e.thumbs, e.thumbAsked, e.typeIcons = map[string]*image.RGBA{}, map[string]bool{}, map[string]*image.RGBA{}
 	cx.Effect(v.scheduleSmooth)
 	cx.Effect(v.wantNav)
 	cx.Effect(v.wantDetails)
@@ -164,7 +178,7 @@ func (v *viewer) commitExtras(s shown) {
 	e.tickSeq++
 	e.renaming.Set(false)
 	p := s.pic
-	e.animated = s.err == nil && (p.Format == "gif" || p.Format == "png" || p.Format == "webp") && anim.IsAnimated(p.Data)
+	e.animated = s.err == nil && animatedPicture(p)
 	if s.err != nil || s.src.Empty() {
 		return
 	}

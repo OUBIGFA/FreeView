@@ -24,7 +24,7 @@
 | [qView](https://github.com/jurplel/qView) | `b8b993a5e0433ba7fa066e68d2346cc7dd1a7a8c` | 功能和交互参考 | GPL-3.0 |
 | [nsgo](https://github.com/nsgo-dev/nsgo) | 正式版 v0.3.4（`go.mod`） | 原生界面引擎 | Apache-2.0 |
 
-Go 和 nsgo 跟随官方最新稳定版。2026-11-26 核对：Go 1.27.4，nsgo v0.3.4（最新的非 draft、非 prerelease 版本）。
+Go 和 nsgo 跟随官方最新稳定版。2026-11-30 核对：Go 1.27.4 为最新稳定版；nsgo 最新正式版为 v0.4.0，其 `internal/platform/windows/damage.go` 在绘制区域为空时仍直接读取 `p.areas[0]`（即已记录的键盘设置页崩溃），所以继续使用 v0.3.4。升级到 v0.4.0 后应用测试虽全部通过，但该崩溃只在真实窗口出现，不能据此升级。
 
 ## 跟踪边界
 

@@ -57,11 +57,11 @@ func start(t *testing.T) *nsgotest.App {
 	return nsgotest.Start(t, Root, nsgotest.Size(800, 600))
 }
 
-// loadImages reports that both image views decoded their sources, as
-// the platform does once it has: the one decoding the next image then
-// shows it.
+// loadImages reports that every image view decoded its source, as the
+// platform does once it has: the one decoding the next image then shows
+// it.
 func loadImages(app *nsgotest.App) {
-	for _, id := range []string{"id:image-0", "id:image-1"} {
+	for _, id := range []string{"id:image-0", "id:image-1", "id:image-2"} {
 		app.Load(id, core.Size{Width: 1, Height: 1})
 	}
 }
@@ -158,6 +158,57 @@ func TestKeepsTheImageUntilTheNextDecodes(t *testing.T) {
 	// Back to b1.png, which the other view holds decoded: at once.
 	app.Key("left")
 	app.WaitUntil(5*time.Second, func() bool { return strings.Contains(infoContents(app), "b1.png") })
+}
+
+// A step either way shows a neighbor the hidden views decoded ahead,
+// without waiting for another decode.
+func TestStepsToNeighborsDecodedAhead(t *testing.T) {
+	dir := folder(t, map[string][2]int{"c1.png": {40, 30}, "c2.png": {40, 30}, "c3.png": {40, 30}})
+	app, v := inspectViewer(t)
+	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "c2.png")))
+	app.Key("i")
+	waitInfo(t, app, "c2.png\n2 / 3")
+	// Both neighbors are read ahead and handed to the hidden views.
+	app.WaitUntil(5*time.Second, func() bool {
+		var warm int
+		app.Post(func() {
+			for k := range v.slots {
+				if k != v.front.Get() && !v.slots[k].Get().Empty() {
+					warm++
+				}
+			}
+		})
+		app.Settle()
+		return warm == 2
+	})
+	loadImages(app)
+	app.Key("right")
+	app.WaitUntil(time.Second, func() bool { return strings.Contains(infoContents(app), "c3.png\n3 / 3") })
+	app.Key("left")
+	app.WaitUntil(time.Second, func() bool { return strings.Contains(infoContents(app), "c2.png\n2 / 3") })
+	app.Key("left")
+	app.WaitUntil(time.Second, func() bool { return strings.Contains(infoContents(app), "c1.png\n1 / 3") })
+}
+
+func TestDroppedFolderOpensItsImages(t *testing.T) {
+	dir := folder(t, map[string][2]int{"d1.png": {40, 30}, "d2.png": {40, 30}})
+	app := start(t)
+	app.DropFiles("id:viewport", fileURI(dir))
+	app.Key("i")
+	waitInfo(t, app, "d1.png\n1 / 2")
+}
+
+func TestDroppedPath(t *testing.T) {
+	local := filepath.Join(t.TempDir(), "a b", "c")
+	for uri, want := range map[string]string{
+		fileURI(local):              local,
+		"file://server/share/x.jpg": `\\server\share\x.jpg`,
+		"https://example.com/a.jpg": "",
+	} {
+		if got := droppedPath(uri); got != want {
+			t.Errorf("droppedPath(%q) = %q, want %q", uri, got, want)
+		}
+	}
 }
 
 func TestOpensAnArchiveLikeAFolder(t *testing.T) {

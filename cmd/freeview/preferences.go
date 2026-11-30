@@ -327,6 +327,19 @@ func choice[T comparable](options []ui.Option[T], get func(settings.Config) T, s
 		OnChange: func(x T) { v.update(func(c *settings.Config) { set(c, x) }) }}
 }
 
+// bottomTrigger sets how far above the bottom edge the pointer opens the
+// thumbnail strip and the bottom toolbar, its value in points beside it.
+func bottomTrigger(cx *core.Scope, v *viewer) core.Node {
+	value := func() float64 { return float64(v.cfg.Get().BottomTrigger) }
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
+		ui.Slider{TestID: "bottom-trigger", Label: locales.PrefsBottomTrigger(cx), Min: settings.MinBottomTrigger, Max: settings.MaxBottomTrigger, Step: 4,
+			Value: value, OnChange: func(x float64) { v.update(func(c *settings.Config) { c.BottomTrigger = int(x) }) },
+			Style: core.Style{Width: core.Pt(180), FlexShrink: 1}},
+		core.Text{ContentFunc: func() string { return strconv.Itoa(int(value())) },
+			Style: core.Style{FontSize: textBody, LineHeight: 20, MinWidth: core.Pt(28), TextAlign: core.TextAlignRight}, StyleFunc: ui.Colored(ui.ColorsOf(cx).Muted)},
+	}}
+}
+
 func toggle(get func(settings.Config) bool, set func(*settings.Config, bool), v *viewer, id string) core.Node {
 	return ui.Switch{TestID: id, Checked: func() bool { return get(v.cfg.Get()) },
 		OnChange: func(on bool) { v.update(func(c *settings.Config) { set(c, on) }) }}
@@ -384,6 +397,7 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 				{ID: "descending", Title: locales.PrefsSortDescending(cx), Control: toggle(func(c settings.Config) bool { return c.SortDescending }, func(c *settings.Config, on bool) { c.SortDescending = on }, v, "descending")},
 				{ID: "loop", Title: locales.PrefsLoop(cx), Control: toggle(func(c settings.Config) bool { return c.Loop }, func(c *settings.Config, on bool) { c.Loop = on }, v, "loop")},
 				{ID: "filmstrip", Title: locales.PrefsFilmstrip(cx), Description: locales.PrefsFilmstripHint(cx), Control: toggle(func(c settings.Config) bool { return c.Filmstrip }, func(c *settings.Config, on bool) { c.Filmstrip = on }, v, "filmstrip")},
+				{ID: "bottom-trigger", Title: locales.PrefsBottomTrigger(cx), Description: locales.PrefsBottomTriggerHint(cx), Control: bottomTrigger(cx, v)},
 				{ID: "bottom-toolbar", Title: locales.PrefsBottomToolbar(cx), Description: locales.PrefsBottomToolbarHint(cx), Control: toggle(func(c settings.Config) bool { return c.BottomToolbar }, func(c *settings.Config, on bool) { c.BottomToolbar = on }, v, "bottom-toolbar")},
 				{ID: "edge-clicks", Title: locales.PrefsEdgeClicks(cx), Description: locales.PrefsEdgeClicksHint(cx), Control: toggle(func(c settings.Config) bool { return c.EdgeClicks }, func(c *settings.Config, on bool) { c.EdgeClicks = on }, v, "edge-clicks")},
 			}},

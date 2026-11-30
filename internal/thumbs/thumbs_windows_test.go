@@ -91,3 +91,22 @@ func TestFilePNG(t *testing.T) {
 		t.Error("a missing file should fail")
 	}
 }
+
+func TestTypeIconNeedsNoFile(t *testing.T) {
+	img, err := TypeIcon("missing-file.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img.Rect.Dx() < 16 || img.Rect.Dy() < 16 {
+		t.Fatalf("icon is %v, want at least 16 × 16", img.Rect)
+	}
+	opaque := 0
+	for i := 3; i < len(img.Pix); i += 4 {
+		if img.Pix[i] == 255 {
+			opaque++
+		}
+	}
+	if opaque == 0 || opaque == len(img.Pix)/4 {
+		t.Fatalf("%d of %d pixels opaque, want an icon shape", opaque, len(img.Pix)/4)
+	}
+}

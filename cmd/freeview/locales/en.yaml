@@ -212,6 +212,8 @@ prefsFilmstrip: Thumbnail strip
 prefsBottomToolbar: Bottom toolbar
 prefsBottomToolbarHint: Show navigation and zoom controls when the pointer pauses at the bottom edge
 prefsFilmstripHint: Show the folder's thumbnails when the mouse is at the bottom of the window
+prefsBottomTrigger: Bottom trigger height
+prefsBottomTriggerHint: How close to the bottom edge the mouse shows the thumbnail strip and bottom toolbar; a larger value shows them sooner
 prefsSmoothZoom: Smooth when shrinking
 prefsSmoothZoomHint: Resample shrunk images once the view is still, so fine lines do not alias
 prefsColorManagement: Color management

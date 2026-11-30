@@ -3,10 +3,14 @@ package main
 // The thumbnail strip requests only visible entries and owns its bounded cache.
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/draw"
+	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -45,6 +49,7 @@ func (v *viewer) filmstrip(cx *core.Scope) core.Node {
 			for j := from; j < to && cat != nil && j < len(cat.Items); j++ {
 				item := cat.Items[j]
 				v.wantThumb(cat, item)
+				badge := v.typeBadge(j, item.Name)
 				cells = append(cells, core.View{TestID: "strip-" + strconv.Itoa(j), Role: core.RoleButton, Label: item.Name,
 					Focusable: func() bool { return true }, OnPress: func(core.PressEvent) { v.show(j) },
 					OnKeyDown: func(ev core.KeyEvent) bool {
@@ -69,10 +74,70 @@ func (v *viewer) filmstrip(cx *core.Scope) core.Node {
 							return core.ImageSource{Pixels: t}
 						}
 						return core.ImageSource{}
-					}, Style: core.Style{Width: core.Pct(100), Height: core.Pct(100), PointerEvents: core.PointerEventsNone}}}})
+					}, Style: core.Style{Width: core.Pct(100), Height: core.Pct(100), PointerEvents: core.PointerEventsNone}}, badge}})
 			}
 			return core.Group(cells)
 		})}}
+}
+
+// prefetchStrip makes the thumbnails the strip would show, nearest the
+// shown image first, once that image stays shown for stripPrefetchDelay,
+// so the strip has them when the mouse opens it: made only on opening,
+// a cold 26 MP JPEG took the shell about 140 ms each. Waiting keeps quick
+// browsing and the settled resample ahead of it on the heavy workers.
+func (v *viewer) prefetchStrip() {
+	if !v.cfg.Get().Filmstrip {
+		return
+	}
+	seq := v.extras.seq
+	v.cx.AfterFunc(stripPrefetchDelay, func() {
+		if seq != v.extras.seq || v.cat == nil || !v.cfg.Get().Filmstrip {
+			return
+		}
+		from, to := v.stripRange()
+		i := v.index.Get()
+		order := make([]int, 0, to-from)
+		for j := from; j < to && j < len(v.cat.Items); j++ {
+			order = append(order, j)
+		}
+		slices.SortStableFunc(order, func(a, b int) int { return abs(a-i) - abs(b-i) })
+		for _, j := range order {
+			v.wantThumb(v.cat, v.cat.Items[j])
+		}
+	})
+}
+
+func abs(n int) int { return max(n, -n) }
+
+// typeBadge marks a design file's thumbnail with its type's icon, as
+// Explorer lays the associated program's icon over the lower right corner
+// of a thumbnail (TypeOverlay), so a PSD, AI, EPS, PDF or SVG tells its
+// format. Other images get none, as Explorer's photo thumbnails do not.
+func (v *viewer) typeBadge(j int, name string) core.Node {
+	if !designpreview.Supports(name) {
+		return nil
+	}
+	e := &v.extras
+	ext := strings.ToLower(filepath.Ext(name))
+	if _, asked := e.typeIcons[ext]; !asked {
+		e.typeIcons[ext] = nil
+		background(context.Background(), func() {
+			icon, err := thumbs.TypeIcon(name)
+			v.cx.Post(func() {
+				if err == nil {
+					e.typeIcons[ext] = icon
+					e.thumbsAdded.Update(func(n int) int { return n + 1 })
+				}
+			})
+		})
+	}
+	return core.Image{TestID: "strip-badge-" + strconv.Itoa(j), ResizeMode: core.Contain, SourceFunc: func() core.ImageSource {
+		e.thumbsAdded.Get()
+		if icon := e.typeIcons[ext]; icon != nil {
+			return core.ImageSource{Pixels: icon}
+		}
+		return core.ImageSource{}
+	}, Style: core.Style{Position: core.Absolute, Right: core.Pt(2), Bottom: core.Pt(2), Width: core.Pt(typeBadgeSize), Height: core.Pt(typeBadgeSize), PointerEvents: core.PointerEventsNone}}
 }
 
 func thumbKey(cat *catalog.Catalog, item catalog.Item) string { return cat.Archive + "|" + item.Path }

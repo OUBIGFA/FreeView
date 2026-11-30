@@ -193,3 +193,88 @@ func bitmapPixels(hbm uintptr, knownAlpha bool) (*image.RGBA, error) {
 	}
 	return img, nil
 }
+
+var (
+	shGetFileInfo = shell32.NewProc("SHGetFileInfoW")
+	user32        = syscall.NewLazyDLL("user32.dll")
+	getIconInfo   = user32.NewProc("GetIconInfo")
+	destroyIcon   = user32.NewProc("DestroyIcon")
+)
+
+const (
+	// SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES: the icon by
+	// name alone, without opening the file, so archive entries have one.
+	shgfiTypeIcon       = 0x100 | 0x0 | 0x10
+	fileAttributeNormal = 0x80
+	shFileInfoSize      = 696 // sizeof(SHFILEINFOW) on 64-bit Windows
+	shFileInfoSize32    = 692
+)
+
+// TypeIcon returns the icon Explorer shows for files named like name, the
+// one it lays over their thumbnails when the type's TypeOverlay asks for
+// the associated program's icon: Photoshop's for a PSD where Photoshop
+// is installed. It is the system's large icon size. Call it off the UI
+// thread: it initializes COM on the calling thread.
+func TypeIcon(name string) (*image.RGBA, error) {
+	path, err := syscall.UTF16PtrFromString(name)
+	if err != nil {
+		return nil, err
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	switch hr, _, _ := coInitializeEx.Call(0, coinitApartment); {
+	case hr == 0 || hr == 1:
+		defer coUninitialize.Call()
+	case uint32(hr) != rpcEChangedMode:
+		return nil, hresult(hr)
+	}
+	var info [shFileInfoSize]byte // SHFILEINFOW; hIcon comes first
+	size := uintptr(shFileInfoSize)
+	if unsafe.Sizeof(uintptr(0)) == 4 {
+		size = shFileInfoSize32
+	}
+	if r, _, _ := shGetFileInfo.Call(uintptr(unsafe.Pointer(path)), fileAttributeNormal,
+		uintptr(unsafe.Pointer(&info[0])), size, shgfiTypeIcon); r == 0 {
+		return nil, errors.New("no icon for the file type")
+	}
+	icon := *(*uintptr)(unsafe.Pointer(&info[0]))
+	if icon == 0 {
+		return nil, errors.New("no icon for the file type")
+	}
+	defer destroyIcon.Call(icon)
+	var ii struct { // ICONINFO
+		fIcon              int32
+		xHotspot, yHotspot uint32
+		hbmMask, hbmColor  uintptr
+	}
+	if r, _, _ := getIconInfo.Call(icon, uintptr(unsafe.Pointer(&ii))); r == 0 {
+		return nil, errors.New("unreadable file type icon")
+	}
+	defer deleteObject.Call(ii.hbmMask)
+	if ii.hbmColor == 0 {
+		return nil, errors.New("monochrome file type icon")
+	}
+	defer deleteObject.Call(ii.hbmColor)
+	img, err := bitmapPixels(ii.hbmColor, true)
+	if err != nil {
+		return nil, err
+	}
+	for i := 3; i < len(img.Pix); i += 4 {
+		if img.Pix[i] != 0 {
+			return img, nil
+		}
+	}
+	// An icon without alpha is transparent where its mask is white.
+	mask, err := bitmapPixels(ii.hbmMask, false)
+	if err != nil || len(mask.Pix) < len(img.Pix) {
+		return nil, errors.New("unreadable file type icon mask")
+	}
+	for i := 0; i < len(img.Pix); i += 4 {
+		if mask.Pix[i] == 0 {
+			img.Pix[i+3] = 255
+		} else {
+			clear(img.Pix[i : i+4])
+		}
+	}
+	return img, nil
+}
