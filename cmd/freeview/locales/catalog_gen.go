@@ -3645,7 +3645,7 @@ func InfoLive(cx *core.Scope) string { return For(cx).InfoLive() }
 // InfoLive is the package's InfoLive in the language of msgs.
 func (msgs Messages) InfoLive() string { return msgs.text(textInfoLive) }
 
-// InfoCache says "Cache: {hits} hits, {reads} reads, {evictions} evictions"
+// InfoCache says "File cache: {hits} hits, {reads} reads, {evictions} evictions"
 // in the language the app shows under cx.
 func InfoCache(cx *core.Scope, hits string, reads string, evictions string) string {
 	return For(cx).InfoCache(hits, reads, evictions)
@@ -3662,9 +3662,9 @@ func (msgs Messages) InfoCache(hits string, reads string, evictions string) stri
 		}
 		switch lang {
 		case "", "en":
-			return "Cache: " + msgs.arg(hits) + " hits, " + msgs.arg(reads) + " reads, " + msgs.arg(evictions) + " evictions"
+			return "File cache: " + msgs.arg(hits) + " hits, " + msgs.arg(reads) + " reads, " + msgs.arg(evictions) + " evictions"
 		case "zh-Hans":
-			return "缓存：命中 " + hits + "，读取 " + reads + "，淘汰 " + evictions
+			return "文件缓存：命中 " + hits + "，读取 " + reads + "，淘汰 " + evictions
 		}
 	}
 }

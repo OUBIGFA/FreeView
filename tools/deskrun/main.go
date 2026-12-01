@@ -16,6 +16,7 @@
 //	other true|false                assert whether another nsgo window is visible
 //	mouse <msg> <wparam> <x> <y>     a mouse message at client x, y (wheel messages get screen coordinates)
 //	shot <file.png>                  capture the main window's client area
+//	keypixel <vk> <x> <y> <rrggbb> <timeout-ms>  press a key and time until the client pixel has that color (tolerance 3)
 //	shotall <prefix>                 capture every visible nsgo window of the process
 //	list                             print the process's top-level windows, visible or not and topmost or not
 //	alive [true|false]               print, optionally assert, whether the process still runs
@@ -271,6 +272,31 @@ func main() {
 			fmt.Println("hit", f[1], f[2], r)
 		case "shot":
 			shot(hwnd, f[1])
+		case "keypixel":
+			color, err := strconv.ParseUint(f[4], 16, 24)
+			if err != nil {
+				panic(err)
+			}
+			started := time.Now()
+			pPost.Call(hwnd, 0x100, n(1), 0)
+			pPost.Call(hwnd, 0x101, n(1), 0)
+			for {
+				img := capture(hwnd)
+				x, y := int(n(2)), int(n(3))
+				if !image.Pt(x, y).In(img.Bounds()) {
+					panic("keypixel: pixel is outside the client area")
+				}
+				got := img.RGBAAt(x, y)
+				near := func(a uint8, b uint64) bool { d := int(a) - int(b); return d >= -3 && d <= 3 }
+				if near(got.R, color>>16) && near(got.G, color>>8&255) && near(got.B, color&255) {
+					fmt.Println("keypixel", f[1], f[4], time.Since(started).Microseconds(), "us")
+					break
+				}
+				if time.Since(started) >= time.Duration(n(5))*time.Millisecond {
+					panic(fmt.Sprintf("keypixel: timed out, got %02x%02x%02x, want %s", got.R, got.G, got.B, f[4]))
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
 		case "mouse", "omouse": // mouse msg wparam x y (client coords; wheel messages get screen coords)
 			target := hwnd
 			if f[0] == "omouse" {
@@ -288,11 +314,28 @@ func main() {
 }
 
 func shot(hwnd uintptr, file string) {
+	img := capture(hwnd)
+	fo, err := os.Create(file)
+	if err != nil {
+		panic(err)
+	}
+	defer fo.Close()
+	if err := png.Encode(fo, img); err != nil {
+		panic(err)
+	}
+	fmt.Println("shot", file, img.Bounds().Dx(), img.Bounds().Dy())
+}
+
+// capture reads actual rendered pixels, so a changed title or a cache-hit
+// counter cannot masquerade as the next picture being visible.
+func capture(hwnd uintptr) *image.RGBA {
 	var rc [4]int32
 	pGetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&rc)))
 	w, h := rc[2], rc[3]
 	sdc, _, _ := pGetDC.Call(0)
+	defer pReleaseDC.Call(0, sdc)
 	dc, _, _ := pCreateCompatDC.Call(sdc)
+	defer pDeleteDC.Call(dc)
 	type bih struct {
 		Size          uint32
 		W, H          int32
@@ -304,22 +347,17 @@ func shot(hwnd uintptr, file string) {
 	bi := bih{Size: 40, W: w, H: -h, Planes: 1, Bits: 32}
 	var bits *byte // the DIB's pixels, which the system allocates
 	bmp, _, _ := pCreateDIB.Call(dc, uintptr(unsafe.Pointer(&bi)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
-	pSelect.Call(dc, bmp)
+	defer pDeleteObj.Call(bmp)
+	old, _, _ := pSelect.Call(dc, bmp)
+	defer pSelect.Call(dc, old)
 	r, _, _ := pPrintWindow.Call(hwnd, dc, 3) // PW_CLIENTONLY|PW_RENDERFULLCONTENT
 	img := image.NewRGBA(image.Rect(0, 0, int(w), int(h)))
-	if bits == nil || w <= 0 || h <= 0 {
-		fmt.Println("shot", file, "failed: no window area")
-		return
+	if r == 0 || bits == nil || w <= 0 || h <= 0 {
+		panic("capture failed: no rendered window area")
 	}
 	src := unsafe.Slice(bits, int(w*h*4))
 	for i := 0; i < len(src); i += 4 {
 		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = src[i+2], src[i+1], src[i], 255
 	}
-	fo, _ := os.Create(file)
-	png.Encode(fo, img)
-	fo.Close()
-	pDeleteObj.Call(bmp)
-	pDeleteDC.Call(dc)
-	pReleaseDC.Call(0, sdc)
-	fmt.Println("shot", file, w, h, r)
+	return img
 }

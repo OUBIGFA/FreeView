@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -61,8 +62,8 @@ func start(t *testing.T) *nsgotest.App {
 // platform does once it has: the one decoding the next image then shows
 // it.
 func loadImages(app *nsgotest.App) {
-	for _, id := range []string{"id:image-0", "id:image-1", "id:image-2"} {
-		app.Load(id, core.Size{Width: 1, Height: 1})
+	for k := range imageViews {
+		app.Load("id:image-"+strconv.Itoa(k), core.Size{Width: 1, Height: 1})
 	}
 }
 

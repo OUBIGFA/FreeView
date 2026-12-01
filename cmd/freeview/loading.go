@@ -1,6 +1,6 @@
 package main
 
-// Loading, read-ahead and the two display slots share one lifecycle here.
+// Loading, read-ahead and decoded display slots share one lifecycle here.
 // Only the engine goroutine mutates this state; workers return through Post.
 import (
 	"context"
@@ -56,10 +56,10 @@ func (v *viewer) setCatalog(cat *catalog.Catalog, i int) {
 	v.extras.thumbWork, v.extras.thumbCancel = context.WithCancel(context.Background())
 	v.extras.thumbAsked = map[string]bool{}
 	v.next = shown{}
+	v.direction = 1
 	for k := range v.slots {
 		if k != v.front.Get() {
-			v.slots[k].Set(core.ImageSource{})
-			v.ready[k] = false
+			v.clearSlot(k)
 		}
 	}
 	v.cat = cat
@@ -86,6 +86,16 @@ func (v *viewer) show(i int) {
 	if v.cat == nil || i < 0 || i >= len(v.cat.Items) {
 		return
 	}
+	old := v.index.Get()
+	if old >= 0 && old != i {
+		if v.cat.Step(old, 1, v.cfg.Get().Loop) == i {
+			v.direction = 1
+		} else if v.cat.Step(old, -1, v.cfg.Get().Loop) == i || i < old {
+			v.direction = -1
+		} else {
+			v.direction = 1
+		}
+	}
 	v.index.Set(i)
 	item := v.cat.Items[i]
 	v.loadSeq++
@@ -93,8 +103,8 @@ func (v *viewer) show(i int) {
 	// Cancel queued work outside the current image and its neighbors.
 	// An already running codec finishes, but cannot change this selection.
 	wanted := map[string]bool{item.Path: true}
-	for _, d := range []int{-1, 1} {
-		wanted[v.cat.Items[v.cat.Step(i, d, v.cfg.Get().Loop)].Path] = true
+	for _, j := range v.ahead(i) {
+		wanted[v.cat.Items[j].Path] = true
 	}
 	for path, job := range v.reads {
 		if !wanted[path] {
@@ -104,6 +114,7 @@ func (v *viewer) show(i int) {
 	}
 	if pic, ok := v.cache[item.Path]; ok {
 		v.stats.hits++
+		v.cacheOrder = append(slices.DeleteFunc(v.cacheOrder, func(p string) bool { return p == item.Path }), item.Path)
 		v.present(item, pic, nil)
 		v.prefetch(i)
 		return
@@ -201,11 +212,31 @@ func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catal
 	return picture.Picture{Pixels: img, Width: img.Bounds().Dx(), Height: img.Bounds().Dy(), Format: filepath.Ext(item.Name)[1:], Orientation: 1, Preview: true}, nil
 }
 
-// prefetch reads the images on either side of i ahead of time, so moving
-// to them skips the disk or archive. An image taking over half the cache
+// ahead puts the next two pictures in browsing order before the opposite
+// neighbor. Deduplicate wraparound in small folders; never read the whole
+// folder without a bound. Decoded retention follows the same ordered window.
+func (v *viewer) ahead(i int) []int {
+	if v.cat == nil || i < 0 || i >= len(v.cat.Items) {
+		return nil
+	}
+	direction := v.direction
+	if direction == 0 {
+		direction = 1
+	}
+	var out []int
+	for _, d := range []int{direction, 2 * direction, -direction} {
+		j := v.cat.Step(i, d, v.cfg.Get().Loop)
+		if j >= 0 && j != i && !slices.Contains(out, j) {
+			out = append(out, j)
+		}
+	}
+	return out
+}
+
+// prefetch reads ahead in browsing order, so moving to them skips the
+// disk or archive. An image taking over half the cache
 // is not read ahead of: its neighbors would push it out.
 func (v *viewer) prefetch(i int) {
-	cfg := v.cfg.Get()
 	cat := v.cat
 	if cat == nil || i < 0 || i >= len(cat.Items) {
 		return
@@ -213,11 +244,7 @@ func (v *viewer) prefetch(i int) {
 	if pic, ok := v.cache[cat.Items[i].Path]; ok && pictureBytes(pic) > cacheBytes/2 {
 		return
 	}
-	for _, d := range []int{1, -1} {
-		j := cat.Step(i, d, cfg.Loop)
-		if j < 0 || j == i {
-			continue
-		}
+	for _, j := range v.ahead(i) {
 		item := cat.Items[j]
 		if _, ok := v.cache[item.Path]; ok {
 			continue
@@ -234,12 +261,30 @@ func (v *viewer) remember(path string, pic picture.Picture) {
 		return
 	}
 	v.cache[path] = pic
-	v.cacheOrder = append(v.cacheOrder, path)
+	// Speculative reads do not make an image more recent than one the user
+	// actually viewed. Keep unused look-ahead at the eviction end of the LRU.
+	if v.cat != nil && v.index.Get() >= 0 && v.cat.Items[v.index.Get()].Path == path {
+		v.cacheOrder = append(v.cacheOrder, path)
+	} else {
+		v.cacheOrder = append([]string{path}, v.cacheOrder...)
+	}
 	total := 0
 	for _, p := range v.cache {
 		total += pictureBytes(p)
 	}
-	keep := func(p string) bool { return p == path || p == v.img.Get().item.Path || p == v.next.item.Path }
+	keep := func(p string) bool {
+		if p == path || p == v.img.Get().item.Path || p == v.next.item.Path {
+			return true
+		}
+		if total <= cacheBytes {
+			for _, j := range v.ahead(v.index.Get()) {
+				if p == v.cat.Items[j].Path {
+					return true
+				}
+			}
+		}
+		return false
+	}
 	for i := 0; i < len(v.cacheOrder) && (len(v.cacheOrder) > cacheEntries || total > cacheBytes); {
 		old := v.cacheOrder[i]
 		if keep(old) {
@@ -263,6 +308,14 @@ func pictureBytes(p picture.Picture) int {
 // forget invalidates every cached form of a changed file and its pending
 // read, so a late completion cannot bring a deleted or renamed path back.
 func (v *viewer) forget(path string) {
+	if pic, ok := v.cache[path]; ok {
+		src := core.ImageSource{Data: pic.Data, Pixels: pic.Pixels}
+		for k := range v.slots {
+			if k != v.front.Get() && sameData(src, v.slots[k].Get()) {
+				v.clearSlot(k)
+			}
+		}
+	}
 	delete(v.cache, path)
 	v.cacheOrder = slices.DeleteFunc(v.cacheOrder, func(p string) bool { return p == path })
 	if job := v.reads[path]; job != nil {
@@ -280,7 +333,7 @@ func (v *viewer) forget(path string) {
 // (loaded), the current image staying until then.
 func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
 	s := shown{cat: v.cat, seq: v.loadSeq, item: item, pic: pic, err: err, src: core.ImageSource{Data: pic.Data, Pixels: pic.Pixels}}
-	if err == nil && pic.Pixels == nil {
+	if err == nil {
 		for k := range v.slots {
 			if v.ready[k] && sameData(s.src, v.slots[k].Get()) {
 				v.commit(s, k)
@@ -289,6 +342,7 @@ func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
 		}
 	}
 	k := v.spareSlot(s.src)
+	v.slotBytes[k] = decodedBytes(pic)
 	if err != nil || pic.Pixels != nil {
 		// nsgo shows pixels without a blank, as an error shows nothing.
 		v.commit(s, k)
@@ -300,48 +354,90 @@ func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
 		v.ready[k] = false
 		v.slots[k].Set(s.src)
 	}
+	v.trimDecoded()
 }
 
-// spareSlot picks the hidden view to decode src in: one decoding it
-// already, else one not holding a neighbor of the current image.
+// spareSlot reuses the source, then an empty view, then the least recently
+// shown view. Do not overwrite a decoded picture just because it is no
+// longer adjacent: its file-cache hit should remain a decoded-cache hit.
 func (v *viewer) spareSlot(src core.ImageSource) int {
 	front, spare := v.front.Get(), -1
+	for k := range v.slots {
+		if k != front && sameData(src, v.slots[k].Get()) {
+			return k
+		}
+	}
 	for k := range v.slots {
 		if k == front {
 			continue
 		}
-		if sameData(src, v.slots[k].Get()) {
+		if v.slots[k].Get().Empty() {
 			return k
 		}
-		if spare < 0 || !v.holdsNeighbor(k) {
+		if spare < 0 || v.holdsAhead(spare) && !v.holdsAhead(k) ||
+			v.holdsAhead(spare) == v.holdsAhead(k) && v.slotUsed[k] < v.slotUsed[spare] {
 			spare = k
 		}
 	}
 	return spare
 }
 
-// neighbors returns the cached pictures on either side of the current
-// image, those a step can show next.
+func (v *viewer) holdsAhead(k int) bool {
+	return slices.ContainsFunc(v.neighbors(), func(p picture.Picture) bool {
+		return sameData(core.ImageSource{Data: p.Data, Pixels: p.Pixels}, v.slots[k].Get())
+	})
+}
+
+// neighbors returns cached pictures in the ordered read-ahead window.
 func (v *viewer) neighbors() []picture.Picture {
 	i := v.index.Get()
 	if v.cat == nil || i < 0 || i >= len(v.cat.Items) {
 		return nil
 	}
 	var pics []picture.Picture
-	for _, d := range []int{1, -1} {
-		if j := v.cat.Step(i, d, v.cfg.Get().Loop); j >= 0 && j != i {
-			if pic, ok := v.cache[v.cat.Items[j].Path]; ok {
-				pics = append(pics, pic)
-			}
+	for _, j := range v.ahead(i) {
+		if pic, ok := v.cache[v.cat.Items[j].Path]; ok {
+			pics = append(pics, pic)
 		}
 	}
 	return pics
 }
 
-func (v *viewer) holdsNeighbor(k int) bool {
-	return slices.ContainsFunc(v.neighbors(), func(p picture.Picture) bool {
-		return sameData(core.ImageSource{Data: p.Data}, v.slots[k].Get())
-	})
+func decodedBytes(pic picture.Picture) int64 {
+	return int64(pic.Width) * int64(pic.Height) * 4
+}
+
+func (v *viewer) clearSlot(k int) {
+	v.slots[k].Set(core.ImageSource{})
+	v.ready[k], v.slotBytes[k], v.slotUsed[k] = false, 0, 0
+}
+
+// trimDecoded counts pixels rather than compressed bytes, including decodes
+// in flight. The displayed and selected images may exceed the budget by
+// themselves; speculative work may not. Direct2D also owns GPU copies, so
+// this limit is deliberately smaller than the maximum file-byte budget.
+func (v *viewer) trimDecoded() {
+	limit := min(int64(cacheBytes), int64(768<<20))
+	for {
+		var total int64
+		oldest := -1
+		for k, size := range v.slotBytes {
+			total += size
+			if size == 0 || k == v.front.Get() || !v.next.src.Empty() && k == v.nextSlot {
+				continue
+			}
+			if oldest < 0 || v.slotUsed[k] < v.slotUsed[oldest] {
+				oldest = k
+			}
+		}
+		if total <= limit {
+			return
+		}
+		if oldest < 0 {
+			return
+		}
+		v.clearSlot(oldest)
+	}
 }
 
 // warm has the hidden views decode the shown image's cached neighbors,
@@ -349,10 +445,22 @@ func (v *viewer) holdsNeighbor(k int) bool {
 // It waits while a selection decodes, which needs the cores more. An
 // animation is left out: nsgo would decode all of its frames.
 func (v *viewer) warm() {
+	v.trimDecoded()
 	if !v.next.src.Empty() {
 		return
 	}
+	// nsgo allows one decode per CPU. Keep speculation to two so foreground
+	// requests and the existing low-priority enhancements can still progress.
+	busy := 0
+	for k := range v.slots {
+		if !v.ready[k] && !v.slots[k].Get().Empty() {
+			busy++
+		}
+	}
 	for _, pic := range v.neighbors() {
+		if busy >= 2 {
+			break
+		}
 		src := core.ImageSource{Data: pic.Data}
 		if pic.Data == nil || pic.Pixels != nil || animatedPicture(pic) ||
 			int64(pic.Width)*int64(pic.Height)*4 > int64(cacheBytes/4) ||
@@ -360,18 +468,50 @@ func (v *viewer) warm() {
 			continue
 		}
 		k := v.spareSlot(src)
-		if k < 0 || v.holdsNeighbor(k) {
+		if v.holdsAhead(k) {
+			continue // a tight budget must not make wanted pictures evict each other
+		}
+		// Do not churn through a working set larger than its pixel budget.
+		// A new speculative decode can only consume unoccupied space; foreground
+		// navigation evicts an old view and makes room for the next window.
+		total := decodedBytes(pic)
+		for _, size := range v.slotBytes {
+			total += size
+		}
+		total -= v.slotBytes[k]
+		if total > min(int64(cacheBytes), int64(768<<20)) {
+			// Release only pictures outside this ordered read-ahead window.
+			// Evicting another wanted picture here would make completed loads
+			// repeatedly restart each other under a tight budget.
+			for old := range v.slots {
+				if old == v.front.Get() || old == k || v.slots[old].Get().Empty() {
+					continue
+				}
+				if !v.holdsAhead(old) {
+					total -= v.slotBytes[old]
+					v.clearSlot(old)
+					if total <= min(int64(cacheBytes), int64(768<<20)) {
+						break
+					}
+				}
+			}
+		}
+		if total > min(int64(cacheBytes), int64(768<<20)) {
 			continue
 		}
 		v.ready[k] = false
+		v.slotBytes[k] = decodedBytes(pic)
+		v.slotUsed[k] = 0 // never shown: evict before a recently viewed image
 		v.slots[k].Set(src)
+		busy++
 	}
 }
 
-// sameData reports whether a and b hold the same encoded bytes, which an
-// image view then keeps decoded.
+// sameData matches an immutable source, either encoded bytes or pixels.
+// Keeping its native view avoids both decoding and repeated pixel uploads.
 func sameData(a, b core.ImageSource) bool {
-	return len(a.Data) > 0 && len(a.Data) == len(b.Data) && &a.Data[0] == &b.Data[0]
+	return a.Pixels != nil && a.Pixels == b.Pixels ||
+		len(a.Data) > 0 && len(a.Data) == len(b.Data) && &a.Data[0] == &b.Data[0]
 }
 
 // loaded follows image view k decoding its source, or failing to: when
@@ -385,7 +525,9 @@ func (v *viewer) loaded(k int, err error) {
 	}
 	if k != v.nextSlot || v.next.src.Empty() || v.next.seq != v.loadSeq {
 		if err != nil {
-			v.slots[k].Set(core.ImageSource{})
+			v.clearSlot(k)
+		} else {
+			v.warm()
 		}
 		return
 	}
@@ -399,7 +541,11 @@ func (v *viewer) loaded(k int, err error) {
 // commit shows s in image view k with a fresh view: upright as its EXIF
 // says and fitted as the preferences say.
 func (v *viewer) commit(s shown, k int) {
+	old, animated := v.front.Get(), v.extras.animated
 	v.next = shown{}
+	v.slotBytes[k] = decodedBytes(s.pic)
+	v.slotClock++
+	v.slotUsed[k] = v.slotClock
 	v.ready[k] = s.err == nil && !s.src.Empty()
 	rot, mir := picture.OrientationTransform(s.pic.Orientation)
 	v.cx.Batch(func() {
@@ -413,6 +559,11 @@ func (v *viewer) commit(s shown, k int) {
 		v.scale.Set(1)
 		v.commitExtras(s)
 	})
+	// Hidden native GIF/WebP views keep playing. Retain still bitmaps only,
+	// so enlarging the decoded cache does not multiply background playback.
+	if old != k && animated {
+		v.clearSlot(old)
+	}
 	v.reveal()
 	v.trimMemory()
 	v.warm()

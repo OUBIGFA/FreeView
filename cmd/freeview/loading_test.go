@@ -1,0 +1,168 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"image"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/OUBIGFA/FreeView/internal/catalog"
+	"github.com/OUBIGFA/FreeView/internal/picture"
+)
+
+// File bytes remaining in the cache must not disguise a second decode when
+// returning to a recently shown picture beyond the two adjacent pictures.
+func TestCachedPicturesKeepTheirDecodedViews(t *testing.T) {
+	dir := folder(t, map[string][2]int{"a.png": {40, 30}, "b.png": {40, 30}, "c.png": {40, 30}, "d.png": {40, 30}})
+	app, v := inspectViewer(t)
+	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "a.png")))
+	app.Key("i")
+	waitInfo(t, app, "a.png")
+	for _, name := range []string{"b.png", "c.png", "d.png"} {
+		app.Key("right")
+		waitInfo(t, app, name)
+	}
+	// Finish read-ahead, then return two positions without delivering a load
+	// event: a retained decoded view must present the picture immediately.
+	app.WaitUntil(time.Second, func() bool { return len(v.reads) == 0 })
+	loadImages(app)
+	app.Post(func() {
+		item := v.cat.Items[1]
+		if _, ok := v.cache[item.Path]; !ok {
+			t.Error("test image must still be in the file cache")
+			return
+		}
+		v.show(1)
+		if v.img.Get().item.Path != item.Path || !v.next.src.Empty() {
+			t.Error("cached, previously shown image waits for another decode")
+		}
+	})
+	app.Settle()
+}
+
+// Unvisited look-ahead must not evict a just-viewed image in a larger folder.
+// The old three-view implementation and speculative-as-recent LRU both fail.
+func TestReadAheadKeepsRecentlyViewedPictures(t *testing.T) {
+	files := map[string][2]int{}
+	for i := range 10 {
+		files[fmt.Sprintf("%02d.png", i)] = [2]int{40, 30}
+	}
+	dir := folder(t, files)
+	app, v := inspectViewer(t)
+	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "00.png")))
+	app.Key("i")
+	waitInfo(t, app, "00.png")
+	for i := range 4 {
+		if i > 0 {
+			app.Key("right")
+			waitInfo(t, app, fmt.Sprintf("%02d.png", i))
+		}
+		app.WaitUntil(time.Second, func() bool { return len(v.reads) == 0 })
+		// Each completion can start the next bounded speculative decode.
+		for range imageViews {
+			loadImages(app)
+		}
+	}
+	app.Post(func() {
+		for _, i := range []int{0, 1, 2} {
+			v.show(i)
+			if v.img.Get().item.Path != v.cat.Items[i].Path || !v.next.src.Empty() {
+				t.Errorf("recent image %d was displaced by speculative reads", i)
+			}
+		}
+	})
+	app.Settle()
+}
+
+func TestPixelCacheReusesNativeView(t *testing.T) {
+	app, v := inspectViewer(t)
+	app.Post(func() {
+		v.cat = &catalog.Catalog{Items: []catalog.Item{{Path: "a.bmp", Name: "a.bmp"}, {Path: "b.bmp", Name: "b.bmp"}}}
+		v.count.Set(2)
+		for _, item := range v.cat.Items {
+			v.remember(item.Path, picture.Picture{Pixels: image.NewRGBA(image.Rect(0, 0, 40, 30)), Width: 40, Height: 30, Format: "bmp", Orientation: 1})
+		}
+		v.show(0)
+		first := v.front.Get()
+		v.show(1)
+		v.show(0)
+		if v.front.Get() != first {
+			t.Error("pixel cache hit moved to another view and repeats pixel upload")
+		}
+	})
+	app.Settle()
+}
+
+func TestLeavingAnimationReleasesHiddenPlayback(t *testing.T) {
+	dir := folder(t, map[string][2]int{"b.png": {40, 30}})
+	path := filepath.Join(dir, "a.gif")
+	if err := os.WriteFile(path, animationBytes(t, "gif"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app, v := inspectViewer(t)
+	app.DropFiles("id:viewport", fileURI(path))
+	app.Key("i")
+	waitInfo(t, app, "a.gif")
+	old := 0
+	app.Post(func() { old = v.front.Get() })
+	app.Settle()
+	app.Key("right")
+	waitInfo(t, app, "b.png")
+	app.Post(func() {
+		if !v.slots[old].Get().Empty() {
+			t.Error("hidden animated source still owns its native playback timer")
+		}
+	})
+	app.Settle()
+}
+
+// The front image and selection remain usable when decoded retention reaches
+// its byte budget; only unselected hidden views can be released.
+func TestDecodedViewsRespectByteBudget(t *testing.T) {
+	dir := folder(t, map[string][2]int{"a.png": {40, 30}, "b.png": {40, 30}, "c.png": {40, 30}, "d.png": {40, 30}})
+	cat, _, err := catalog.Open(context.Background(), dir, catalog.Order{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, v := inspectViewer(t)
+	app.Post(func() {
+		v.cat = cat
+		v.count.Set(len(cat.Items))
+		for _, item := range cat.Items {
+			pic, err := readPicture(cat, item)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			v.remember(item.Path, pic)
+		}
+	})
+	app.Settle()
+	for i := range cat.Items {
+		app.Post(func() { v.show(i) })
+		app.Settle()
+		loadImages(app)
+	}
+	app.Post(func() {
+		old := cacheBytes
+		cacheBytes = 40 * 30 * 4 * 2
+		defer func() { cacheBytes = old }()
+		v.warm()
+		if v.slots[v.front.Get()].Get().Empty() {
+			t.Error("retention evicted the displayed image")
+		}
+		count := 0
+		for _, s := range v.slots {
+			if !s.Get().Empty() {
+				count++
+			}
+		}
+		if count > 2 {
+			t.Errorf("retained %d decoded views under a two-image budget", count)
+		}
+	})
+	app.Settle()
+}

@@ -7,6 +7,7 @@ FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。�
 | 来源 | 用途 | 固定依据 | 许可 |
 | --- | --- | --- | --- |
 | [qView](https://github.com/jurplel/qView) | 功能与交互参考；没有导入代码 | `b8b993a5e0433ba7fa066e68d2346cc7dd1a7a8c` | GPL-3.0 |
+| [QuickView](https://github.com/justnullname/QuickView) | 解码结果缓存、浏览方向预读、数量与字节预算的行为参考；没有复制或翻译 C++ 源码，没有引入其库或二进制 | v6.59.2.1，`400c1965da957fadc7bb367df8a6749ba1c6cd5c`；`QuickView/ImageEngine.h`、`QuickView/ImageEngine.cpp`、`QuickView/ImageLoader.cpp` | GPL-3.0，见上游 LICENSE |
 | [Pillow](https://github.com/python-pillow/Pillow) | 开发时生成图标；不随应用分发 | [固定依赖文件](../tools/requirements-icons.txt) | MIT-CMU |
 | [NSIS](https://nsis.sourceforge.io) 3.13 | 旧版安装器使用；nsgo v0.3.4 后由 Go 构建原生安装器，不再需要 NSIS | SourceForge `nsis-3.13.zip`，SHA-1 `db14f8af2ea346b786c6ae19343f61aaf5e09b8e` | zlib/libpng 等，见其 COPYING |
 | [Solar Icons](https://github.com/saoudi-h/solar-icons)（Linear） | 界面图标：右键菜单、设置分类、搜索框和控件箭头；复制到 `assets/icons/solar/`，内容不改 | `ab241e1bf578dcfe45b0197aee59bd9a08b5fe68`（[来源与文件登记](../assets/icons/solar/README.md)） | 代码 MIT（Copyright (c) 2024 Hakim Saoudi）；图标 CC BY 4.0，作者 480 Design |

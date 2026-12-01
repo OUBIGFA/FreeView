@@ -204,7 +204,7 @@ infoPrompt: AI 提示词
 copyPrompt: 复制完整提示词
 promptCopied: 已复制完整提示词
 infoLive: 实况照片，可导出视频
-infoCache: "缓存：命中 {hits}，读取 {reads}，淘汰 {evictions}"
+infoCache: "文件缓存：命中 {hits}，读取 {reads}，淘汰 {evictions}"
 prefsEnhanceGroup: 增强
 prefsNavigator: 鸟瞰图
 prefsNavigatorHint: 图片超出窗口时在右下角显示整张图和当前区域，可点击或拖动定位

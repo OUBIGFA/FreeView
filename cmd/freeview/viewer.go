@@ -29,9 +29,9 @@ const (
 	// cacheEntries bounds the images kept read ahead: the shown one, one
 	// on either side and the last few left, so stepping back is instant.
 	cacheEntries = 6
-	// imageViews is the shown image's view plus one hidden view for each
-	// neighbor: stepping either way then finds its image decoded.
-	imageViews = 3
+	// Keep native decoded images for the same six entries as the file cache.
+	// loading.go also bounds their pixel bytes; empty views allocate no bitmap.
+	imageViews = cacheEntries
 	// touchpadStep is how far a touchpad scrolls for one wheel gesture.
 	touchpadStep = 120
 	// revealWait is the longest the main window stays hidden waiting for
@@ -90,10 +90,14 @@ type viewer struct {
 	// flash the background between images; reading a file ahead only
 	// skips the disk, as nsgo decodes in the view, so a 26 MP JPEG still
 	// took about half a second to a second per step without warm views.
-	slots    [imageViews]*core.Signal[core.ImageSource]
-	front    *core.Signal[int]
-	next     shown // what view nextSlot decodes; next.src is empty when none
-	nextSlot int
+	slots     [imageViews]*core.Signal[core.ImageSource]
+	slotBytes [imageViews]int64
+	slotUsed  [imageViews]uint64
+	slotClock uint64
+	direction int
+	front     *core.Signal[int]
+	next      shown // what view nextSlot decodes; next.src is empty when none
+	nextSlot  int
 	// openErr is what failed opening a folder or archive, "" otherwise.
 	openErr *core.Signal[string]
 
@@ -410,9 +414,13 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 		Children: []core.Node{
 			v.keyBindings(),
 			core.Func(v.contextMenu),
-			v.imageView(0),
-			v.imageView(1),
-			v.imageView(2),
+			core.Func(func(*core.Scope) core.Node {
+				views := make([]core.Node, imageViews)
+				for k := range views {
+					views[k] = v.imageView(k)
+				}
+				return core.Group(views)
+			}),
 			v.smoothView(),
 			core.Show{When: v.hasDock, Then: v.lightboxDock},
 			core.Show{When: func() bool { return !v.extras.renaming.Get() && v.navShown() && !v.img.Get().src.Empty() }, Then: v.navigator},

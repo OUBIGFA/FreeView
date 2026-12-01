@@ -204,7 +204,7 @@ infoPrompt: AI prompt
 copyPrompt: Copy full prompt
 promptCopied: Full prompt copied
 infoLive: Live photo, its video can be exported
-infoCache: "Cache: {hits} hits, {reads} reads, {evictions} evictions"
+infoCache: "File cache: {hits} hits, {reads} reads, {evictions} evictions"
 prefsEnhanceGroup: Enhancements
 prefsNavigator: Overview
 prefsNavigatorHint: When the image overflows the window, show all of it and the visible part at the bottom right; click or drag to move there
