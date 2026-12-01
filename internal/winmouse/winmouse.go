@@ -94,6 +94,7 @@ func Attach(timeout time.Duration, fn func(Button)) error {
 			}
 			original = prev
 			attached.Store(hwnd)
+			postActivation(hwnd)
 			return nil
 		}
 		if time.Now().After(deadline) {
@@ -155,6 +156,9 @@ func findWindow() uintptr {
 
 func wndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	switch msg {
+	case msgActivate:
+		activateWindow(hwnd, wParam)
+		return 0
 	case msgDrag:
 		// DefWindowProc rather than nsgo's procedure runs the move loop,
 		// which returns once the button is released.

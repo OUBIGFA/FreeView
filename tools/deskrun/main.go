@@ -22,6 +22,7 @@
 //	alive [true|false]               print, optionally assert, whether the process still runs
 //	mem                              print the process's working set, private bytes and CPU time so far
 //	state                            print whether the window is topmost, its frame's height beyond the client area (0: no title bar) and its position
+//	active true|false                assert the main window owns activation and keyboard focus on its desktop
 //	omouse <msg> <wparam> <x> <y>    mouse, to the other visible nsgo window (such as the preferences)
 //	oshot <file.png>                 shot, of the other visible nsgo window
 //	frame main|other <x> <y> <w> <h>  move and size the main window, or another visible nsgo window, in screen pixels (SetWindowPos)
@@ -37,6 +38,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -50,6 +52,8 @@ var (
 	kernel              = syscall.NewLazyDLL("kernel32.dll")
 	pCreateDesktop      = user32.NewProc("CreateDesktopW")
 	pCloseDesktop       = user32.NewProc("CloseDesktop")
+	pSetThreadDesktop   = user32.NewProc("SetThreadDesktop")
+	pGetThreadDesktop   = user32.NewProc("GetThreadDesktop")
 	pEnumDesktopWindows = user32.NewProc("EnumDesktopWindows")
 	pGetTid             = user32.NewProc("GetWindowThreadProcessId")
 	pPost               = user32.NewProc("PostMessageW")
@@ -72,6 +76,7 @@ var (
 	pSend               = user32.NewProc("SendMessageW")
 	pSendTimeout        = user32.NewProc("SendMessageTimeoutW")
 	pSetWindowPos       = user32.NewProc("SetWindowPos")
+	pGetGUIThreadInfo   = user32.NewProc("GetGUIThreadInfo")
 )
 
 type startupInfo struct {
@@ -98,6 +103,16 @@ func main() {
 		panic(err)
 	}
 	defer pCloseDesktop.Call(hdesk)
+	// Read activation on the private desktop too. This binds only the
+	// driver's thread; it never changes the user's input desktop.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	tid, _, _ := kernel.NewProc("GetCurrentThreadId").Call()
+	previous, _, _ := pGetThreadDesktop.Call(tid)
+	if ok, _, err := pSetThreadDesktop.Call(hdesk); ok == 0 {
+		panic(err)
+	}
+	defer pSetThreadDesktop.Call(previous)
 	var si startupInfo
 	si.Cb = uint32(unsafe.Sizeof(si))
 	si.Desktop = name
@@ -174,6 +189,25 @@ func main() {
 			fmt.Println("launch alive", r == 0x102)
 		case "sleep":
 			time.Sleep(time.Duration(n(1)) * time.Millisecond)
+		case "active":
+			// An inactive private desktop has no foreground window. Query
+			// its native active window and keyboard focus without switching it.
+			var info struct {
+				size, flags                               uint32
+				active, focus, capture, menu, move, caret uintptr
+				rect                                      [4]int32
+			}
+			info.size = uint32(unsafe.Sizeof(info))
+			tid, _, _ := pGetTid.Call(hwnd, 0)
+			ok, _, err := pGetGUIThreadInfo.Call(tid, uintptr(unsafe.Pointer(&info)))
+			if hwnd == 0 || ok == 0 {
+				panic(fmt.Sprintf("cannot read window activation: %v", err))
+			}
+			got := info.active == hwnd && info.focus == hwnd
+			fmt.Printf("active %v (window=%d active=%d focus=%d)\n", got, hwnd, info.active, info.focus)
+			if got != (f[1] == "true") {
+				panic("unexpected window activation")
+			}
 		case "post", "opost":
 			target := hwnd
 			if f[0] == "opost" {

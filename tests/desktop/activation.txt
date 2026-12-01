@@ -1,0 +1,14 @@
+# Run from a test folder containing img1.png and img2.png, with an app
+# built using an isolated app ID and default (single-window) preferences.
+# Open img1.png directly, without any click, and keep keyboard focus.
+sleep 500
+active true
+responsive main
+# A second launch must restore the same minimized window and focus it.
+post 0x112 0xF020 0
+sleep 200
+launch 600 img2.png
+active true
+responsive main
+shot reopened.png
+alive true

@@ -18,6 +18,7 @@ import (
 	_ "github.com/OUBIGFA/FreeView/cmd/freeview/locales"
 	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/settings"
+	"github.com/OUBIGFA/FreeView/internal/winmouse"
 )
 
 func main() {
@@ -28,6 +29,8 @@ func main() {
 		}
 		return
 	}
+	// Capture the launching app before image loading delays the window.
+	winmouse.RequestActivation()
 	// Collect at half the default heap growth: decoding a photo makes
 	// garbage several times its pixels, and at the default the heap grew
 	// about 100 MB further while browsing 24 MP JPEGs, at no measurable
