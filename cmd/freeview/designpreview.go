@@ -92,13 +92,20 @@ func (v *viewer) componentAction(action func() error) {
 		return
 	}
 	v.designBusy.Set(true)
+	v.shellSeq++
+	seq := v.shellSeq
+	queryShell := shellStateQuery
 	go func() {
 		err := action()
 		state, stateErr := componentState()
+		shell, shellErr := queryShell()
 		componentWorking.Store(false)
 		v.cx.Post(func() {
 			v.designBusy.Set(false)
 			v.designState.Set(designComponents{state, stateErr, true})
+			if seq == v.shellSeq {
+				v.shellState.Set(shellSnapshot{shell, shellErr, true})
+			}
 			if err != nil && !errors.Is(err, designpreview.ErrCanceled) {
 				v.cx.ShowAlert(core.AlertConfig{Title: locales.DesignComponents(v.cx), Message: locales.DesignInstallFailed(v.cx, err.Error()), Cancelable: true,
 					Actions: []core.AlertAction{{Label: locales.UpdateOk(v.cx), Role: core.AlertDefault}}}, func(int) {})
@@ -149,6 +156,8 @@ func (p preferences) designGroup(cx *core.Scope) ui.SettingsGroup {
 		{ID: "design-previews", Title: locales.DesignEnable(cx), Description: locales.DesignEnableHint(cx),
 			Control: toggle(func(c settings.Config) bool { return c.DesignPreviews }, func(c *settings.Config, on bool) { c.DesignPreviews = on }, v, "design-previews")},
 		{ID: "design-shell", Title: locales.DesignShell(cx), Description: locales.DesignShellHint(cx), Stacked: true, Control: status},
+		{ID: "design-providers", Title: locales.DesignProviders(cx), Description: locales.DesignProvidersHint(cx), Stacked: true, Control: p.shellProviders(cx)},
+		{ID: "design-overlays", Title: locales.DesignOverlays(cx), Description: locales.DesignOverlaysHint(cx), Stacked: true, Control: p.shellOverlays(cx)},
 		{ID: "design-gs", Title: "Ghostscript", Stacked: true, Control: core.View{Style: core.Style{Gap: 12}, Children: []core.Node{
 			gsStatus, core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{button("design-gs-install", locales.DesignGSInstall(cx), installGhostscript)}},
 		}}},

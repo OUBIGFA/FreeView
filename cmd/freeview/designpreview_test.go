@@ -6,6 +6,8 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,6 +18,72 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
+
+func TestShellOverlayControlsOnlyWriteAfterClick(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	oldQuery, oldSet, oldRestore, oldState := shellStateQuery, setShellOverlay, restoreShellOverlay, componentState
+	defer func() {
+		shellStateQuery = oldQuery
+		setShellOverlay = oldSet
+		restoreShellOverlay = oldRestore
+		componentState = oldState
+	}()
+	componentState = func() (designpreview.Status, error) { return designpreview.Status{}, nil }
+	var mu sync.Mutex
+	var calls []string
+	shown, managed := false, false
+	shellStateQuery = func() (designpreview.ShellState, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return designpreview.ShellState{ShowIcons: true, Formats: []designpreview.ShellFormat{{Extension: ".psd", OverlayVisible: shown, OverlayManaged: managed,
+			Thumbnail: designpreview.ShellProvider{Name: "Existing PSD provider", CLSID: "fixture"}, Preview: designpreview.ShellProvider{Name: "Another previewer", CLSID: "fixture"}}}}, nil
+	}
+	setShellOverlay = func(ext string, show bool) error {
+		mu.Lock()
+		defer mu.Unlock()
+		calls = append(calls, ext)
+		shown, managed = show, true
+		return nil
+	}
+	restoreShellOverlay = func(ext string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		calls = append(calls, "restore"+ext)
+		shown, managed = false, false
+		return nil
+	}
+	var v *viewer
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node { v = newViewer(cx); return preferences{v: v}.Render(cx) }, nsgotest.Size(1040, 700), nsgotest.PendingAlerts())
+	t.Cleanup(func() { waitViewerSettingsSaved(t, app, v) })
+	app.Press("id:settings-nav-files")
+	app.WaitUntil(time.Second, func() bool { return v.shellState.Get().loaded })
+	if !strings.Contains(strings.Join(app.Texts(), " "), "Existing PSD provider") {
+		t.Fatal("effective provider not displayed")
+	}
+	mu.Lock()
+	initialCalls := len(calls)
+	mu.Unlock()
+	if initialCalls != 0 {
+		t.Fatal("opening settings changed the registry")
+	}
+	app.Press("id:design-overlay-psd")
+	app.WaitUntil(time.Second, func() bool { return !v.designBusy.Get() && v.shellState.Get().state.Formats[0].OverlayManaged })
+	app.Press("id:design-overlay-restore-psd")
+	app.WaitUntil(time.Second, func() bool { return !v.designBusy.Get() && !v.shellState.Get().state.Formats[0].OverlayManaged })
+	mu.Lock()
+	got := strings.Join(calls, ",")
+	mu.Unlock()
+	if got != ".psd,restore.psd" {
+		t.Fatalf("wrong actions: %s", got)
+	}
+	setShellOverlay = func(string, bool) error { return errors.New("fixture registry access denied") }
+	app.Press("id:design-overlay-psd")
+	app.WaitUntil(time.Second, func() bool { return !v.designBusy.Get() && len(app.Alerts()) == 1 })
+	app.Answer(0)
+	if v.shellState.Get().state.Formats[0].OverlayVisible {
+		t.Fatal("failed change shown as enabled")
+	}
+}
 
 func TestDesignSettingsDoNotInstallUntilClicked(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())

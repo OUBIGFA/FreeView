@@ -1,0 +1,27 @@
+# Read-only acceptance on a private desktop with a fresh APPDATA
+# The new controls must not change real shell settings merely by opening them
+sleep 900
+post 0x100 0x50 0x00190001
+post 0x101 0x50 0xC0190001
+sleep 600
+other true
+frame other 100 100 1056 739
+sleep 200
+omouse 0x201 1 75 230
+omouse 0x202 0 75 230
+sleep 600
+oshot shell-providers.png
+omouse 0x20A 0xFDA80000 720 520
+sleep 400
+oshot shell-overlays.png
+frame other 150 100 836 599
+sleep 400
+omouse 0x20A 0xFF100000 650 450
+sleep 200
+oshot shell-minimum.png
+responsive main
+responsive other
+opost 0x10 0 0
+post 0x10 0 0
+sleep 400
+alive false

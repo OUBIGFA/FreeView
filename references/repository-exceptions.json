@@ -39,6 +39,14 @@
       "reason": "Design reference for dark settings and original brand colors",
       "bytes": 50560,
       "sha256": "67cf5d1b5cf5fa80145f8baeeab43293b0024245e9d2fdf11e453edd83d4d336"
+    },
+    {
+      "path": "assets/screenshots/FreeView-explorer-settings.png",
+      "source": "FreeView native window on a private Windows desktop, 2026-12-01",
+      "license": "GPL-3.0-only",
+      "reason": "Design reference for actual Explorer providers, per-format thumbnail overlays and left-aligned reset action",
+      "bytes": 60031,
+      "sha256": "d7da3a939aac64a499203b867833fb34219f122bbded89a7253c276e6d70e961"
     }
   ]
 }

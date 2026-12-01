@@ -108,14 +108,22 @@ type preferences struct{ v *viewer }
 func (p preferences) Render(cx *core.Scope) core.Node {
 	v, colors := p.v, ui.ColorsOf(cx)
 	v.refreshDesignComponents()
+	v.refreshShellState()
 	onTop := core.NewMemo(cx, func() bool { return v.cfg.Get().AlwaysOnTop })
 	cx.Effect(func() {
 		desktop.SetWindowLevel(cx, pick(onTop.Get(), desktop.WindowLevelFloating, desktop.WindowLevelNormal))
 	})
 	category, query := core.NewSignal(cx, "general"), core.NewSignal(cx, "")
 	resets := core.NewSignal(cx, 0)
-	reset := ui.Button{Text: locales.PrefsReset(cx), Icon: solar.Restart, Variant: ui.ButtonGhost, TestID: "reset", TextStyle: core.Style{FontSize: textBody},
-		Style: buttonStyle().Merge(core.Style{Width: core.Pct(100)}), OnPress: func() {
+	// Match the sidebar's 20-point icon, 12-point gap and left content edge.
+	// ui.Button centers its inner face even when its outer style is left-aligned.
+	reset := base.Button{Label: locales.PrefsReset(cx), TestID: "reset",
+		Style: buttonStyle().Merge(core.Style{Width: core.Pct(100), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Padding: core.Symmetric(0, 6)}),
+		StyleFunc: func() core.Style {
+			return core.Style{Hover: &core.Style{Background: colors.Hover()}, Active: &core.Style{Background: colors.Pressed()}, FocusVisible: ui.FocusRing(cx, 2)}
+		},
+		Children: []core.Node{ui.Icon(solar.Restart, 20, colors.Muted), ui.Text(locales.PrefsReset(cx), textBody, ui.Regular, colors.Text)},
+		OnPress: func(core.PressEvent) {
 			cx.ShowAlert(core.AlertConfig{Title: locales.PrefsResetTitle(cx), Message: locales.PrefsResetHint(cx), Cancelable: true,
 				Actions: []core.AlertAction{{Label: locales.PrefsReset(cx), Role: core.AlertDestructive}, {Label: locales.Cancel(cx), Role: core.AlertCancel}}}, func(i int) {
 				if i == 0 {

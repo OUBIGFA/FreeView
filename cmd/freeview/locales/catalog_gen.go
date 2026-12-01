@@ -74,6 +74,10 @@ var Parameters = map[string][]string{
 	"InfoCache":               {"hits", "reads", "evictions"},
 	"DesignInstalled":         {"version", "formats"},
 	"DesignInstallFailed":     {"error_"},
+	"DesignProviderRow":       {"format", "thumbnail", "preview"},
+	"DesignProviderMissing":   {"name"},
+	"DesignProviderBlocked":   {"name"},
+	"DesignOverlayLabel":      {"format"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -113,6 +117,10 @@ type Translation struct {
 	InfoCache               func(hits string, reads string, evictions string) string
 	DesignInstalled         func(version string, formats string) string
 	DesignInstallFailed     func(error_ string) string
+	DesignProviderRow       func(format string, thumbnail string, preview string) string
+	DesignProviderMissing   func(name string) string
+	DesignProviderBlocked   func(name string) string
+	DesignOverlayLabel      func(format string) string
 }
 
 var supplied = map[string]Translation{}
@@ -360,6 +368,14 @@ const (
 	textDesignWorking
 	textDesignInstallOrChange
 	textDesignRemove
+	textDesignProviders
+	textDesignProvidersHint
+	textDesignProviderNone
+	textDesignRefresh
+	textDesignOverlays
+	textDesignOverlaysHint
+	textDesignOverlaysDisabled
+	textDesignOverlayRestore
 	textDesignGSInstalled
 	textDesignGSHint
 	textDesignGSInstall
@@ -610,6 +626,14 @@ var keyOfText = [numTexts]string{
 	"designWorking",
 	"designInstallOrChange",
 	"designRemove",
+	"designProviders",
+	"designProvidersHint",
+	"designProviderNone",
+	"designRefresh",
+	"designOverlays",
+	"designOverlaysHint",
+	"designOverlaysDisabled",
+	"designOverlayRestore",
 	"designGSInstalled",
 	"designGSHint",
 	"designGSInstall",
@@ -853,11 +877,19 @@ var textsEn = i18n.NewTexts(""+
 	"Preview, dimensions refer to this preview"+
 	"Explorer thumbnails and preview pane"+
 	"Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView"+
-	"Not installed, Explorer integration is off"+
+	"ai-psd-thumbnails is not installed"+
 	"Checking installed components…"+
-	"Downloading or waiting for the installer…"+
+	"Applying changes or waiting for the installer…"+
 	"Install or choose formats…"+
 	"Uninstall…"+
+	"Current Explorer providers"+
+	"Windows may choose another installed provider; these registrations do not confirm that every file can be rendered"+
+	"Not registered"+
+	"Refresh status"+
+	"File icons on design thumbnails"+
+	"Use the associated file icon for PSD, PSB and SVG only; Restore returns each format to its setting before FreeView changed it"+
+	"Enable “Display file icon on thumbnails” in Windows Folder Options first"+
+	"Restore"+
 	"Ghostscript is installed; restart Explorer preview hosts if they cached its absence"+
 	"Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately"+
 	"Install Ghostscript…",
@@ -1098,11 +1130,19 @@ var textsEn = i18n.NewTexts(""+
 		41,
 		36,
 		283,
-		42,
+		34,
 		32,
-		43,
+		48,
 		28,
 		12,
+		26,
+		113,
+		14,
+		14,
+		31,
+		125,
+		76,
+		7,
 		83,
 		148,
 		22,
@@ -1346,11 +1386,19 @@ var textsZhHans = i18n.NewTexts(""+
 	"预览，尺寸为预览图尺寸"+
 	"资源管理器缩略图与预览窗格"+
 	"可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理"+
-	"尚未安装，资源管理器集成已关闭"+
+	"尚未安装 ai-psd-thumbnails"+
 	"正在检查已安装组件…"+
-	"正在下载或等待安装器完成…"+
+	"正在应用更改或等待安装器完成…"+
 	"安装或选择格式…"+
 	"卸载…"+
+	"当前资源管理器提供程序"+
+	"Windows 可能使用其他已安装程序；这里显示当前关联，不代表每个文件都能正常显示"+
+	"未注册"+
+	"刷新状态"+
+	"设计文件缩略图角标"+
+	"仅为 PSD、PSB、SVG 使用关联的文件图标；恢复按钮还原 FreeView 修改前的设置"+
+	"请先在 Windows 文件夹选项中开启“在缩略图上显示文件图标”"+
+	"恢复"+
 	"已安装 Ghostscript；资源管理器若已缓存缺失状态，需要重新打开预览进程"+
 	"用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载"+
 	"安装 Ghostscript…",
@@ -1591,11 +1639,19 @@ var textsZhHans = i18n.NewTexts(""+
 		33,
 		39,
 		241,
-		45,
 		30,
-		39,
+		30,
+		45,
 		24,
 		9,
+		33,
+		110,
+		9,
+		12,
+		27,
+		99,
+		81,
+		6,
 		96,
 		107,
 		21,
@@ -1747,6 +1803,18 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DesignInstallFailed != nil {
 		s.DesignInstallFailed = t.DesignInstallFailed
+	}
+	if t.DesignProviderRow != nil {
+		s.DesignProviderRow = t.DesignProviderRow
+	}
+	if t.DesignProviderMissing != nil {
+		s.DesignProviderMissing = t.DesignProviderMissing
+	}
+	if t.DesignProviderBlocked != nil {
+		s.DesignProviderBlocked = t.DesignProviderBlocked
+	}
+	if t.DesignOverlayLabel != nil {
+		s.DesignOverlayLabel = t.DesignOverlayLabel
 	}
 	supplied[lang] = s
 	Catalog.Add(lang)
@@ -4077,7 +4145,7 @@ func DesignShellHint(cx *core.Scope) string { return For(cx).DesignShellHint() }
 // DesignShellHint is the package's DesignShellHint in the language of msgs.
 func (msgs Messages) DesignShellHint() string { return msgs.text(textDesignShellHint) }
 
-// DesignNotInstalled says "Not installed, Explorer integration is off"
+// DesignNotInstalled says "ai-psd-thumbnails is not installed"
 // in the language the app shows under cx.
 func DesignNotInstalled(cx *core.Scope) string { return For(cx).DesignNotInstalled() }
 
@@ -4091,7 +4159,7 @@ func DesignChecking(cx *core.Scope) string { return For(cx).DesignChecking() }
 // DesignChecking is the package's DesignChecking in the language of msgs.
 func (msgs Messages) DesignChecking() string { return msgs.text(textDesignChecking) }
 
-// DesignInstalled says "Installed {version} · Formats: {formats}"
+// DesignInstalled says "Installed {version} · Selected formats: {formats}"
 // in the language the app shows under cx.
 func DesignInstalled(cx *core.Scope, version string, formats string) string {
 	return For(cx).DesignInstalled(version, formats)
@@ -4108,14 +4176,14 @@ func (msgs Messages) DesignInstalled(version string, formats string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Installed " + msgs.arg(version) + " · Formats: " + msgs.arg(formats)
+			return "Installed " + msgs.arg(version) + " · Selected formats: " + msgs.arg(formats)
 		case "zh-Hans":
-			return "已安装 " + version + " · 格式：" + formats
+			return "已安装 " + version + " · 选定格式：" + formats
 		}
 	}
 }
 
-// DesignWorking says "Downloading or waiting for the installer…"
+// DesignWorking says "Applying changes or waiting for the installer…"
 // in the language the app shows under cx.
 func DesignWorking(cx *core.Scope) string { return For(cx).DesignWorking() }
 
@@ -4136,7 +4204,7 @@ func DesignRemove(cx *core.Scope) string { return For(cx).DesignRemove() }
 // DesignRemove is the package's DesignRemove in the language of msgs.
 func (msgs Messages) DesignRemove() string { return msgs.text(textDesignRemove) }
 
-// DesignInstallFailed says "Component operation failed: {error}"
+// DesignInstallFailed says "Operation failed: {error}"
 // in the language the app shows under cx.
 func DesignInstallFailed(cx *core.Scope, error_ string) string {
 	return For(cx).DesignInstallFailed(error_)
@@ -4153,12 +4221,164 @@ func (msgs Messages) DesignInstallFailed(error_ string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Component operation failed: " + msgs.arg(error_)
+			return "Operation failed: " + msgs.arg(error_)
 		case "zh-Hans":
-			return "组件操作失败：" + error_
+			return "操作失败：" + error_
 		}
 	}
 }
+
+// DesignProviders says "Current Explorer providers"
+// in the language the app shows under cx.
+func DesignProviders(cx *core.Scope) string { return For(cx).DesignProviders() }
+
+// DesignProviders is the package's DesignProviders in the language of msgs.
+func (msgs Messages) DesignProviders() string { return msgs.text(textDesignProviders) }
+
+// DesignProvidersHint says "Windows may choose another installed provider; these registrations do not confirm that every file can be rendered"
+// in the language the app shows under cx.
+func DesignProvidersHint(cx *core.Scope) string { return For(cx).DesignProvidersHint() }
+
+// DesignProvidersHint is the package's DesignProvidersHint in the language of msgs.
+func (msgs Messages) DesignProvidersHint() string { return msgs.text(textDesignProvidersHint) }
+
+// DesignProviderRow says "{format} — Thumbnail: {thumbnail} · Preview pane: {preview}"
+// in the language the app shows under cx.
+func DesignProviderRow(cx *core.Scope, format string, thumbnail string, preview string) string {
+	return For(cx).DesignProviderRow(format, thumbnail, preview)
+}
+
+// DesignProviderRow is the package's DesignProviderRow in the language of msgs.
+func (msgs Messages) DesignProviderRow(format string, thumbnail string, preview string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DesignProviderRow(format, thumbnail, preview))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DesignProviderRow; f != nil {
+			return f(format, thumbnail, preview)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(format) + " — Thumbnail: " + msgs.arg(thumbnail) + " · Preview pane: " + msgs.arg(preview)
+		case "zh-Hans":
+			return format + " — 缩略图：" + thumbnail + " · 预览窗格：" + preview
+		}
+	}
+}
+
+// DesignProviderNone says "Not registered"
+// in the language the app shows under cx.
+func DesignProviderNone(cx *core.Scope) string { return For(cx).DesignProviderNone() }
+
+// DesignProviderNone is the package's DesignProviderNone in the language of msgs.
+func (msgs Messages) DesignProviderNone() string { return msgs.text(textDesignProviderNone) }
+
+// DesignProviderMissing says "{name} (component file missing)"
+// in the language the app shows under cx.
+func DesignProviderMissing(cx *core.Scope, name string) string {
+	return For(cx).DesignProviderMissing(name)
+}
+
+// DesignProviderMissing is the package's DesignProviderMissing in the language of msgs.
+func (msgs Messages) DesignProviderMissing(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DesignProviderMissing(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DesignProviderMissing; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " (component file missing)"
+		case "zh-Hans":
+			return name + "（组件文件缺失）"
+		}
+	}
+}
+
+// DesignProviderBlocked says "{name} (blocked by Windows)"
+// in the language the app shows under cx.
+func DesignProviderBlocked(cx *core.Scope, name string) string {
+	return For(cx).DesignProviderBlocked(name)
+}
+
+// DesignProviderBlocked is the package's DesignProviderBlocked in the language of msgs.
+func (msgs Messages) DesignProviderBlocked(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DesignProviderBlocked(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DesignProviderBlocked; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " (blocked by Windows)"
+		case "zh-Hans":
+			return name + "（被 Windows 阻止）"
+		}
+	}
+}
+
+// DesignRefresh says "Refresh status"
+// in the language the app shows under cx.
+func DesignRefresh(cx *core.Scope) string { return For(cx).DesignRefresh() }
+
+// DesignRefresh is the package's DesignRefresh in the language of msgs.
+func (msgs Messages) DesignRefresh() string { return msgs.text(textDesignRefresh) }
+
+// DesignOverlays says "File icons on design thumbnails"
+// in the language the app shows under cx.
+func DesignOverlays(cx *core.Scope) string { return For(cx).DesignOverlays() }
+
+// DesignOverlays is the package's DesignOverlays in the language of msgs.
+func (msgs Messages) DesignOverlays() string { return msgs.text(textDesignOverlays) }
+
+// DesignOverlaysHint says "Use the associated file icon for PSD, PSB and SVG only; Restore returns each format to its setting before FreeView changed it"
+// in the language the app shows under cx.
+func DesignOverlaysHint(cx *core.Scope) string { return For(cx).DesignOverlaysHint() }
+
+// DesignOverlaysHint is the package's DesignOverlaysHint in the language of msgs.
+func (msgs Messages) DesignOverlaysHint() string { return msgs.text(textDesignOverlaysHint) }
+
+// DesignOverlaysDisabled says "Enable “Display file icon on thumbnails” in Windows Folder Options first"
+// in the language the app shows under cx.
+func DesignOverlaysDisabled(cx *core.Scope) string { return For(cx).DesignOverlaysDisabled() }
+
+// DesignOverlaysDisabled is the package's DesignOverlaysDisabled in the language of msgs.
+func (msgs Messages) DesignOverlaysDisabled() string { return msgs.text(textDesignOverlaysDisabled) }
+
+// DesignOverlayLabel says "Show {format} thumbnail file icon"
+// in the language the app shows under cx.
+func DesignOverlayLabel(cx *core.Scope, format string) string {
+	return For(cx).DesignOverlayLabel(format)
+}
+
+// DesignOverlayLabel is the package's DesignOverlayLabel in the language of msgs.
+func (msgs Messages) DesignOverlayLabel(format string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DesignOverlayLabel(format))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DesignOverlayLabel; f != nil {
+			return f(format)
+		}
+		switch lang {
+		case "", "en":
+			return "Show " + msgs.arg(format) + " thumbnail file icon"
+		case "zh-Hans":
+			return "显示 " + format + " 缩略图角标"
+		}
+	}
+}
+
+// DesignOverlayRestore says "Restore"
+// in the language the app shows under cx.
+func DesignOverlayRestore(cx *core.Scope) string { return For(cx).DesignOverlayRestore() }
+
+// DesignOverlayRestore is the package's DesignOverlayRestore in the language of msgs.
+func (msgs Messages) DesignOverlayRestore() string { return msgs.text(textDesignOverlayRestore) }
 
 // DesignGSInstalled says "Ghostscript is installed; restart Explorer preview hosts if they cached its absence"
 // in the language the app shows under cx.

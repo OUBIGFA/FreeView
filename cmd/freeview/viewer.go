@@ -78,6 +78,8 @@ type viewer struct {
 	pendingDesign string          // reopening an explicitly requested document after opt-in
 	designState   *core.Signal[designComponents]
 	designBusy    *core.Signal[bool]
+	shellState    *core.Signal[shellSnapshot]
+	shellSeq      uint64 // discard reads started before a system setting changed
 
 	cat   *catalog.Catalog
 	index *core.Signal[int]
@@ -160,6 +162,7 @@ func newViewer(cx *core.Scope) *viewer {
 	v.cfg = core.NewSignalFunc(cx, cfg, never[settings.Config])
 	v.designState = core.NewSignalFunc(cx, designComponents{}, never[designComponents])
 	v.designBusy = core.NewSignal(cx, false)
+	v.shellState = core.NewSignalFunc(cx, shellSnapshot{}, never[shellSnapshot])
 	v.index = core.NewSignal(cx, -1)
 	v.count = core.NewSignal(cx, 0)
 	v.img = core.NewSignalFunc(cx, shown{}, never[shown])

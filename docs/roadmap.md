@@ -21,7 +21,7 @@
 
 | 主题 | 实现 | 验证 |
 | --- | --- | --- |
-| 设计文件预览 | 默认关闭的 AI/EPS/SVG/PDF 首页预览，目录与压缩包共用；PSD/PSB 原图失败时回退上游预览；资源管理器与 Ghostscript 提供独立安装按钮 | 固定引擎真实像素、取消、下载校验、开关与私有桌面；[接入范围与限制](design-file-previews.md) |
+| 设计文件预览 | 默认关闭的 AI/EPS/SVG/PDF 首页预览，目录与压缩包共用；PSD/PSB 原图失败时回退上游预览；资源管理器与 Ghostscript 提供独立安装按钮；显示实际缩略图/预览提供方，PSD/PSB/SVG 角标可独立设置与恢复 | 固定引擎真实像素、取消、下载校验、开关与私有桌面；[接入范围与限制](design-file-previews.md) |
 | 列出、排序、导航 | `internal/catalog`：文件夹用 `os.ReadDir`，名称排序用 Windows 的 `StrCmpLogicalW`（与资源管理器一致） | 单元测试；在私有桌面中实测 |
 | 压缩包 | 用 `github.com/mholt/archives` 把压缩包当作 `io/fs` 文件系统读取 | ZIP：单元测试和界面测试；7z：私有桌面实测；RAR/TAR：2026-11-29 使用真实容器验证列出、读取与实窗切图，见[核心功能核查](feature-audit-2026-11-29.md) |
 | 解码 | JPEG/PNG/GIF/WebP（含动图）和 SVG 由 nsgo 解码（SVG 尺寸用 `core.ParseSVG` 读取）。BMP/TIFF 由 `golang.org/x/image` 解码成像素。ICO、HEIF/HEIC、AVIF、JPEG XL 和 RAW 由 Windows WIC 解码成像素（`internal/picture/wic_windows.go`）：HEIF/AVIF、JPEG XL、RAW 按容器 GUID 指定解码器，缺少扩展时报出要安装的 Microsoft Store 扩展。HEIC 和 JPEG XL 在 WIC 失败时改用 gen2brain/heic、gen2brain/jpegxl（WebAssembly，wazero，`nodynamic` 标签）；RAW 有全尺寸内嵌预览时显示预览。EXIF 方向用 `rwcarlsen/goexif` 读取，RAW 用 WIC 的 `System.Photo.Orientation` | 单元测试（ICO、SVG、损坏文件）；本机（26H2）用样本实测：AVIF（含 irot 旋转，WIC 已转正）、HEIC、ICO、SVG、DNG/NEF/CR3 正常显示，JPEG XL 未装扩展时由 gen2brain/jpegxl 解码（单元测试编码再解码），HEIC 兜底解码与 WIC 结果的红色通道平均差 2.9/255；HEIC 兜底第二次解码 222 ms，WIC 39 ms；私有桌面截图核对 |

@@ -263,13 +263,25 @@ designDisabled: Enable design file previews in Settings → Files to open this f
 designPreviewLabel: Preview, dimensions refer to this preview
 designShell: Explorer thumbnails and preview pane
 designShellHint: Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView
-designNotInstalled: Not installed, Explorer integration is off
+designNotInstalled: ai-psd-thumbnails is not installed
 designChecking: Checking installed components…
-designInstalled: "Installed {version} · Formats: {formats}"
-designWorking: Downloading or waiting for the installer…
+designInstalled: "Installed {version} · Selected formats: {formats}"
+designWorking: Applying changes or waiting for the installer…
 designInstallOrChange: Install or choose formats…
 designRemove: Uninstall…
-designInstallFailed: "Component operation failed: {error}"
+designInstallFailed: "Operation failed: {error}"
+designProviders: Current Explorer providers
+designProvidersHint: Windows may choose another installed provider; these registrations do not confirm that every file can be rendered
+designProviderRow: "{format} — Thumbnail: {thumbnail} · Preview pane: {preview}"
+designProviderNone: Not registered
+designProviderMissing: "{name} (component file missing)"
+designProviderBlocked: "{name} (blocked by Windows)"
+designRefresh: Refresh status
+designOverlays: File icons on design thumbnails
+designOverlaysHint: Use the associated file icon for PSD, PSB and SVG only; Restore returns each format to its setting before FreeView changed it
+designOverlaysDisabled: Enable “Display file icon on thumbnails” in Windows Folder Options first
+designOverlayLabel: "Show {format} thumbnail file icon"
+designOverlayRestore: Restore
 designGSInstalled: Ghostscript is installed; restart Explorer preview hosts if they cached its absence
 designGSHint: Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately
 designGSInstall: Install Ghostscript…

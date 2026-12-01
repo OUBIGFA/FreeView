@@ -263,13 +263,25 @@ designDisabled: 请在设置 → 文件中开启设计文件预览后打开此�
 designPreviewLabel: 预览，尺寸为预览图尺寸
 designShell: 资源管理器缩略图与预览窗格
 designShellHint: 可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理
-designNotInstalled: 尚未安装，资源管理器集成已关闭
+designNotInstalled: 尚未安装 ai-psd-thumbnails
 designChecking: 正在检查已安装组件…
-designInstalled: "已安装 {version} · 格式：{formats}"
-designWorking: 正在下载或等待安装器完成…
+designInstalled: "已安装 {version} · 选定格式：{formats}"
+designWorking: 正在应用更改或等待安装器完成…
 designInstallOrChange: 安装或选择格式…
 designRemove: 卸载…
-designInstallFailed: "组件操作失败：{error}"
+designInstallFailed: "操作失败：{error}"
+designProviders: 当前资源管理器提供程序
+designProvidersHint: Windows 可能使用其他已安装程序；这里显示当前关联，不代表每个文件都能正常显示
+designProviderRow: "{format} — 缩略图：{thumbnail} · 预览窗格：{preview}"
+designProviderNone: 未注册
+designProviderMissing: "{name}（组件文件缺失）"
+designProviderBlocked: "{name}（被 Windows 阻止）"
+designRefresh: 刷新状态
+designOverlays: 设计文件缩略图角标
+designOverlaysHint: 仅为 PSD、PSB、SVG 使用关联的文件图标；恢复按钮还原 FreeView 修改前的设置
+designOverlaysDisabled: 请先在 Windows 文件夹选项中开启“在缩略图上显示文件图标”
+designOverlayLabel: "显示 {format} 缩略图角标"
+designOverlayRestore: 恢复
 designGSInstalled: 已安装 Ghostscript；资源管理器若已缓存缺失状态，需要重新打开预览进程
 designGSHint: 用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载
 designGSInstall: 安装 Ghostscript…
