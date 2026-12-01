@@ -27,14 +27,23 @@ func (v *viewer) withAnimation(fn func()) {
 		fn()
 		return
 	}
+	k := v.front.Get()
+	if a := v.slotFrames[k]; a != nil {
+		e.frames, e.player = a, anim.NewPlayer(a)
+		v.showFrame()
+		v.tick()
+		fn()
+		return
+	}
 	e.pending = append(e.pending, fn)
 	if e.decoding {
 		return
 	}
 	e.decoding = true
 	seq, data := e.seq, v.img.Get().pic.Data
+	ctx := e.work
 	v.background(func() {
-		a, err := anim.Decode(data, cacheBytes/2)
+		a, err := anim.DecodeContext(ctx, data, cacheBytes/2)
 		v.cx.Post(func() {
 			if seq != e.seq {
 				return
@@ -53,6 +62,10 @@ func (v *viewer) withAnimation(fn func()) {
 				return
 			}
 			e.frames, e.player = a, anim.NewPlayer(a)
+			v.slotFrames[k] = a
+			// Frames own their RGBA pixels; nsgo retains one BGRA display copy.
+			v.slotBytes[k] = int64(a.Width) * int64(a.Height) * 4 * int64(len(a.Frames)+1)
+			v.trimDecoded()
 			v.showFrame()
 			v.tick()
 			for _, fn := range pending {

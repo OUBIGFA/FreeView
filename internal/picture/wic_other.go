@@ -13,3 +13,9 @@ func decodeWIC([]byte, Codec) (*image.RGBA, int, error) {
 }
 
 func missingCodec(error) bool { return false }
+
+func readWIC([]byte, Codec, int, int, bool) (Picture, error) {
+	return Picture{}, errors.New("this format needs Windows")
+}
+
+func scalePixels(*image.RGBA, int, int) (*image.RGBA, error) { return nil, errors.ErrUnsupported }

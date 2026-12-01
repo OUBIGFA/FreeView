@@ -17,6 +17,7 @@ import (
 
 	"github.com/OUBIGFA/FreeView/assets/icons/solar"
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
+	"github.com/OUBIGFA/FreeView/internal/anim"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/picture"
 	"github.com/OUBIGFA/FreeView/internal/settings"
@@ -43,9 +44,8 @@ const (
 )
 
 // cacheBytes bounds the bytes the read-ahead cache holds: an eighth of
-// the installed memory, between 256 MiB and 2 GiB. Decoded pixels (BMP,
-// TIFF and the WIC formats) take far more than file bytes: a 24 MP RAW is
-// 96 MB of them.
+// the installed memory, between 256 MiB and 2 GiB. Normal pictures retain
+// encoded bytes; explicit document previews may already contain pixels.
 var cacheBytes = func() int {
 	return int(min(max(physicalMemory()/8, 256<<20), 2<<30))
 }()
@@ -85,14 +85,15 @@ type viewer struct {
 	index *core.Signal[int]
 	count *core.Signal[int]
 	img   *core.Signal[shown]
-	// Views retain prepared images and take turns at the front. JPEG slots
-	// receive WIC pixels sized for the display; other encoded formats decode
-	// in nsgo's hidden views. Keep the previous image visible until the next
+	// Views retain prepared images and take turns at the front. Raster slots
+	// receive pixels sized for the display; SVG keeps nsgo's vector rendering.
+	// Keep the previous image visible until the next
 	// is ready, and retain the file identity separately from processed pixels.
 	slots       [imageViews]*core.Signal[core.ImageSource]
 	slotBytes   [imageViews]int64
 	slotSource  [imageViews]core.ImageSource // immutable identity, separate from prepared/color-managed pixels
 	rasters     [imageViews]rasterState
+	slotFrames  [imageViews]*anim.Animation // immutable cached frames, charged to slotBytes
 	rasterSlots chan struct{}
 	slotUsed    [imageViews]uint64
 	slotClock   uint64
@@ -438,7 +439,6 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 				}
 				return core.Group(views)
 			}),
-			v.smoothView(),
 			core.Show{When: v.hasDock, Then: v.lightboxDock},
 			core.Show{When: func() bool { return !v.extras.renaming.Get() && v.navShown() && !v.img.Get().src.Empty() }, Then: v.navigator},
 			core.Show{When: v.stripMounted, Then: v.filmstrip},
@@ -533,9 +533,7 @@ func (v *viewer) imageView(k int) core.Node {
 		OnError: func(err error) { v.loaded(k, err) },
 		StyleFunc: func() core.Style {
 			if v.front.Get() == k {
-				// Under the resampled view the image is hidden, so a
-				// transparent one does not show through twice.
-				return v.imageStyle().Merge(core.Style{Opacity: core.Alpha(pick[float32](v.smoothShown(), 0, 1))})
+				return v.imageStyle()
 			}
 			return hiddenStyle
 		}}

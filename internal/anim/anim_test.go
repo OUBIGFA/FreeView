@@ -3,6 +3,7 @@ package anim
 import (
 	"bytes"
 	"compress/zlib"
+	"context"
 	"encoding/binary"
 	"errors"
 	"image"
@@ -17,6 +18,33 @@ import (
 	"testing"
 	"time"
 )
+
+func TestPreviewDoesNotDecodeDamagedLaterGIFFrame(t *testing.T) {
+	g := &gif.GIF{Image: []*image.Paletted{paletted(image.Rect(0, 0, 4, 4), red), paletted(image.Rect(0, 0, 4, 4), blue)}, Delay: []int{10, 10}}
+	var b bytes.Buffer
+	if err := gif.EncodeAll(&b, g); err != nil {
+		t.Fatal(err)
+	}
+	data := b.Bytes()
+	// Truncate inside the second frame: the first still remains decodable.
+	data = data[:len(data)-5]
+	preview, err := Preview(data, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at(t, preview, 1, 1, red)
+	if _, err := Decode(data, 4096); err == nil {
+		t.Fatal("damaged later frame was not reported")
+	}
+}
+
+func TestCanceledAnimationDoesNotDecodeFrames(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := DecodeContext(ctx, []byte("GIF89a"), 4096); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want canceled", err)
+	}
+}
 
 func TestFrameBudgetCannotOverflow(t *testing.T) {
 	// APNG dimensions and frame counts are unsigned 32-bit values.

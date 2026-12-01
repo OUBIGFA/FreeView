@@ -112,6 +112,21 @@ func (v *viewer) show(i int) {
 			delete(v.reads, path)
 		}
 	}
+	for k := range v.slots {
+		if k == v.front.Get() || v.ready[k] {
+			continue
+		}
+		keep := false
+		for path := range wanted {
+			if p, ok := v.cache[path]; ok && v.slotMatches(k, core.ImageSource{Data: p.Data, Pixels: p.Pixels}) {
+				keep = true
+				break
+			}
+		}
+		if !keep {
+			v.clearSlot(k)
+		}
+	}
 	if pic, ok := v.cache[item.Path]; ok {
 		v.stats.hits++
 		v.cacheOrder = append(slices.DeleteFunc(v.cacheOrder, func(p string) bool { return p == item.Path }), item.Path)
@@ -197,11 +212,11 @@ func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catal
 	// PSD/PSB retain full-image decoding; the upstream preview is a
 	// fallback, so opting in cannot replace a good original with a thumbnail.
 	if !enabled || !designpreview.Supports(item.Name) {
-		return picture.Load(data, item.Name)
+		return picture.Prepare(data, item.Name)
 	}
 	// SVG uses resvg when enabled, including text that the native viewer omits.
 	if catalog.IsImage(item.Name) && !strings.EqualFold(filepath.Ext(item.Name), ".svg") {
-		if pic, err := picture.Load(data, item.Name); err == nil {
+		if pic, err := picture.Prepare(data, item.Name); err == nil {
 			return pic, nil
 		}
 	}
@@ -343,14 +358,14 @@ func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
 	}
 	k := v.spareSlot(s.src)
 	v.slotBytes[k] = v.initialBytes(pic)
-	if err != nil || pic.Pixels != nil {
-		// nsgo shows pixels without a blank, as an error shows nothing.
+	if err != nil {
+		// Errors commit without starting a display decoder.
 		v.commit(s, k)
 		return
 	}
 	v.next, v.nextSlot = s, k
 	// A view still decoding this image ahead keeps going; loaded follows.
-	if !v.slotMatches(k, s.src) || pic.Format == "jpeg" && v.rasters[k].cancel == nil {
+	if !v.slotMatches(k, s.src) || rasterPicture(pic) && v.rasters[k].cancel == nil {
 		v.startSlot(k, pic, s.src)
 	}
 	v.trimDecoded()
@@ -407,6 +422,7 @@ func decodedBytes(pic picture.Picture) int64 {
 }
 
 func (v *viewer) clearSlot(k int) {
+	v.slotFrames[k] = nil
 	if v.rasters[k].cancel != nil {
 		v.rasters[k].cancel()
 	}
@@ -417,7 +433,7 @@ func (v *viewer) clearSlot(k int) {
 }
 
 // trimDecoded counts retained pixels rather than compressed bytes, including
-// decodes in flight and JPEG's RGBA/BGRA copies. The displayed and selected images may exceed the budget by
+// decodes in flight, raster RGBA/BGRA copies and animation frames. The displayed and selected images may exceed the budget by
 // themselves; speculative work may not. Direct2D also owns GPU copies, so
 // this limit is deliberately smaller than the maximum file-byte budget.
 func (v *viewer) trimDecoded() {
@@ -447,14 +463,13 @@ func (v *viewer) trimDecoded() {
 // warm has the hidden views decode the shown image's cached neighbors,
 // after the shown image is on screen, so a step to one shows at once.
 // It waits while a selection decodes, which needs the cores more. An
-// animation is left out: nsgo would decode all of its frames.
+// animation is left out so speculative work cannot populate playback frames.
 func (v *viewer) warm() {
 	v.trimDecoded()
-	if !v.next.src.Empty() {
+	if !v.next.src.Empty() || v.img.Get().seq != v.loadSeq {
 		return
 	}
-	// nsgo allows one decode per CPU. Keep speculation to two so foreground
-	// requests and the existing low-priority enhancements can still progress.
+	// One speculative decode leaves the second worker for a new selection.
 	busy := 0
 	for k := range v.slots {
 		if !v.ready[k] && (!v.slots[k].Get().Empty() || !v.slotSource[k].Empty()) {
@@ -462,14 +477,10 @@ func (v *viewer) warm() {
 		}
 	}
 	for _, pic := range v.neighbors() {
-		if busy >= 2 {
+		if busy >= 1 {
 			break
 		}
-		// Leave one WIC decoder free for an unpredicted foreground selection.
-		if pic.Format == "jpeg" && busy >= 1 {
-			continue
-		}
-		src := core.ImageSource{Data: pic.Data}
+		src := core.ImageSource{Data: pic.Data, Pixels: pic.Pixels}
 		found := false
 		for k := range v.slots {
 			if v.slotMatches(k, src) {
@@ -477,7 +488,7 @@ func (v *viewer) warm() {
 				break
 			}
 		}
-		if pic.Data == nil || pic.Pixels != nil || animatedPicture(pic) ||
+		if pic.Data == nil && pic.Pixels == nil || animatedPicture(pic) ||
 			v.initialBytes(pic) > int64(cacheBytes/4) || found {
 			continue
 		}
@@ -555,7 +566,7 @@ func (v *viewer) loaded(k int, err error) {
 // commit shows s in image view k with a fresh view: upright as its EXIF
 // says and fitted as the preferences say.
 func (v *viewer) commit(s shown, k int) {
-	old, animated := v.front.Get(), v.extras.animated
+	old := v.front.Get()
 	v.next = shown{}
 	if !v.slotMatches(k, s.src) || s.err != nil {
 		// Pixel-only formats and read errors commit directly. They must also
@@ -585,11 +596,8 @@ func (v *viewer) commit(s shown, k int) {
 		v.scale.Set(1)
 		v.commitExtras(s)
 	})
-	// Hidden native GIF/WebP views keep playing. Retain still bitmaps only,
-	// so enlarging the decoded cache does not multiply background playback.
-	if old != k && animated {
-		v.clearSlot(old)
-	}
+	// Animations hand pixels to nsgo, never encoded playback sources. Leaving
+	// cancels the sole application timer while cached frames remain reusable.
 	if old != k && v.rasters[old].cancel != nil {
 		// A zoom refinement belongs to the displayed image; do not finish a
 		// full-resolution decode after the user has already moved away.

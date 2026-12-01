@@ -49,7 +49,7 @@ func taggedTIFF(t *testing.T) []byte {
 	return data
 }
 
-func TestTIFFColorManagementReachesDisplayAndSmoothLayer(t *testing.T) {
+func TestTIFFColorManagementReachesPreparedDisplay(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wide-gamut.tiff")
 	data := taggedTIFF(t)
 	converted, err := colorprofile.Convert(data, nil)
@@ -64,7 +64,7 @@ func TestTIFFColorManagementReachesDisplayAndSmoothLayer(t *testing.T) {
 	app.Post(func() { v.update(func(c *settings.Config) { c.ShowInfo = true; c.SmoothZoom = false }) })
 	app.DropFiles("id:viewport", fileURI(path))
 	waitInfo(t, app, "wide-gamut.tiff")
-	app.WaitUntil(2*time.Second, func() bool { return v.extras.base != nil })
+	app.WaitUntil(2*time.Second, func() bool { p := v.slots[v.front.Get()].Get().Pixels; return p != nil && p.RGBAAt(10, 10).R > 190 })
 	app.Post(func() {
 		p := v.slots[v.front.Get()].Get().Pixels
 		if p == nil || p.RGBAAt(10, 10).R <= 190 {
@@ -73,18 +73,23 @@ func TestTIFFColorManagementReachesDisplayAndSmoothLayer(t *testing.T) {
 		v.update(func(c *settings.Config) { c.SmoothZoom = true })
 		v.zoomTo(0.5, v.center())
 	})
-	app.WaitUntil(2*time.Second, func() bool { return !v.extras.smooth.Get().Empty() })
+	app.WaitUntil(2*time.Second, func() bool {
+		p := v.slots[v.front.Get()].Get().Pixels
+		return p != nil && p.Rect.Dx() == 20 && p.Rect.Dy() == 15
+	})
 	app.Post(func() {
-		p := v.extras.smooth.Get().Pixels
+		p := v.slots[v.front.Get()].Get().Pixels
 		if p == nil || p.RGBAAt(5, 5).R <= 190 {
 			t.Errorf("smooth layer lost TIFF color conversion")
 		}
 		v.update(func(c *settings.Config) { c.ColorManagement = false; c.SmoothZoom = false })
-		if p := v.slots[v.front.Get()].Get().Pixels; p == nil || p.RGBAAt(10, 10).R != 180 {
-			t.Error("disabling color management did not restore original TIFF pixels")
-		}
+
 	})
 	app.Settle()
+	app.WaitUntil(2*time.Second, func() bool {
+		p := v.slots[v.front.Get()].Get().Pixels
+		return p != nil && p.Rect.Dx() == 40 && p.RGBAAt(10, 10).R == 180
+	})
 }
 
 // s15 encodes v as an ICC s15Fixed16Number.

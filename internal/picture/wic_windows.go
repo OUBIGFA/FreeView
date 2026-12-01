@@ -74,7 +74,9 @@ func (h hresult) Error() string { return fmt.Sprintf("WIC error 0x%08X", uint32(
 // com is a COM interface pointer.
 type com unsafe.Pointer
 
-// call calls method slot of o with args after o itself.
+// call keeps pointer-valued arguments alive and off movable goroutine stacks.
+//
+//go:uintptrescapes
 func call(o com, slot int, args ...uintptr) error {
 	vtbl := *(*unsafe.Pointer)(o)
 	fn := *(*uintptr)(unsafe.Add(vtbl, slot*int(unsafe.Sizeof(uintptr(0)))))
@@ -91,15 +93,18 @@ func release(o com) {
 	}
 }
 
-func ptr[T any](p *T) uintptr { return uintptr(unsafe.Pointer(p)) }
-
 // decodeWIC decodes the first frame of data with WIC into pixels, with
 // the orientation its metadata gives (1 without one). codec, when set,
 // names the decoder to use rather than the one WIC picks.
-func decodeWIC(data []byte, codec Codec) (img *image.RGBA, orient int, err error) {
+func decodeWIC(data []byte, codec Codec) (*image.RGBA, int, error) {
+	p, err := readWIC(data, codec, 0, 0, false)
+	return p.Pixels, p.Orientation, err
+}
+
+func readWIC(data []byte, codec Codec, outW, outH int, metadata bool) (p Picture, err error) {
 	container, raw := containers[codec], codec == CodecRaw
 	if len(data) == 0 {
-		return nil, 0, errors.New("empty file")
+		return Picture{}, errors.New("empty file")
 	}
 	// COM is set up per thread: keep this goroutine on one.
 	runtime.LockOSThread()
@@ -108,65 +113,63 @@ func decodeWIC(data []byte, codec Codec) (img *image.RGBA, orient int, err error
 	case hr == 0 || hr == 1: // S_OK, or S_FALSE when the thread had it
 		defer coUninitialize.Call()
 	case uint32(hr) != rpcEChangedMode: // a single-threaded thread still works
-		return nil, 0, hresult(hr)
+		return Picture{}, hresult(hr)
 	}
-	var factory, stream, decoder, frame, preview, converter com
+	var factory, stream, decoder, frame, preview com
 	defer func() {
-		for _, o := range []com{converter, preview, frame, decoder, stream, factory} {
+		for _, o := range []com{preview, frame, decoder, stream, factory} {
 			release(o)
 		}
 	}()
-	if hr, _, _ := coCreateInstance.Call(ptr(&clsidWICImagingFactory), 0, clsctxInprocServer,
-		ptr(&iidWICImagingFactory), ptr(&factory)); int32(hr) < 0 {
-		return nil, 0, hresult(hr)
+	if hr, _, _ := coCreateInstance.Call(uintptr(unsafe.Pointer(&clsidWICImagingFactory)), 0, clsctxInprocServer,
+		uintptr(unsafe.Pointer(&iidWICImagingFactory)), uintptr(unsafe.Pointer(&factory))); int32(hr) < 0 {
+		return Picture{}, hresult(hr)
 	}
 	// The stream reads data in place, so it must stay where it is.
 	var pin runtime.Pinner
 	pin.Pin(&data[0])
 	defer pin.Unpin()
-	if err := call(factory, 14, ptr(&stream)); err != nil { // IWICImagingFactory::CreateStream
-		return nil, 0, err
+	if err := call(factory, 14, uintptr(unsafe.Pointer(&stream))); err != nil { // IWICImagingFactory::CreateStream
+		return Picture{}, err
 	}
 	if err := call(stream, 16, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data))); err != nil { // IWICStream::InitializeFromMemory
-		return nil, 0, err
+		return Picture{}, err
 	}
 	if container != nil {
-		if err := call(factory, 7, ptr(container), 0, ptr(&decoder)); err != nil { // CreateDecoder
-			return nil, 0, err
+		if err := call(factory, 7, uintptr(unsafe.Pointer(container)), 0, uintptr(unsafe.Pointer(&decoder))); err != nil { // CreateDecoder
+			return Picture{}, err
 		}
 		if err := call(decoder, 4, uintptr(stream), 0); err != nil { // IWICBitmapDecoder::Initialize, on demand
-			return nil, 0, err
+			return Picture{}, err
 		}
-	} else if err := call(factory, 4, uintptr(stream), 0, 0, ptr(&decoder)); err != nil { // CreateDecoderFromStream
-		return nil, 0, err
+	} else if err := call(factory, 4, uintptr(stream), 0, 0, uintptr(unsafe.Pointer(&decoder))); err != nil { // CreateDecoderFromStream
+		return Picture{}, err
 	}
-	if err := call(decoder, 13, 0, ptr(&frame)); err != nil { // IWICBitmapDecoder::GetFrame
-		return nil, 0, err
+	if err := call(decoder, 13, 0, uintptr(unsafe.Pointer(&frame))); err != nil { // IWICBitmapDecoder::GetFrame
+		return Picture{}, err
 	}
-	orient = orientationOf(frame)
+	orient := orientationOf(frame)
 	source := frame
 	if raw && fullPreview(decoder, frame, &preview) {
 		source = preview
 	}
-	if err := call(factory, 10, ptr(&converter)); err != nil { // CreateFormatConverter
-		return nil, 0, err
-	}
-	// IWICFormatConverter::Initialize: no dither, no palette, alpha threshold 0.
-	if err := call(converter, 8, uintptr(source), ptr(&pixelFormatPRGBA), 0, 0, 0, 0); err != nil {
-		return nil, 0, err
-	}
 	var w, h uint32
-	if err := call(converter, 3, ptr(&w), ptr(&h)); err != nil { // GetSize
-		return nil, 0, err
+	if err := call(source, 3, uintptr(unsafe.Pointer(&w)), uintptr(unsafe.Pointer(&h))); err != nil {
+		return Picture{}, err
 	}
-	if w == 0 || h == 0 || uint64(w)*uint64(h) > maxPixels {
-		return nil, 0, fmt.Errorf("unsupported size %d × %d", w, h)
+	if err := checkSize(int(w), int(h)); err != nil {
+		return Picture{}, err
 	}
-	img = image.NewRGBA(image.Rect(0, 0, int(w), int(h)))
-	if err := call(converter, 7, 0, uintptr(img.Stride), uintptr(len(img.Pix)), ptr(&img.Pix[0])); err != nil { // CopyPixels
-		return nil, 0, err
+	p = Picture{Width: int(w), Height: int(h), Orientation: 1}
+	if raw {
+		p.Orientation = orient
 	}
-	return img, orient, nil
+	if metadata {
+		return p, nil
+	}
+	p.Pixels, err = wicPixels(factory, source, outW, outH)
+
+	return p, err
 }
 
 // fullPreview sets preview to a RAW file's embedded preview when it is
@@ -174,11 +177,11 @@ func decodeWIC(data []byte, codec Codec) (img *image.RGBA, orient int, err error
 // already, so it shows in a tenth of the time developing the sensor data
 // takes (1.1 to 1.9 s for 24 to 30 MP samples), as Honeyview shows RAW.
 func fullPreview(decoder, frame com, preview *com) bool {
-	if call(decoder, 9, ptr(preview)) != nil { // IWICBitmapDecoder::GetPreview
+	if call(decoder, 9, uintptr(unsafe.Pointer(preview))) != nil { // IWICBitmapDecoder::GetPreview
 		return false
 	}
 	var fw, fh, pw, ph uint32
-	if call(frame, 3, ptr(&fw), ptr(&fh)) != nil || call(*preview, 3, ptr(&pw), ptr(&ph)) != nil ||
+	if call(frame, 3, uintptr(unsafe.Pointer(&fw)), uintptr(unsafe.Pointer(&fh))) != nil || call(*preview, 3, uintptr(unsafe.Pointer(&pw)), uintptr(unsafe.Pointer(&ph))) != nil ||
 		max(pw, ph) < max(fw, fh)*9/10 {
 		release(*preview)
 		*preview = nil
@@ -191,7 +194,7 @@ func fullPreview(decoder, frame com, preview *com) bool {
 // when it has none.
 func orientationOf(frame com) int {
 	var reader com
-	if call(frame, 8, ptr(&reader)) != nil { // IWICBitmapFrameDecode::GetMetadataQueryReader
+	if call(frame, 8, uintptr(unsafe.Pointer(&reader))) != nil { // IWICBitmapFrameDecode::GetMetadataQueryReader
 		return 1
 	}
 	defer release(reader)
@@ -201,10 +204,10 @@ func orientationOf(frame com) int {
 		reserved [3]uint16
 		val      [2]uint64
 	}
-	if call(reader, 5, ptr(name), ptr(&pv)) != nil { // IWICMetadataQueryReader::GetMetadataByName
+	if call(reader, 5, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&pv))) != nil { // IWICMetadataQueryReader::GetMetadataByName
 		return 1
 	}
-	defer propVariantClear.Call(ptr(&pv))
+	defer propVariantClear.Call(uintptr(unsafe.Pointer(&pv)))
 	if v := int(uint16(pv.val[0])); pv.vt == vtUI2 && v >= 1 && v <= 8 {
 		return v
 	}
@@ -215,4 +218,60 @@ func orientationOf(frame com) int {
 func missingCodec(err error) bool {
 	var h hresult
 	return errors.As(err, &h) && (uint32(h) == wincodecComponentMissing || uint32(h) == wincodecComponentInitFailure)
+}
+
+// wicPixels reuses WIC's native Fant scaler for decoded pixels as well as files.
+func wicPixels(factory, source com, outW, outH int) (*image.RGBA, error) {
+	var w, h uint32
+	if err := call(source, 3, uintptr(unsafe.Pointer(&w)), uintptr(unsafe.Pointer(&h))); err != nil {
+		return nil, err
+	}
+	var scaler, converter com
+	defer func() { release(converter); release(scaler) }()
+	if outW > 0 && outH > 0 && (outW != int(w) || outH != int(h)) {
+		if err := call(factory, 11, uintptr(unsafe.Pointer(&scaler))); err != nil {
+			return nil, err
+		}
+		if err := call(scaler, 8, uintptr(source), uintptr(outW), uintptr(outH), 3); err != nil {
+			return nil, err
+		}
+		source, w, h = scaler, uint32(outW), uint32(outH)
+	}
+	if err := call(factory, 10, uintptr(unsafe.Pointer(&converter))); err != nil {
+		return nil, err
+	}
+	if err := call(converter, 8, uintptr(source), uintptr(unsafe.Pointer(&pixelFormatPRGBA)), 0, 0, 0, 0); err != nil {
+		return nil, err
+	}
+	img := image.NewRGBA(image.Rect(0, 0, int(w), int(h)))
+	if err := call(converter, 7, 0, uintptr(img.Stride), uintptr(len(img.Pix)), uintptr(unsafe.Pointer(&img.Pix[0]))); err != nil { // CopyPixels
+		return nil, err
+	}
+	return img, nil
+}
+
+// scalePixels avoids a second Go full-image pass for PSD, HDR and other formats
+// whose codec cannot decode at reduced size. WIC consumes pinned RGBA in place.
+func scalePixels(img *image.RGBA, w, h int) (*image.RGBA, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	hr, _, _ := coInitializeEx.Call(0, coinitMultithreaded)
+	if hr == 0 || hr == 1 {
+		defer coUninitialize.Call()
+	} else if uint32(hr) != rpcEChangedMode {
+		return nil, hresult(hr)
+	}
+	var factory, bitmap com
+	defer func() { release(bitmap); release(factory) }()
+	hr, _, _ = coCreateInstance.Call(uintptr(unsafe.Pointer(&clsidWICImagingFactory)), 0, clsctxInprocServer, uintptr(unsafe.Pointer(&iidWICImagingFactory)), uintptr(unsafe.Pointer(&factory)))
+	if int32(hr) < 0 {
+		return nil, hresult(hr)
+	}
+	var pin runtime.Pinner
+	pin.Pin(&img.Pix[0])
+	defer pin.Unpin()
+	if err := call(factory, 20, uintptr(img.Rect.Dx()), uintptr(img.Rect.Dy()), uintptr(unsafe.Pointer(&pixelFormatPRGBA)), uintptr(img.Stride), uintptr(len(img.Pix)), uintptr(unsafe.Pointer(&img.Pix[0])), uintptr(unsafe.Pointer(&bitmap))); err != nil {
+		return nil, err
+	}
+	return wicPixels(factory, bitmap, w, h)
 }

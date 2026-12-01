@@ -1,6 +1,6 @@
 package main
 
-// JPEG display uses WIC's native reduced decode and Fant resampling. Like
+// Raster display uses system decoders or the established format libraries. Like
 // JPEGView's prepared display cache, slots keep the displayed result as well
 // as the original file identity. Zooming asks for more source pixels; it never
 // mistakes a fitted image for a full-resolution original.
@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
+	"github.com/OUBIGFA/FreeView/internal/anim"
 	"github.com/OUBIGFA/FreeView/internal/colorprofile"
+	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/picture"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
@@ -57,7 +59,7 @@ func (v *viewer) slotMatches(k int, src core.ImageSource) bool {
 }
 
 func (v *viewer) initialBytes(pic picture.Picture) int64 {
-	if pic.Format == "jpeg" && pic.Data != nil {
+	if rasterPicture(pic) {
 		r := v.initialRaster(pic)
 		return int64(r.w) * int64(r.h) * 8 // RGBA source and nsgo's BGRA copy
 	}
@@ -70,7 +72,7 @@ func (v *viewer) startSlot(k int, pic picture.Picture, src core.ImageSource) {
 	v.clearSlot(k)
 	v.slotSource[k] = src
 	v.slotBytes[k] = v.initialBytes(pic)
-	if pic.Format == "jpeg" && pic.Data != nil {
+	if rasterPicture(pic) {
 		v.decodeRaster(k, pic, v.initialRaster(pic), false)
 	} else {
 		v.slots[k].Set(src)
@@ -90,6 +92,7 @@ func (v *viewer) decodeRaster(k int, pic picture.Picture, request rasterRequest,
 	ctx, cancel := context.WithCancel(context.Background())
 	r.cancel, r.request = cancel, request
 	target := v.colorTarget()
+	design := v.cfg.Get().DesignPreviews && designpreview.Supports("image."+pic.Format)
 	speculative := k != v.front.Get() && (v.next.src.Empty() || k != v.nextSlot)
 	v.slotBytes[k] = max(v.slotBytes[k], int64(request.w)*int64(request.h)*8)
 	load := func() {
@@ -107,11 +110,44 @@ func (v *viewer) decodeRaster(k int, pic picture.Picture, request rasterRequest,
 			var pixels *image.RGBA
 			var err error
 			decode := func() {
+				if animatedPicture(pic) {
+					pixels, err = anim.Preview(pic.Data, cacheBytes/2)
+					if err == nil {
+						pixels = picture.Scale(pixels, request.w, request.h)
+					}
+					return
+				}
 				to, converted := target(pic.Data)
-				if converted {
+				// RAW containers may look like TIFF while requiring an explicit
+				// full-image codec; do not send them through generic TIFF color decode.
+				profileRaster := pic.Format == "jpeg" || pic.Format == "png" || pic.Format == "webp" || pic.Format == "tiff"
+				if converted && profileRaster {
 					pixels, err = colorprofile.ConvertScaled(pic.Data, to, request.w, request.h)
 				} else {
-					pixels, err = colorprofile.DecodeScaled(pic.Data, request.w, request.h)
+					pixels, err = picture.DecodeDisplayProgress(pic, request.w, request.h, func(original *image.RGBA) {
+						if speculative {
+							return
+						}
+						v.cx.Post(func() {
+							if seq != r.seq || k != v.nextSlot || v.next.src.Empty() {
+								return
+							}
+							// Display the real original while this same worker reduces
+							// it; do not decode it twice or retain both in the cache.
+							v.slots[k].Set(core.ImageSource{Pixels: original})
+							v.slotBytes[k] = int64(len(original.Pix)) * 2
+							v.ready[k] = true
+							v.commit(v.next, k)
+						})
+					})
+				}
+				// A valid PSD header can still lack a usable merged composite.
+				// Preserve the explicitly enabled upstream preview fallback.
+				if err != nil && design && ctx.Err() == nil {
+					pixels, err = renderDesign(ctx, pic.Data, max(request.w, request.h))
+					if err == nil {
+						pixels = picture.Scale(pixels, request.w, request.h)
+					}
 				}
 			}
 			if speculative {
@@ -155,13 +191,18 @@ func (v *viewer) finishRaster(k int, seq uint64, pixels *image.RGBA, err error) 
 	v.slotBytes[k] = int64(len(pixels.Pix)) * 2
 	v.loaded(k, nil)
 	v.trimDecoded()
+	// A progressive original may already be front when its smaller result
+	// completes. Resume speculation now that this worker has finished.
+	if k == v.front.Get() {
+		v.warm()
+	}
 }
 
 // scheduleRaster follows the actual scale, including rotated and resized views.
 // The original remains available to clipboard/export and to 100% zoom.
 func (v *viewer) scheduleRaster() {
 	s := v.img.Get()
-	if s.err != nil || s.pic.Format != "jpeg" || s.pic.Data == nil {
+	if s.err != nil || !rasterPicture(s.pic) || animatedPicture(s.pic) {
 		return
 	}
 	k := v.front.Get()
@@ -170,4 +211,10 @@ func (v *viewer) scheduleRaster() {
 		return
 	}
 	v.decodeRaster(k, s.pic, request, true)
+}
+
+// Every raster shares display scheduling. Animations prepare a first frame;
+// their subsequent playback has a separate cancellable lifetime. SVG is vector.
+func rasterPicture(p picture.Picture) bool {
+	return p.Format != "svg" && (p.Data != nil || p.Pixels != nil)
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/fileops"
 	"github.com/OUBIGFA/FreeView/internal/livephoto"
+	"github.com/OUBIGFA/FreeView/internal/picture"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
@@ -371,12 +372,17 @@ func (v *viewer) delete() {
 
 func (v *viewer) copyImage() {
 	p := v.img.Get().pic
-	if p.Pixels != nil {
+	if p.Pixels != nil || p.Format != "jpeg" && p.Format != "png" && p.Format != "gif" && p.Format != "webp" && p.Format != "svg" {
 		// Encoding a large decoded image can take hundreds of milliseconds.
 		// A user-requested copy retains its source even if the view changes.
 		background(context.Background(), func() {
+			pixels, err := picture.DecodeDisplay(p, p.Width, p.Height)
+			if err != nil {
+				v.cx.Post(func() { v.flash(locales.LoadDecodeFailed(v.cx, err.Error())) })
+				return
+			}
 			var buf bytes.Buffer
-			if err := png.Encode(&buf, p.Pixels); err != nil {
+			if err := png.Encode(&buf, pixels); err != nil {
 				return
 			}
 			v.cx.Post(func() { v.cx.SetClipboardImage(buf.Bytes()); v.flash(locales.CopiedImage(v.cx)) })

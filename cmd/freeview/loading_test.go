@@ -85,15 +85,24 @@ func TestPixelCacheReusesNativeView(t *testing.T) {
 		for _, item := range v.cat.Items {
 			v.remember(item.Path, picture.Picture{Pixels: image.NewRGBA(image.Rect(0, 0, 40, 30)), Width: 40, Height: 30, Format: "bmp", Orientation: 1})
 		}
-		v.show(0)
-		first := v.front.Get()
-		v.show(1)
-		v.show(0)
-		if v.front.Get() != first {
-			t.Error("pixel cache hit moved to another view and repeats pixel upload")
-		}
 	})
 	app.Settle()
+	first := -1
+	for _, i := range []int{0, 1, 0} {
+		app.Post(func() { v.show(i) })
+		app.Settle()
+		app.WaitUntil(time.Second, func() bool { return v.img.Get().item.Path == v.cat.Items[i].Path })
+		if i == 0 {
+			app.Post(func() {
+				if first >= 0 && v.front.Get() != first {
+					t.Error("pixel cache repeated upload")
+				}
+				first = v.front.Get()
+			})
+			app.Settle()
+		}
+	}
+
 }
 
 func TestLeavingAnimationReleasesHiddenPlayback(t *testing.T) {
@@ -112,7 +121,7 @@ func TestLeavingAnimationReleasesHiddenPlayback(t *testing.T) {
 	app.Key("right")
 	waitInfo(t, app, "b.png")
 	app.Post(func() {
-		if !v.slots[old].Get().Empty() {
+		if len(v.slots[old].Get().Data) != 0 || v.extras.player != nil {
 			t.Error("hidden animated source still owns its native playback timer")
 		}
 	})
@@ -144,7 +153,7 @@ func TestDecodedViewsRespectByteBudget(t *testing.T) {
 	for i := range cat.Items {
 		app.Post(func() { v.show(i) })
 		app.Settle()
-		loadImages(app)
+		app.WaitUntil(time.Second, func() bool { return v.img.Get().item.Path == cat.Items[i].Path })
 	}
 	app.Post(func() {
 		old := cacheBytes

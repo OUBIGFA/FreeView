@@ -1,11 +1,7 @@
-// Package picture prepares an image file's bytes for display: it reads the
-// size and EXIF orientation without decoding the pixels, and decodes the
-// formats nsgo does not into pixels: BMP and TIFF through golang.org/x/image;
-// ICO, DDS, JPEG XR, HEIF, AVIF, JPEG XL and camera RAW through Windows' own
-// codecs (WIC), with gen2brain/heic and gen2brain/jpegxl decoding HEIF and
-// JPEG XL where Windows lacks their extensions; and PSD, QOI, TGA, Radiance
-// HDR and OpenEXR through pure-Go modules (formats.go). nsgo decodes JPEG,
-// PNG, GIF, WebP and SVG itself, animations included.
+// Package picture prepares encoded sources and decodes display-sized rasters
+// through Windows WIC or established format libraries. Load explicitly requests
+// a full original; Prepare and DecodeDisplay keep browsing caches free of full
+// pixel copies. SVG stays vector data, and animation playback belongs to anim.
 package picture
 
 import (
@@ -39,7 +35,9 @@ import (
 // Picture is an image ready to hand to nsgo: either its encoded Data or
 // decoded Pixels, never both.
 type Picture struct {
-	Preview bool // design-file preview pixels, not the original document dimensions
+	name    string // decoder hint for formats without a unique signature
+	codec   Codec  // explicit Windows container, including RAW
+	Preview bool   // design-file preview pixels, not the original document dimensions
 	Data    []byte
 	Pixels  *image.RGBA
 	// Width and Height are the stored pixel size, before Orientation.

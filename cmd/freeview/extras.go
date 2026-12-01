@@ -3,11 +3,9 @@ package main
 // The features off the fast path. Showing an image stays what it was:
 // read the file, decode for display, show it; none of this file runs
 // before the image is on screen, and nothing here blocks the engine's
-// goroutine. Everything heavy (decoding pixels in full, color transforms,
-// resampling, thumbnails, animation frames, metadata) runs on at most
+// goroutine. Enhancement work (thumbnails, animation frames, metadata) runs on at most
 // heavyWorkers goroutines, starts only when its feature is on and needed,
-// and its result is dropped when the user has moved on meanwhile. Settled
-// resampling restarts its timer while browsing; queued obsolete work is canceled.
+// and its result is dropped when the user has moved on; queued work is canceled.
 
 import (
 	"context"
@@ -29,11 +27,6 @@ const (
 	// settleDelay is how long the view must stay still before it is
 	// resampled: zooming and panning use Direct2D's quick filtering.
 	settleDelay = 250 * time.Millisecond
-	// smoothBelow is the scale under which the view is resampled; above
-	// it Direct2D's linear filtering looks the same.
-	smoothBelow = 0.95
-	// smoothMaxPixels bounds a resampled view, about a 5K screen.
-	smoothMaxPixels = 16 << 20
 	// navSize is the overview's longest side in points.
 	navSize = 180
 	// stripHeight, stripCell and thumbSize lay out the strip of
@@ -89,22 +82,12 @@ func (v *viewer) cancelExtras() {
 // extras is the state of the features off the fast path; the engine's
 // goroutine owns it.
 type extras struct {
-	work         context.Context
-	cancel       context.CancelFunc
-	smoothCancel context.CancelFunc
-	thumbWork    context.Context // thumbnail requests belong to the catalog, not one selected image
-	thumbCancel  context.CancelFunc
-	seq          uint64 // bumped for every image committed; results check it
-	animated     bool   // the shown image is an animated GIF, APNG or WebP
-	// base is the shown image's pixels decoded in full, color-managed
-	// when it has a profile and color management is on; nil until a
-	// feature needed it. waiting are the features waiting for it.
-	base    *image.RGBA
-	waiting []func(*image.RGBA)
-
-	smooth      *core.Signal[core.ImageSource] // the resampled view
-	smoothScale float64                        // the scale smooth is for, 0 for none
-	smoothSeq   uint64
+	work        context.Context
+	cancel      context.CancelFunc
+	thumbWork   context.Context // thumbnail requests belong to the catalog, not one selected image
+	thumbCancel context.CancelFunc
+	seq         uint64 // bumped for every image committed; results check it
+	animated    bool   // the shown image is an animated GIF, APNG or WebP
 
 	nav    *core.Signal[navThumb]
 	navSeq uint64 // the image nav is for or being made for
@@ -153,14 +136,12 @@ func (v *viewer) initExtras(cx *core.Scope) {
 	e := &v.extras
 	e.work, e.cancel = context.WithCancel(context.Background())
 	e.thumbWork, e.thumbCancel = context.WithCancel(context.Background())
-	e.smooth = core.NewSignalFunc(cx, core.ImageSource{}, never[core.ImageSource])
 	e.nav = core.NewSignalFunc(cx, navThumb{}, never[navThumb])
 	e.meta = core.NewSignalFunc(cx, details{}, never[details])
 	e.stripOn = core.NewSignal(cx, false)
 	e.thumbsAdded = core.NewSignal(cx, 0)
 	e.renaming = core.NewSignal(cx, false)
 	e.thumbs, e.thumbAsked, e.typeIcons = map[string]*image.RGBA{}, map[string]bool{}, map[string]*image.RGBA{}
-	cx.Effect(v.scheduleSmooth)
 	cx.Effect(v.wantNav)
 	cx.Effect(v.wantDetails)
 }
@@ -171,9 +152,6 @@ func (v *viewer) commitExtras(s shown) {
 	v.cancelExtras()
 	e.work, e.cancel = context.WithCancel(context.Background())
 	e.seq++
-	e.base, e.waiting = nil, nil
-	e.smoothScale = 0
-	e.smooth.Set(core.ImageSource{})
 	e.player, e.frames, e.paused, e.decoding, e.pending = nil, nil, false, false, nil
 	e.tickSeq++
 	e.renaming.Set(false)
@@ -182,27 +160,11 @@ func (v *viewer) commitExtras(s shown) {
 	if s.err != nil || s.src.Empty() {
 		return
 	}
-	cfg := v.cfg.Get()
 	switch {
-	case e.animated && (p.Format == "png" || cfg.AnimationSpeed != 1):
-		// nsgo shows APNG as a still and plays the others at normal speed.
+	case e.animated:
+		// All animation formats share one decoder and controlled player.
 		v.withAnimation(func() {})
-	case !e.animated && cfg.ColorManagement && p.Format == "tiff":
-		// TIFF arrives as pixels; its original ICC profile is read only
-		// after display, without retaining another copy of the file.
-		v.withBase(func(*image.RGBA) {})
-	case !e.animated && cfg.ColorManagement && p.Data != nil && p.Format != "svg" && p.Format != "jpeg":
-		seq, data := e.seq, p.Data
-		v.background(func() {
-			if !needsTransform(data) {
-				return
-			}
-			v.cx.Post(func() {
-				if seq == e.seq {
-					v.withBase(func(*image.RGBA) {})
-				}
-			})
-		})
+
 	}
 }
 

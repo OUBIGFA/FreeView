@@ -143,18 +143,36 @@ func TestKeepsTheImageUntilTheNextDecodes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	app := start(t)
+	app, v := inspectViewer(t)
 	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "b1.png")))
 	app.Key("i")
 	waitInfo(t, app, "b1.png\n1 / 2")
 
-	app.Key("right")
-	// Long enough for b2.png to be read, never decoded.
-	time.Sleep(200 * time.Millisecond)
+	// Block the actual workers, not synthetic load events, while selecting.
+	app.WaitUntil(time.Second, func() bool {
+		for _, r := range v.rasters {
+			if r.cancel != nil {
+				return false
+			}
+		}
+		return len(v.reads) == 0
+	})
+	v.rasterSlots <- struct{}{}
+	v.rasterSlots <- struct{}{}
+	app.Post(func() {
+		for k := range v.slots {
+			if k != v.front.Get() {
+				v.clearSlot(k)
+			}
+		}
+		v.show(1)
+	})
 	app.Settle()
 	if got := infoContents(app); !strings.Contains(got, "b1.png") {
-		t.Fatalf("info = %q before b2.png decoded, want b1.png still shown", got)
+		t.Errorf("info = %q before b2.png decoded, want b1.png still shown", got)
 	}
+	<-v.rasterSlots
+	<-v.rasterSlots
 	waitInfo(t, app, "b2.png\n2 / 2")
 	// Back to b1.png, which the other view holds decoded: at once.
 	app.Key("left")

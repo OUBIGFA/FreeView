@@ -7,6 +7,7 @@ FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。�
 | 来源 | 用途 | 固定依据 | 许可 |
 | --- | --- | --- | --- |
 | [qView](https://github.com/jurplel/qView) | 功能与交互参考；没有导入代码 | `b8b993a5e0433ba7fa066e68d2346cc7dd1a7a8c` | GPL-3.0 |
+| [Gwenview](https://github.com/KDE/gwenview) | 按解码器能力请求缩小图、原始尺寸与显示像素分开、按文档复用缓存及区分动图/静态图的规则参考；未复制源码或引入 Qt | `50f97b158bd64d620903017826b86d8735d3d8fe`；`lib/document/loadingdocumentimpl.cpp`、`documentfactory.cpp` | GPL-2.0-or-later，源文件署名 Aurélien Gâteau |
 | [JPEGView](https://github.com/sylikc/jpegview) | 后台准备显示结果、按目标尺寸缓存及复用请求的行为参考；没有复制或翻译 C++ 源码，没有引入其 libjpeg-turbo 二进制 | `efd55a1a0b922bd7274c1d44717dac4104bb0fa3`；`src/JPEGView/JPEGProvider.cpp`、`ImageLoadThread.cpp` | GPL-2.0-or-later，见上游 LICENSE.txt |
 | [QuickView](https://github.com/justnullname/QuickView) | 解码结果缓存、浏览方向预读、数量与字节预算的行为参考；没有复制或翻译 C++ 源码，没有引入其库或二进制 | v6.59.2.1，`400c1965da957fadc7bb367df8a6749ba1c6cd5c`；`QuickView/ImageEngine.h`、`QuickView/ImageEngine.cpp`、`QuickView/ImageLoader.cpp` | GPL-3.0，见上游 LICENSE |
 | [Pillow](https://github.com/python-pillow/Pillow) | 开发时生成图标；不随应用分发 | [固定依赖文件](../tools/requirements-icons.txt) | MIT-CMU |
@@ -64,7 +65,7 @@ FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。�
 
 ## 使用的系统组件
 
-JPEG、ICO、DDS、JPEG XR、HEIF/HEIC、AVIF、JPEG XL 和相机 RAW 由 Windows 映像组件（WIC）及已安装的扩展解码。JPEG 直接复用系统原生缩小解码与 `IWICBitmapScaler` 的 Fant 缩放，色彩转换仅在需要时使用 `IWICColorTransform` 和显示器 ICC。参考 qView `QVImageCore::readFile` 将颜色转换纳入后台准备的做法，缓存保留准备后的像素。缩略图带和鸟瞰图用 `IShellItemImageFactory`，文件属性用 Shell 的“属性”命令。FreeView 只调用系统接口，不分发这些组件。
+JPEG、PNG、BMP、TIFF、静态 GIF/WebP、ICO、DDS、JPEG XR、HEIF/HEIC、AVIF、JPEG XL 和相机 RAW 由 Windows 映像组件（WIC）及已安装的扩展解码。静态位图直接复用系统解码与 `IWICBitmapScaler` 的 Fant 缩放，色彩转换仅在需要时使用 `IWICColorTransform` 和显示器 ICC。参考 qView `QVImageCore::readFile` 将颜色转换纳入后台准备的做法，缓存保留准备后的像素。PSD/PSB、QOI、TGA、HDR/EXR 使用已固定的格式库，完整解码后的缩放也优先调用 WIC；TGA 尺寸准备只读取固定头部尺寸，完整校验仍由原库负责。缩略图带和鸟瞰图用 `IShellItemImageFactory`，文件属性用 Shell 的“属性”命令。FreeView 只调用系统接口，不分发这些组件。
 
 [JarkViewer](https://github.com/jark006/JarkViewer)（GPL-3.0，参考提交 `625273890ea9cf36221d7ae954540c11b7fcbffe`）只作为功能与规则参考：停稳后重采样、缓存预算、动图计时、按失败类型提示等。没有复制或翻译它的代码。
 

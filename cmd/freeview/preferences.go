@@ -49,10 +49,7 @@ func (v *viewer) setConfig(next settings.Config) {
 	if next.Fit != prev.Fit && v.fit.Get() != "" {
 		v.fit.Set(next.Fit)
 	}
-	if next.SmoothZoom != prev.SmoothZoom {
-		v.extras.smoothScale = 0
-		v.extras.smooth.Set(core.ImageSource{})
-	}
+
 	if next.ColorManagement != prev.ColorManagement {
 		// Hidden still images also need invalidation when the current image
 		// happens to be animated while the color policy changes.
@@ -70,11 +67,10 @@ func (v *viewer) setConfig(next settings.Config) {
 	if next.ColorManagement != prev.ColorManagement && !v.extras.animated {
 		// Discard pixels converted under the previous color policy.
 		s := v.img.Get()
-		if s.pic.Format != "jpeg" {
+		if !rasterPicture(s.pic) {
 			v.slots[v.front.Get()].Set(s.src)
 		}
 		v.commitExtras(s)
-		v.scheduleSmooth()
 	}
 	if next.AnimationSpeed != prev.AnimationSpeed && v.extras.animated {
 		v.withAnimation(v.tick)

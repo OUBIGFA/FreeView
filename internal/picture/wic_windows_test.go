@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"runtime"
 	"testing"
+	"unsafe"
 )
 
 func TestMissingCodecErrors(t *testing.T) {
@@ -85,34 +86,34 @@ func encodeWIC(t *testing.T, container *guid, w, h int, bgr []byte) []byte {
 		}
 		return nil
 	}
-	hr, _, _ := coCreateInstance.Call(ptr(&clsidWICImagingFactory), 0, clsctxInprocServer, ptr(&iidWICImagingFactory), ptr(&factory))
+	hr, _, _ := coCreateInstance.Call(uintptr(unsafe.Pointer(&clsidWICImagingFactory)), 0, clsctxInprocServer, uintptr(unsafe.Pointer(&iidWICImagingFactory)), uintptr(unsafe.Pointer(&factory)))
 	must(hrErr(hr), "CoCreateInstance")
-	hr, _, _ = createStreamOnHGlobal.Call(0, 1, ptr(&stream))
+	hr, _, _ = createStreamOnHGlobal.Call(0, 1, uintptr(unsafe.Pointer(&stream)))
 	must(hrErr(hr), "CreateStreamOnHGlobal")
-	must(call(factory, 8, ptr(container), 0, ptr(&encoder)), "CreateEncoder")
+	must(call(factory, 8, uintptr(unsafe.Pointer(container)), 0, uintptr(unsafe.Pointer(&encoder))), "CreateEncoder")
 	must(call(encoder, 3, uintptr(stream), 2), "IWICBitmapEncoder::Initialize") // WICBitmapEncoderNoCache
-	must(call(encoder, 10, ptr(&frame), ptr(&props)), "CreateNewFrame")
+	must(call(encoder, 10, uintptr(unsafe.Pointer(&frame)), uintptr(unsafe.Pointer(&props))), "CreateNewFrame")
 	must(call(frame, 3, uintptr(props)), "IWICBitmapFrameEncode::Initialize")
 	must(call(frame, 4, uintptr(w), uintptr(h)), "SetSize")
 	format := pixelFormatBGR
-	must(call(frame, 6, ptr(&format)), "SetPixelFormat")
+	must(call(frame, 6, uintptr(unsafe.Pointer(&format))), "SetPixelFormat")
 	if format != pixelFormatBGR {
 		t.Fatal("the encoder does not take 24-bit BGR")
 	}
-	must(call(frame, 10, uintptr(h), uintptr(w*3), uintptr(len(bgr)), ptr(&bgr[0])), "WritePixels")
+	must(call(frame, 10, uintptr(h), uintptr(w*3), uintptr(len(bgr)), uintptr(unsafe.Pointer(&bgr[0]))), "WritePixels")
 	must(call(frame, 12), "IWICBitmapFrameEncode::Commit")
 	must(call(encoder, 11), "IWICBitmapEncoder::Commit")
 	// Read the encoded bytes back through the stream: its end is the
 	// exact length written.
 	var size uint64
-	must(call(stream, 5, 0, 2, ptr(&size)), "IStream::Seek end") // STREAM_SEEK_END
+	must(call(stream, 5, 0, 2, uintptr(unsafe.Pointer(&size))), "IStream::Seek end") // STREAM_SEEK_END
 	must(call(stream, 5, 0, 0, 0), "IStream::Seek start")
 	if size == 0 {
 		t.Fatal("empty encoder output")
 	}
 	out := make([]byte, size)
 	var read uint32
-	must(call(stream, 3, ptr(&out[0]), uintptr(size), ptr(&read)), "IStream::Read")
+	must(call(stream, 3, uintptr(unsafe.Pointer(&out[0])), uintptr(size), uintptr(unsafe.Pointer(&read))), "IStream::Read")
 	return out[:read]
 }
 
@@ -138,6 +139,17 @@ func TestJPEGXRIsDecodedByWindows(t *testing.T) {
 		format := name[len(name)-3:]
 		checkPixels(t, name, p, w, h, format, 4, 8, color.RGBA{0, 160, 0, 255}, 6)
 		checkPixels(t, name, p, w, h, format, 28, 8, color.RGBA{0, 0, 255, 255}, 6)
+		prepared, err := Prepare(data, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fit, err := DecodeDisplay(prepared, w/2, h/2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if prepared.Pixels != nil || fit.Rect.Dx() != w/2 || fit.Rect.Dy() != h/2 || fit.RGBAAt(14, 4).B < 240 {
+			t.Error("JPEG XR did not use reduced display decoding")
+		}
 	}
 	if _, err := Load(data[:len(data)/3], "cut.jxr"); err == nil {
 		t.Error("a cut-off JPEG XR decoded")

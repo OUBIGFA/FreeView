@@ -29,8 +29,21 @@ func (v *viewer) wantNav() {
 			}
 		})
 	}
+	// The displayed pixels already contain the right colors and enough detail
+	// for the small overview. Avoid decoding and retaining another full original.
+	source := v.slots[v.front.Get()].Get().Pixels
 	fromPixels := func() {
-		v.withBase(func(src *image.RGBA) { v.background(func() { done(thumbs.Image(src, navSize*2), false) }) })
+		v.background(func() {
+			if source != nil {
+				done(thumbs.Image(source, navSize*2), false)
+				return
+			}
+			scale := min(1, float64(navSize*2)/float64(max(s.pic.Width, s.pic.Height)))
+			img, err := picture.DecodeDisplay(s.pic, max(1, int(float64(s.pic.Width)*scale)), max(1, int(float64(s.pic.Height)*scale)))
+			if err == nil {
+				done(img, false)
+			}
+		})
 	}
 	if cat.Archive != "" {
 		fromPixels()

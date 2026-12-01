@@ -148,15 +148,13 @@ func TestDisablingSmoothZoomHidesExistingResult(t *testing.T) {
 	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "a.png")))
 	app.Key("i")
 	waitInfo(t, app, "a.png")
-	app.Post(func() {
-		v.extras.smoothScale = v.currentScale()
-		v.extras.smooth.Set(core.ImageSource{Pixels: image.NewRGBA(image.Rect(0, 0, 2, 2))})
-		v.update(func(c *settings.Config) { c.SmoothZoom = false })
-		if v.smoothShown() {
-			t.Error("a disabled smooth result still covers the original image")
-		}
-	})
+	app.Post(func() { v.update(func(c *settings.Config) { c.SmoothZoom = false }) })
 	app.Settle()
+	app.WaitUntil(2*time.Second, func() bool {
+		p := v.slots[v.front.Get()].Get().Pixels
+		return p != nil && p.Rect.Dx() == 1600 && p.Rect.Dy() == 1200
+	})
+
 	// The profile cannot be removed while the asynchronous settings write
 	// is still creating its replacement file.
 	select {

@@ -1,15 +1,11 @@
-// Package anim decodes every frame of an animated GIF, APNG or WebP, so
-// the viewer can pause, step and change the speed of an animation. nsgo
-// plays GIF and WebP itself but offers none of these controls, and shows
-// APNG as a still.
-//
-// Decoding all frames costs memory and time, so the viewer stays with
-// nsgo's own playback until the user asks for a control (or the file is
-// an APNG), and calls Decode off the UI thread.
+// Package anim decodes a first preview and composited playback frames for GIF,
+// APNG and animated WebP. The viewer shares one player for normal playback,
+// pause, stepping and speed changes, with bounded cached frames and cancellation.
 package anim
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
@@ -70,7 +66,15 @@ func IsAnimated(data []byte) bool {
 // following each format's disposal and blending rules. maxBytes bounds
 // the frames' pixels (width × height × 4 × frames); a larger animation is
 // ErrTooLarge, reported before the frames are composited.
-func Decode(data []byte, maxBytes int) (a *Animation, err error) {
+func Decode(data []byte, maxBytes int) (*Animation, error) {
+	return DecodeContext(context.Background(), data, maxBytes)
+}
+
+// DecodeContext stops obsolete playback work between composited frames.
+func DecodeContext(ctx context.Context, data []byte, maxBytes int) (a *Animation, err error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	// The decoders are fed untrusted files: a panic in one becomes an error.
 	defer func() {
 		if r := recover(); r != nil {
@@ -79,11 +83,11 @@ func Decode(data []byte, maxBytes int) (a *Animation, err error) {
 	}()
 	switch {
 	case bytes.HasPrefix(data, gifSignature):
-		return decodeGIF(data, maxBytes)
+		return decodeGIF(ctx, data, maxBytes)
 	case bytes.HasPrefix(data, pngSignature):
-		return decodeAPNG(data, maxBytes)
+		return decodeAPNG(ctx, data, maxBytes, false)
 	case isWebP(data):
-		return decodeWebP(data, maxBytes, false)
+		return decodeWebP(ctx, data, maxBytes, false)
 	}
 	return nil, ErrNotAnimated
 }
@@ -172,7 +176,7 @@ func gifFrames(data []byte, stopAt int) int {
 	return n
 }
 
-func decodeGIF(data []byte, maxBytes int) (*Animation, error) {
+func decodeGIF(ctx context.Context, data []byte, maxBytes int) (*Animation, error) {
 	config, err := gif.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
@@ -198,6 +202,9 @@ func decodeGIF(data []byte, maxBytes int) (*Animation, error) {
 	a := &Animation{Loops: loops, Width: w, Height: h}
 	canvas := image.NewRGBA(image.Rect(0, 0, w, h))
 	for i, frame := range g.Image {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		var saved *image.RGBA
 		disposal := byte(0)
 		if i < len(g.Disposal) {
@@ -285,7 +292,7 @@ func writeChunk(b *bytes.Buffer, typ string, data []byte) {
 	b.Write(n[:])
 }
 
-func decodeAPNG(data []byte, maxBytes int) (*Animation, error) {
+func decodeAPNG(ctx context.Context, data []byte, maxBytes int, preview bool) (*Animation, error) {
 	chunks := pngChunks(data)
 	if len(chunks) == 0 || chunks[0].typ != "IHDR" || len(chunks[0].data) != 13 {
 		return nil, errors.New("anim: damaged PNG")
@@ -335,12 +342,20 @@ func decodeAPNG(data []byte, maxBytes int) (*Animation, error) {
 			}
 		}
 	}
-	if err := checkBudget(w, h, len(frames), maxBytes); err != nil {
+	n := len(frames)
+	if preview && n >= 2 {
+		frames = frames[:1]
+		n = 2
+	}
+	if err := checkBudget(w, h, n, maxBytes); err != nil {
 		return nil, err
 	}
 	a := &Animation{Loops: plays, Width: w, Height: h}
 	canvas := image.NewRGBA(image.Rect(0, 0, w, h))
 	for i, f := range frames {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		r := image.Rect(f.x, f.y, f.x+f.w, f.y+f.h)
 		if f.w <= 0 || f.h <= 0 || !r.In(canvas.Rect) || len(f.data) == 0 {
 			return nil, errors.New("anim: damaged APNG frame")
@@ -461,14 +476,14 @@ func WebPPreview(data []byte, maxBytes int) (*image.RGBA, error) {
 	if !isWebP(data) {
 		return nil, ErrNotAnimated
 	}
-	a, err := decodeWebP(data, maxBytes, true)
+	a, err := decodeWebP(context.Background(), data, maxBytes, true)
 	if err != nil {
 		return nil, err
 	}
 	return a.Frames[0].Image, nil
 }
 
-func decodeWebP(data []byte, maxBytes int, preview bool) (*Animation, error) {
+func decodeWebP(ctx context.Context, data []byte, maxBytes int, preview bool) (*Animation, error) {
 	chunks := riffChunks(data[12:])
 	if len(chunks) == 0 || chunks[0].typ != "VP8X" || len(chunks[0].data) < 10 || chunks[0].data[0]&webpAnimation == 0 {
 		return nil, ErrNotAnimated
@@ -498,6 +513,9 @@ func decodeWebP(data []byte, maxBytes int, preview bool) (*Animation, error) {
 	}
 	canvas := image.NewRGBA(image.Rect(0, 0, w, h))
 	for _, f := range anmf {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		x, y := u24(f)*2, u24(f[3:])*2
 		fw, fh := u24(f[6:])+1, u24(f[9:])+1
 		d := time.Duration(u24(f[12:])) * time.Millisecond

@@ -2,11 +2,8 @@ package main
 
 // The thumbnail strip requests only visible entries and owns its bounded cache.
 import (
-	"bytes"
 	"context"
-	"errors"
 	"image"
-	"image/draw"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -18,6 +15,7 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/anim"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/designpreview"
+	"github.com/OUBIGFA/FreeView/internal/picture"
 	"github.com/OUBIGFA/FreeView/internal/thumbs"
 )
 
@@ -195,31 +193,13 @@ func makeThumb(cat *catalog.Catalog, item catalog.Item) (*image.RGBA, error) {
 	if err != nil {
 		return nil, err
 	}
-	if pic.Pixels != nil {
-		return thumbs.Image(pic.Pixels, thumbSize), nil
-	}
-	if pic.Format == "webp" && anim.IsAnimated(pic.Data) {
-		img, err := anim.WebPPreview(pic.Data, cacheBytes/2)
+	if animatedPicture(pic) {
+		img, err := anim.Preview(pic.Data, cacheBytes/2)
 		if err != nil {
 			return nil, err
 		}
 		return thumbs.Image(img, thumbSize), nil
 	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(pic.Data))
-	if err != nil {
-		return nil, err
-	}
-	if int64(cfg.Width)*int64(cfg.Height) > 1<<28 {
-		return nil, errors.New("too large for a thumbnail")
-	}
-	m, _, err := image.Decode(bytes.NewReader(pic.Data))
-	if err != nil {
-		return nil, err
-	}
-	rgba, ok := m.(*image.RGBA)
-	if !ok {
-		rgba = image.NewRGBA(m.Bounds())
-		draw.Draw(rgba, rgba.Rect, m, m.Bounds().Min, draw.Src)
-	}
-	return thumbs.Image(rgba, thumbSize), nil
+	scale := min(1, float64(thumbSize)/float64(max(pic.Width, pic.Height)))
+	return picture.DecodeDisplay(pic, max(1, int(float64(pic.Width)*scale)), max(1, int(float64(pic.Height)*scale)))
 }

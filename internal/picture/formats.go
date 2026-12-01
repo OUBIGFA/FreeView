@@ -9,6 +9,7 @@ package picture
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -142,7 +143,7 @@ func loadPSD(data []byte) (Picture, error) {
 
 // loadTGA decodes a TGA file, which only its extension identifies.
 func loadTGA(data []byte) (Picture, error) {
-	cfg, err := safeDecode(func() (image.Config, error) { return tga.DecodeConfig(bytes.NewReader(data)) })
+	cfg, err := tgaConfig(data)
 	if err != nil {
 		return Picture{}, err
 	}
@@ -160,6 +161,16 @@ func loadTGA(data []byte) (Picture, error) {
 		return Picture{}, err
 	}
 	return pixelsPicture(img, "tga"), nil
+}
+
+// The upstream config reader copies the whole input for four size bytes.
+// Read those bytes for the allocation guard; the unchanged full decoder still
+// validates format, palette, alpha and optional extension/footer semantics.
+func tgaConfig(data []byte) (image.Config, error) {
+	if len(data) < 18 {
+		return image.Config{}, errors.New("tga: incomplete header")
+	}
+	return image.Config{Width: int(binary.LittleEndian.Uint16(data[12:14])), Height: int(binary.LittleEndian.Uint16(data[14:16]))}, nil
 }
 
 // loadHDR decodes a Radiance RGBE (.hdr) file and tone-maps it.

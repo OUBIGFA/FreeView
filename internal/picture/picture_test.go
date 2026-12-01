@@ -186,5 +186,16 @@ func TestJPEGXLOpens(t *testing.T) {
 		if c := p.Pixels.RGBAAt(20, 15); c.B < 240 || c.R > 15 {
 			t.Errorf("%s: pixel %v, want the blue it was encoded with", name, c)
 		}
+		prepared, err := Prepare(buf.Bytes(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fit, err := DecodeDisplay(prepared, 20, 15)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if prepared.Pixels != nil || prepared.Width != 40 || prepared.Height != 30 || fit.Rect.Dx() != 20 || fit.Rect.Dy() != 15 || fit.RGBAAt(10, 7).B < 240 {
+			t.Error("JPEG XL bypassed the prepared display path")
+		}
 	}
 }

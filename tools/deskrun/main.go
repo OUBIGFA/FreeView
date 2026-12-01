@@ -20,6 +20,7 @@
 //	shotall <prefix>                 capture every visible nsgo window of the process
 //	list                             print the process's top-level windows, visible or not and topmost or not
 //	alive [true|false]               print, optionally assert, whether the process still runs
+//	exited <timeout-ms>              wait for process exit and fail on timeout
 //	mem                              print the process's working set, private bytes and CPU time so far
 //	state                            print whether the window is topmost, its frame's height beyond the client area (0: no title bar) and its position
 //	active true|false                assert the main window owns activation and keyboard focus on its desktop
@@ -255,6 +256,12 @@ func main() {
 			if len(f) > 1 && (r == 0x102) != (f[1] == "true") {
 				panic("unexpected process lifetime")
 			}
+		case "exited":
+			r, _, _ := kernel.NewProc("WaitForSingleObject").Call(uintptr(pi.Process), n(1))
+			if r != 0 {
+				panic("process did not exit within the deadline")
+			}
+			fmt.Println("exited true")
 		case "shotall":
 			k := 0
 			cb := syscall.NewCallback(func(h, _ uintptr) uintptr {

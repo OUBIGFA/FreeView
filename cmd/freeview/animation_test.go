@@ -11,9 +11,42 @@ import (
 	"testing"
 	"time"
 
+	"github.com/OUBIGFA/FreeView/internal/anim"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
+
+func TestAnimationsReuseFramesWithoutNativeHiddenPlayback(t *testing.T) {
+	for _, ext := range []string{"gif", "apng", "webp"} {
+		t.Run(ext, func(t *testing.T) {
+			dir := folder(t, map[string][2]int{"b.png": {40, 30}})
+			path := filepath.Join(dir, "a."+ext)
+			if err := os.WriteFile(path, animationBytes(t, ext), 0600); err != nil {
+				t.Fatal(err)
+			}
+			app, v := inspectViewer(t)
+			app.DropFiles("id:viewport", fileURI(path))
+			app.WaitUntil(time.Second, func() bool { return v.extras.frames != nil })
+			var frames *anim.Animation
+			app.Post(func() {
+				frames = v.extras.frames
+				if len(v.slots[v.front.Get()].Get().Data) > 0 {
+					t.Error("a second native player was started")
+				}
+				v.show(1)
+			})
+			app.Settle()
+			app.WaitUntil(time.Second, func() bool { return v.img.Get().item.Name == "b.png" })
+			app.Post(func() {
+				v.show(0)
+				if v.extras.frames != frames || v.extras.player == nil {
+					t.Error("cached animation was decoded again")
+				}
+			})
+			app.Settle()
+		})
+	}
+}
 
 // Three solid 8x8 frames (red, blue, green), 10 seconds per frame, made
 // with Pillow for these tests. Keeping tiny serialized files here tests
