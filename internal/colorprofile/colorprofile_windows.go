@@ -81,7 +81,11 @@ func (h hresult) Error() string { return fmt.Sprintf("WIC error 0x%08X", uint32(
 // com is a COM interface pointer.
 type com unsafe.Pointer
 
-// call calls method slot of o with args after o itself.
+// call calls method slot of o with args after o itself. Pointer conversions
+// must be inline at each call site so Go keeps COM output parameters on the
+// heap and alive while building the vtable call (a goroutine stack can move).
+//
+//go:uintptrescapes
 func call(o com, slot int, args ...uintptr) error {
 	vtbl := *(*unsafe.Pointer)(o)
 	fn := *(*uintptr)(unsafe.Add(vtbl, slot*int(unsafe.Sizeof(uintptr(0)))))
@@ -97,8 +101,6 @@ func release(o com) {
 		call(o, 2) // IUnknown::Release
 	}
 }
-
-func ptr[T any](p *T) uintptr { return uintptr(unsafe.Pointer(p)) }
 
 // Display returns the ICC profile of the monitor showing the window hwnd,
 // read from the file Windows has associated with that display, or nil
@@ -117,11 +119,11 @@ func Display(hwnd uintptr) ([]byte, error) {
 		device        [32]uint16
 	}
 	info.size = uint32(unsafe.Sizeof(info))
-	if ok, _, err := getMonitorInfoW.Call(mon, ptr(&info)); ok == 0 {
+	if ok, _, err := getMonitorInfoW.Call(mon, uintptr(unsafe.Pointer(&info))); ok == 0 {
 		return nil, fmt.Errorf("GetMonitorInfoW: %w", err)
 	}
 	driver, _ := syscall.UTF16PtrFromString("DISPLAY")
-	dc, _, err := createDCW.Call(ptr(driver), ptr(&info.device[0]), 0, 0)
+	dc, _, err := createDCW.Call(uintptr(unsafe.Pointer(driver)), uintptr(unsafe.Pointer(&info.device[0])), 0, 0)
 	if dc == 0 {
 		return nil, fmt.Errorf("CreateDCW: %w", err)
 	}
@@ -129,7 +131,7 @@ func Display(hwnd uintptr) ([]byte, error) {
 	buf := make([]uint16, 260)
 	for {
 		n := uint32(len(buf))
-		ok, _, err := getICMProfileW.Call(dc, ptr(&n), ptr(&buf[0]))
+		ok, _, err := getICMProfileW.Call(dc, uintptr(unsafe.Pointer(&n)), uintptr(unsafe.Pointer(&buf[0])))
 		if ok != 0 {
 			break
 		}
@@ -158,7 +160,9 @@ func Display(hwnd uintptr) ([]byte, error) {
 // premultiplied pixels with alpha kept. A frame without a profile is
 // taken to be sRGB. Orientation is not applied; callers do that as they
 // do for other decoded pixels.
-func Convert(data []byte, target []byte) (*image.RGBA, error) { return convert(data, target, 0, 0) }
+func Convert(data []byte, target []byte) (*image.RGBA, error) {
+	return convert(data, target, 0, 0, true)
+}
 
 // ConvertScaled is Convert scaled to w × h pixels on the way, with WIC's
 // Fant interpolation, which averages the pixels each output pixel covers.
@@ -170,10 +174,20 @@ func ConvertScaled(data []byte, target []byte, w, h int) (*image.RGBA, error) {
 	if w <= 0 || h <= 0 {
 		return nil, fmt.Errorf("unsupported size %d × %d", w, h)
 	}
-	return convert(data, target, w, h)
+	return convert(data, target, w, h, true)
 }
 
-func convert(data []byte, target []byte, outW, outH int) (*image.RGBA, error) {
+// DecodeScaled applies the same native decode and Fant scaling without an ICC
+// transform. Use this when color management is disabled or no valid conversion
+// is needed; optional malformed metadata must not prevent decoding the pixels.
+func DecodeScaled(data []byte, w, h int) (*image.RGBA, error) {
+	if w <= 0 || h <= 0 {
+		return nil, fmt.Errorf("unsupported size %d × %d", w, h)
+	}
+	return convert(data, nil, w, h, false)
+}
+
+func convert(data []byte, target []byte, outW, outH int, manage bool) (*image.RGBA, error) {
 	if len(data) == 0 {
 		return nil, errors.New("empty file")
 	}
@@ -192,8 +206,8 @@ func convert(data []byte, target []byte, outW, outH int) (*image.RGBA, error) {
 			release(o)
 		}
 	}()
-	if hr, _, _ := coCreateInstance.Call(ptr(&clsidWICImagingFactory), 0, clsctxInprocServer,
-		ptr(&iidWICImagingFactory), ptr(&factory)); int32(hr) < 0 {
+	if hr, _, _ := coCreateInstance.Call(uintptr(unsafe.Pointer(&clsidWICImagingFactory)), 0, clsctxInprocServer,
+		uintptr(unsafe.Pointer(&iidWICImagingFactory)), uintptr(unsafe.Pointer(&factory))); int32(hr) < 0 {
 		return nil, hresult(hr)
 	}
 	// The stream reads data in place, so it must stay where it is; the
@@ -201,31 +215,24 @@ func convert(data []byte, target []byte, outW, outH int) (*image.RGBA, error) {
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	pin.Pin(&data[0])
-	if err := call(factory, 14, ptr(&stream)); err != nil { // IWICImagingFactory::CreateStream
+	if err := call(factory, 14, uintptr(unsafe.Pointer(&stream))); err != nil { // IWICImagingFactory::CreateStream
 		return nil, err
 	}
 	if err := call(stream, 16, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data))); err != nil { // IWICStream::InitializeFromMemory
 		return nil, err
 	}
-	if err := call(factory, 4, uintptr(stream), 0, 0, ptr(&decoder)); err != nil { // CreateDecoderFromStream
+	if err := call(factory, 4, uintptr(stream), 0, 0, uintptr(unsafe.Pointer(&decoder))); err != nil { // CreateDecoderFromStream
 		return nil, err
 	}
-	if err := call(decoder, 13, 0, ptr(&frame)); err != nil { // IWICBitmapDecoder::GetFrame
+	if err := call(decoder, 13, 0, uintptr(unsafe.Pointer(&frame))); err != nil { // IWICBitmapDecoder::GetFrame
 		return nil, err
 	}
 	var w, h uint32
-	if err := call(frame, 3, ptr(&w), ptr(&h)); err != nil { // IWICBitmapSource::GetSize
+	if err := call(frame, 3, uintptr(unsafe.Pointer(&w)), uintptr(unsafe.Pointer(&h))); err != nil { // IWICBitmapSource::GetSize
 		return nil, err
 	}
 	if w == 0 || h == 0 || uint64(w)*uint64(h) > maxPixels {
 		return nil, fmt.Errorf("unsupported size %d × %d", w, h)
-	}
-	var err error
-	if srcCtx, err = sourceContext(factory, frame, data, &pin); err != nil {
-		return nil, err
-	}
-	if dstCtx, err = newContext(factory, target, &pin); err != nil {
-		return nil, err
 	}
 	// Straight 8-bit BGRA in and out of the transform: every WIC decoder
 	// converts to it, the system engine transforms it, and alpha passes
@@ -233,7 +240,7 @@ func convert(data []byte, target []byte, outW, outH int) (*image.RGBA, error) {
 	// The source of the conversion: the frame, or its scaler.
 	source := frame
 	if outW > 0 {
-		if err := call(factory, 11, ptr(&scaler)); err != nil { // CreateBitmapScaler
+		if err := call(factory, 11, uintptr(unsafe.Pointer(&scaler))); err != nil { // CreateBitmapScaler
 			return nil, err
 		}
 		if err := call(scaler, 8, uintptr(frame), uintptr(outW), uintptr(outH), interpolationFant); err != nil { // IWICBitmapScaler::Initialize
@@ -241,26 +248,36 @@ func convert(data []byte, target []byte, outW, outH int) (*image.RGBA, error) {
 		}
 		source, w, h = scaler, uint32(outW), uint32(outH)
 	}
-	if err := call(factory, 10, ptr(&straight)); err != nil { // CreateFormatConverter
+	if manage {
+		var err error
+		if srcCtx, err = sourceContext(factory, frame, data, &pin); err != nil {
+			return nil, err
+		}
+		if dstCtx, err = newContext(factory, target, &pin); err != nil {
+			return nil, err
+		}
+		if err := call(factory, 10, uintptr(unsafe.Pointer(&straight))); err != nil {
+			return nil, err
+		} // CreateFormatConverter
+		if err := call(straight, 8, uintptr(source), uintptr(unsafe.Pointer(&pixelFormatBGRA)), 0, 0, 0, 0); err != nil {
+			return nil, err
+		}
+		if err := call(factory, 16, uintptr(unsafe.Pointer(&transform))); err != nil {
+			return nil, err
+		} // CreateColorTransformer
+		if err := call(transform, 8, uintptr(straight), uintptr(srcCtx), uintptr(dstCtx), uintptr(unsafe.Pointer(&pixelFormatBGRA))); err != nil {
+			return nil, fmt.Errorf("color transform: %w", err)
+		}
+		source = transform
+	}
+	if err := call(factory, 10, uintptr(unsafe.Pointer(&converter))); err != nil { // CreateFormatConverter
 		return nil, err
 	}
-	if err := call(straight, 8, uintptr(source), ptr(&pixelFormatBGRA), 0, 0, 0, 0); err != nil { // IWICFormatConverter::Initialize
-		return nil, err
-	}
-	if err := call(factory, 16, ptr(&transform)); err != nil { // CreateColorTransformer
-		return nil, err
-	}
-	if err := call(transform, 8, uintptr(straight), uintptr(srcCtx), uintptr(dstCtx), ptr(&pixelFormatBGRA)); err != nil { // IWICColorTransform::Initialize
-		return nil, fmt.Errorf("color transform: %w", err)
-	}
-	if err := call(factory, 10, ptr(&converter)); err != nil { // CreateFormatConverter
-		return nil, err
-	}
-	if err := call(converter, 8, uintptr(transform), ptr(&pixelFormatPRGBA), 0, 0, 0, 0); err != nil { // IWICFormatConverter::Initialize
+	if err := call(converter, 8, uintptr(source), uintptr(unsafe.Pointer(&pixelFormatPRGBA)), 0, 0, 0, 0); err != nil { // IWICFormatConverter::Initialize
 		return nil, err
 	}
 	img := image.NewRGBA(image.Rect(0, 0, int(w), int(h)))
-	if err := call(converter, 7, 0, uintptr(img.Stride), uintptr(len(img.Pix)), ptr(&img.Pix[0])); err != nil { // CopyPixels
+	if err := call(converter, 7, 0, uintptr(img.Stride), uintptr(len(img.Pix)), uintptr(unsafe.Pointer(&img.Pix[0]))); err != nil { // CopyPixels
 		return nil, err
 	}
 	return img, nil
@@ -270,7 +287,7 @@ func convert(data []byte, target []byte, outW, outH int) (*image.RGBA, error) {
 // profile is nil.
 func newContext(factory com, profile []byte, pin *runtime.Pinner) (com, error) {
 	var ctx com
-	if err := call(factory, 15, ptr(&ctx)); err != nil { // CreateColorContext
+	if err := call(factory, 15, uintptr(unsafe.Pointer(&ctx))); err != nil { // CreateColorContext
 		return nil, err
 	}
 	var err error
@@ -281,7 +298,7 @@ func newContext(factory com, profile []byte, pin *runtime.Pinner) (com, error) {
 		err = errors.New("empty profile")
 	default:
 		pin.Pin(&profile[0])
-		err = call(ctx, 4, ptr(&profile[0]), uintptr(len(profile))) // IWICColorContext::InitializeFromMemory
+		err = call(ctx, 4, uintptr(unsafe.Pointer(&profile[0])), uintptr(len(profile))) // IWICColorContext::InitializeFromMemory
 	}
 	if err != nil {
 		release(ctx)
@@ -293,7 +310,7 @@ func newContext(factory com, profile []byte, pin *runtime.Pinner) (com, error) {
 // newBlank makes an uninitialized color context for a decoder to fill.
 func newBlank(factory com) (com, error) {
 	var ctx com
-	if err := call(factory, 15, ptr(&ctx)); err != nil { // CreateColorContext
+	if err := call(factory, 15, uintptr(unsafe.Pointer(&ctx))); err != nil { // CreateColorContext
 		return nil, err
 	}
 	return ctx, nil
@@ -305,7 +322,7 @@ func newBlank(factory com) (com, error) {
 // frame to be sRGB, as browsers show untagged images.
 func sourceContext(factory, frame com, data []byte, pin *runtime.Pinner) (com, error) {
 	var n uint32
-	if call(frame, 9, 0, 0, ptr(&n)) == nil && n > 0 && n <= 16 { // IWICBitmapFrameDecode::GetColorContexts, count only
+	if call(frame, 9, 0, 0, uintptr(unsafe.Pointer(&n))) == nil && n > 0 && n <= 16 { // IWICBitmapFrameDecode::GetColorContexts, count only
 		ctxs := make([]com, n)
 		defer func() {
 			for _, c := range ctxs {
@@ -320,10 +337,10 @@ func sourceContext(factory, frame com, data []byte, pin *runtime.Pinner) (com, e
 			ctxs[i] = c
 		}
 		var got uint32
-		if call(frame, 9, uintptr(n), uintptr(unsafe.Pointer(&ctxs[0])), ptr(&got)) == nil {
+		if call(frame, 9, uintptr(n), uintptr(unsafe.Pointer(&ctxs[0])), uintptr(unsafe.Pointer(&got))) == nil {
 			for i := range ctxs[:min(got, n)] {
 				var typ uint32
-				if call(ctxs[i], 6, ptr(&typ)) == nil && typ == colorContextProfile { // IWICColorContext::GetType
+				if call(ctxs[i], 6, uintptr(unsafe.Pointer(&typ))) == nil && typ == colorContextProfile { // IWICColorContext::GetType
 					c := ctxs[i]
 					ctxs[i] = nil // handed to the caller, not released here
 					return c, nil

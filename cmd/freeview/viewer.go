@@ -85,21 +85,21 @@ type viewer struct {
 	index *core.Signal[int]
 	count *core.Signal[int]
 	img   *core.Signal[shown]
-	// The image views take turns: the one at front shows img, a hidden
-	// one decodes next, which replaces img once it loaded, and the hidden
-	// ones decode the shown image's neighbors ahead (warm). nsgo blanks
-	// an image view while it decodes a new source, so one view alone would
-	// flash the background between images; reading a file ahead only
-	// skips the disk, as nsgo decodes in the view, so a 26 MP JPEG still
-	// took about half a second to a second per step without warm views.
-	slots     [imageViews]*core.Signal[core.ImageSource]
-	slotBytes [imageViews]int64
-	slotUsed  [imageViews]uint64
-	slotClock uint64
-	direction int
-	front     *core.Signal[int]
-	next      shown // what view nextSlot decodes; next.src is empty when none
-	nextSlot  int
+	// Views retain prepared images and take turns at the front. JPEG slots
+	// receive WIC pixels sized for the display; other encoded formats decode
+	// in nsgo's hidden views. Keep the previous image visible until the next
+	// is ready, and retain the file identity separately from processed pixels.
+	slots       [imageViews]*core.Signal[core.ImageSource]
+	slotBytes   [imageViews]int64
+	slotSource  [imageViews]core.ImageSource // immutable identity, separate from prepared/color-managed pixels
+	rasters     [imageViews]rasterState
+	rasterSlots chan struct{}
+	slotUsed    [imageViews]uint64
+	slotClock   uint64
+	direction   int
+	front       *core.Signal[int]
+	next        shown // what view nextSlot decodes; next.src is empty when none
+	nextSlot    int
 	// openErr is what failed opening a folder or archive, "" otherwise.
 	openErr *core.Signal[string]
 
@@ -150,8 +150,18 @@ type viewer struct {
 }
 
 func newViewer(cx *core.Scope) *viewer {
-	v := &viewer{cx: cx, cache: map[string]picture.Picture{}, reads: map[string]*pictureRead{}, readSlots: make(chan struct{}, 2)}
-	cx.Cleanup(func() { v.cancelReads(); v.cancelExtras(); v.extras.thumbCancel() })
+	v := &viewer{cx: cx, cache: map[string]picture.Picture{}, reads: map[string]*pictureRead{}, readSlots: make(chan struct{}, 2), rasterSlots: make(chan struct{}, 2)}
+	cx.Cleanup(func() {
+		v.cancelReads()
+		v.cancelExtras()
+		v.extras.thumbCancel()
+		for k := range v.rasters {
+			if v.rasters[k].cancel != nil {
+				v.rasters[k].cancel()
+			}
+			v.rasters[k].seq++
+		}
+	})
 	cfg := settings.Default()
 	var loadErr error
 	if path, err := settings.Path(); err == nil {
@@ -186,6 +196,7 @@ func newViewer(cx *core.Scope) *viewer {
 	v.menuOpen = core.NewSignal(cx, false)
 	v.menuAt = core.NewSignal(cx, core.Point{})
 	v.initExtras(cx)
+	cx.Effect(v.scheduleRaster)
 	v.dockReveal = overlayReveal(cx, v.dockVisible)
 	v.stripReveal = overlayReveal(cx, v.stripVisible)
 	v.topReveal = overlayReveal(cx, func() bool {

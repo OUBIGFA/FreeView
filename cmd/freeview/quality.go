@@ -62,7 +62,7 @@ func (v *viewer) withBase(fn func(*image.RGBA)) {
 				return
 			}
 			e.base = img
-			if converted && e.frames == nil {
+			if converted && e.frames == nil && s.pic.Format != "jpeg" {
 				v.slots[v.front.Get()].Set(core.ImageSource{Pixels: img})
 				// An earlier shrink may still contain unconverted pixels.
 				e.smoothScale = 0
@@ -116,7 +116,7 @@ func (v *viewer) scheduleSmooth() {
 	e.smoothSeq++
 	s := v.img.Get()
 	scale := v.currentScale()
-	if !v.cfg.Get().SmoothZoom || s.err != nil || s.src.Empty() || e.animated || s.pic.Format == "svg" ||
+	if !v.cfg.Get().SmoothZoom || s.err != nil || s.src.Empty() || e.animated || s.pic.Format == "svg" || s.pic.Format == "jpeg" ||
 		scale >= smoothBelow || scale == e.smoothScale {
 		return
 	}

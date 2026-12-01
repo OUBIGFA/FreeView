@@ -48,7 +48,7 @@
 - `tools/deskrun` 的 `mem` 打印进程内存和 CPU 时间，`omouse`、`oshot` 操作和截图设置窗口等第二个窗口。
 - `tools/deskrun` 启动后打印 `visible after <ms>`：FreeView 在打开的图片显示后才显示窗口，所以这个值就是启动到首图的时间。对比速度时先 `go build` 出 deskrun 和新旧两个 exe（旧版用 `git worktree` 放在 `_temp/` 下构建），交替各跑几次；不要用 `go run ./tools/deskrun` 计时。
 - 投递的鼠标移动消息不移动真实指针，Windows 马上发出离开消息，所以缩略图带等悬停界面在私有桌面里只能停留几十毫秒，基本无法截图；这类行为用 nsgotest 的 `HoverAt` 验证。
-- 速度底线：显示图片的路径（读文件 → `picture.Load` → nsgo 解码显示）不能加入解码像素、色彩转换、缩略图等重活。新的重功能放进 `cmd/freeview/extras.go` 的 `background`（最多 2 个低优先级线程），在图片显示后才开始，并用 `extras.seq` 丢弃过期结果；改动后用上面的方法对比启动到首图时间。
+- 速度底线：`picture.Load` 只准备显示所需的文件与尺寸，不额外展开 JPEG 像素。JPEG 的一次显示解码由 `raster.go` 复用 WIC，按实际显示尺寸完成缩放和必要的色彩转换，不再先由 nsgo 全尺寸解码；最多两个解码任务，预解码最多一个低优先级任务，放大后补足分辨率。其他增强功能放进 `extras.go` 的 `background`（最多两个低优先级线程），图片显示后才开始；用各自序号丢弃过期结果。改动显示路径后用预编译程序比较首图和切图时间。
 - 从按键或菜单处理函数中打开窗口时，要通过 `Scope.Post` 在根作用域打开。否则窗口属于按键绑定的作用域，设置一变就会被关闭。
 
 ## 界面文案

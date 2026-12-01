@@ -311,7 +311,7 @@ func (v *viewer) forget(path string) {
 	if pic, ok := v.cache[path]; ok {
 		src := core.ImageSource{Data: pic.Data, Pixels: pic.Pixels}
 		for k := range v.slots {
-			if k != v.front.Get() && sameData(src, v.slots[k].Get()) {
+			if k != v.front.Get() && v.slotMatches(k, src) {
 				v.clearSlot(k)
 			}
 		}
@@ -335,14 +335,14 @@ func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
 	s := shown{cat: v.cat, seq: v.loadSeq, item: item, pic: pic, err: err, src: core.ImageSource{Data: pic.Data, Pixels: pic.Pixels}}
 	if err == nil {
 		for k := range v.slots {
-			if v.ready[k] && sameData(s.src, v.slots[k].Get()) {
+			if v.ready[k] && v.slotMatches(k, s.src) {
 				v.commit(s, k)
 				return
 			}
 		}
 	}
 	k := v.spareSlot(s.src)
-	v.slotBytes[k] = decodedBytes(pic)
+	v.slotBytes[k] = v.initialBytes(pic)
 	if err != nil || pic.Pixels != nil {
 		// nsgo shows pixels without a blank, as an error shows nothing.
 		v.commit(s, k)
@@ -350,9 +350,8 @@ func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
 	}
 	v.next, v.nextSlot = s, k
 	// A view still decoding this image ahead keeps going; loaded follows.
-	if !sameData(s.src, v.slots[k].Get()) {
-		v.ready[k] = false
-		v.slots[k].Set(s.src)
+	if !v.slotMatches(k, s.src) || pic.Format == "jpeg" && v.rasters[k].cancel == nil {
+		v.startSlot(k, pic, s.src)
 	}
 	v.trimDecoded()
 }
@@ -363,7 +362,7 @@ func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
 func (v *viewer) spareSlot(src core.ImageSource) int {
 	front, spare := v.front.Get(), -1
 	for k := range v.slots {
-		if k != front && sameData(src, v.slots[k].Get()) {
+		if k != front && v.slotMatches(k, src) {
 			return k
 		}
 	}
@@ -371,7 +370,7 @@ func (v *viewer) spareSlot(src core.ImageSource) int {
 		if k == front {
 			continue
 		}
-		if v.slots[k].Get().Empty() {
+		if v.slots[k].Get().Empty() && v.slotSource[k].Empty() {
 			return k
 		}
 		if spare < 0 || v.holdsAhead(spare) && !v.holdsAhead(k) ||
@@ -384,7 +383,7 @@ func (v *viewer) spareSlot(src core.ImageSource) int {
 
 func (v *viewer) holdsAhead(k int) bool {
 	return slices.ContainsFunc(v.neighbors(), func(p picture.Picture) bool {
-		return sameData(core.ImageSource{Data: p.Data, Pixels: p.Pixels}, v.slots[k].Get())
+		return v.slotMatches(k, core.ImageSource{Data: p.Data, Pixels: p.Pixels})
 	})
 }
 
@@ -408,12 +407,17 @@ func decodedBytes(pic picture.Picture) int64 {
 }
 
 func (v *viewer) clearSlot(k int) {
+	if v.rasters[k].cancel != nil {
+		v.rasters[k].cancel()
+	}
+	v.rasters[k] = rasterState{seq: v.rasters[k].seq + 1}
+	v.slotSource[k] = core.ImageSource{}
 	v.slots[k].Set(core.ImageSource{})
 	v.ready[k], v.slotBytes[k], v.slotUsed[k] = false, 0, 0
 }
 
-// trimDecoded counts pixels rather than compressed bytes, including decodes
-// in flight. The displayed and selected images may exceed the budget by
+// trimDecoded counts retained pixels rather than compressed bytes, including
+// decodes in flight and JPEG's RGBA/BGRA copies. The displayed and selected images may exceed the budget by
 // themselves; speculative work may not. Direct2D also owns GPU copies, so
 // this limit is deliberately smaller than the maximum file-byte budget.
 func (v *viewer) trimDecoded() {
@@ -453,7 +457,7 @@ func (v *viewer) warm() {
 	// requests and the existing low-priority enhancements can still progress.
 	busy := 0
 	for k := range v.slots {
-		if !v.ready[k] && !v.slots[k].Get().Empty() {
+		if !v.ready[k] && (!v.slots[k].Get().Empty() || !v.slotSource[k].Empty()) {
 			busy++
 		}
 	}
@@ -461,10 +465,20 @@ func (v *viewer) warm() {
 		if busy >= 2 {
 			break
 		}
+		// Leave one WIC decoder free for an unpredicted foreground selection.
+		if pic.Format == "jpeg" && busy >= 1 {
+			continue
+		}
 		src := core.ImageSource{Data: pic.Data}
+		found := false
+		for k := range v.slots {
+			if v.slotMatches(k, src) {
+				found = true
+				break
+			}
+		}
 		if pic.Data == nil || pic.Pixels != nil || animatedPicture(pic) ||
-			int64(pic.Width)*int64(pic.Height)*4 > int64(cacheBytes/4) ||
-			slices.ContainsFunc(v.slots[:], func(s *core.Signal[core.ImageSource]) bool { return sameData(src, s.Get()) }) {
+			v.initialBytes(pic) > int64(cacheBytes/4) || found {
 			continue
 		}
 		k := v.spareSlot(src)
@@ -474,7 +488,7 @@ func (v *viewer) warm() {
 		// Do not churn through a working set larger than its pixel budget.
 		// A new speculative decode can only consume unoccupied space; foreground
 		// navigation evicts an old view and makes room for the next window.
-		total := decodedBytes(pic)
+		total := v.initialBytes(pic)
 		for _, size := range v.slotBytes {
 			total += size
 		}
@@ -499,10 +513,7 @@ func (v *viewer) warm() {
 		if total > min(int64(cacheBytes), int64(768<<20)) {
 			continue
 		}
-		v.ready[k] = false
-		v.slotBytes[k] = decodedBytes(pic)
-		v.slotUsed[k] = 0 // never shown: evict before a recently viewed image
-		v.slots[k].Set(src)
+		v.startSlot(k, pic, src)
 		busy++
 	}
 }
@@ -519,6 +530,9 @@ func sameData(a, b core.ImageSource) bool {
 // view that failed decoding ahead is cleared, so a later step decodes
 // again and reports the error.
 func (v *viewer) loaded(k int, err error) {
+	if v.rasters[k].cancel != nil {
+		return
+	} // native events cannot complete a WIC request
 	v.ready[k] = err == nil
 	if k == v.front.Get() {
 		return
@@ -543,13 +557,25 @@ func (v *viewer) loaded(k int, err error) {
 func (v *viewer) commit(s shown, k int) {
 	old, animated := v.front.Get(), v.extras.animated
 	v.next = shown{}
-	v.slotBytes[k] = decodedBytes(s.pic)
+	if !v.slotMatches(k, s.src) || s.err != nil {
+		// Pixel-only formats and read errors commit directly. They must also
+		// invalidate any WIC job belonging to the slot's previous source.
+		v.clearSlot(k)
+		v.slotBytes[k] = v.initialBytes(s.pic)
+	} else if !v.ready[k] {
+		v.slotBytes[k] = v.initialBytes(s.pic)
+	}
 	v.slotClock++
 	v.slotUsed[k] = v.slotClock
 	v.ready[k] = s.err == nil && !s.src.Empty()
 	rot, mir := picture.OrientationTransform(s.pic.Orientation)
 	v.cx.Batch(func() {
-		v.slots[k].Set(s.src)
+		if s.err != nil {
+			v.slots[k].Set(core.ImageSource{})
+		} else if !v.slotMatches(k, s.src) || v.slots[k].Get().Empty() {
+			v.slots[k].Set(s.src)
+		}
+		v.slotSource[k] = s.src
 		v.front.Set(k)
 		v.img.Set(s)
 		v.rotate.Set(rot)
@@ -563,6 +589,15 @@ func (v *viewer) commit(s shown, k int) {
 	// so enlarging the decoded cache does not multiply background playback.
 	if old != k && animated {
 		v.clearSlot(old)
+	}
+	if old != k && v.rasters[old].cancel != nil {
+		// A zoom refinement belongs to the displayed image; do not finish a
+		// full-resolution decode after the user has already moved away.
+		v.rasters[old].cancel()
+		v.rasters[old] = rasterState{seq: v.rasters[old].seq + 1}
+		if p := v.slots[old].Get().Pixels; p != nil {
+			v.slotBytes[old] = int64(len(p.Pix)) * 2
+		}
 	}
 	v.reveal()
 	v.trimMemory()

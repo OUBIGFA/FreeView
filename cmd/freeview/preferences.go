@@ -53,10 +53,26 @@ func (v *viewer) setConfig(next settings.Config) {
 		v.extras.smoothScale = 0
 		v.extras.smooth.Set(core.ImageSource{})
 	}
+	if next.ColorManagement != prev.ColorManagement {
+		// Hidden still images also need invalidation when the current image
+		// happens to be animated while the color policy changes.
+		for k := range v.slots {
+			if k == v.front.Get() {
+				continue
+			}
+			if k == v.nextSlot && !v.next.src.Empty() {
+				v.startSlot(k, v.next.pic, v.next.src)
+			} else {
+				v.clearSlot(k)
+			}
+		}
+	}
 	if next.ColorManagement != prev.ColorManagement && !v.extras.animated {
 		// Discard pixels converted under the previous color policy.
 		s := v.img.Get()
-		v.slots[v.front.Get()].Set(s.src)
+		if s.pic.Format != "jpeg" {
+			v.slots[v.front.Get()].Set(s.src)
+		}
 		v.commitExtras(s)
 		v.scheduleSmooth()
 	}

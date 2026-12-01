@@ -18,3 +18,8 @@ func Convert(data []byte, target []byte) (*image.RGBA, error) { return nil, erro
 func ConvertScaled(data []byte, target []byte, w, h int) (*image.RGBA, error) {
 	return nil, errors.ErrUnsupported
 }
+
+// DecodeScaled needs Windows' WIC; elsewhere it is unsupported.
+func DecodeScaled(data []byte, w, h int) (*image.RGBA, error) {
+	return nil, errors.ErrUnsupported
+}

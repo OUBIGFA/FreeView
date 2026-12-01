@@ -12,8 +12,33 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"testing"
 )
+
+// Every worker begins with a fresh Go stack. COM output parameters must remain
+// at stable addresses while call builds its syscall argument slice and grows
+// that stack; an address hidden behind a uintptr helper can remain stale.
+func TestDecodeScaledFreshWorkers(t *testing.T) {
+	needWindows(t)
+	data := pngWith(t, image.NewRGBA(image.Rect(0, 0, 32, 24)), nil)
+	for range 12 {
+		var done sync.WaitGroup
+		for range 8 {
+			done.Go(func() {
+				out, err := DecodeScaled(data, 16, 12)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				if out.Bounds() != image.Rect(0, 0, 16, 12) {
+					t.Errorf("incorrect decoded bounds: %v", out.Bounds())
+				}
+			})
+		}
+		done.Wait()
+	}
+}
 
 // windowsSRGB is the sRGB profile Windows ships.
 var windowsSRGB = filepath.Join(os.Getenv("SystemRoot"), "System32", "spool", "drivers", "color", "sRGB Color Space Profile.icm")

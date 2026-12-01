@@ -1,7 +1,7 @@
 package main
 
 // The features off the fast path. Showing an image stays what it was:
-// read the file, hand the bytes to nsgo, show it; none of this file runs
+// read the file, decode for display, show it; none of this file runs
 // before the image is on screen, and nothing here blocks the engine's
 // goroutine. Everything heavy (decoding pixels in full, color transforms,
 // resampling, thumbnails, animation frames, metadata) runs on at most
@@ -191,7 +191,7 @@ func (v *viewer) commitExtras(s shown) {
 		// TIFF arrives as pixels; its original ICC profile is read only
 		// after display, without retaining another copy of the file.
 		v.withBase(func(*image.RGBA) {})
-	case !e.animated && cfg.ColorManagement && p.Data != nil && p.Format != "svg":
+	case !e.animated && cfg.ColorManagement && p.Data != nil && p.Format != "svg" && p.Format != "jpeg":
 		seq, data := e.seq, p.Data
 		v.background(func() {
 			if !needsTransform(data) {
