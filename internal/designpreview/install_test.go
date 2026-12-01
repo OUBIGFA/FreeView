@@ -48,7 +48,7 @@ func TestManifestAndWorkerValidation(t *testing.T) {
 	if len(Components.Files) != 2 || Components.Version != "0.4.0" {
 		t.Fatal("missing runtime manifest")
 	}
-	for _, a := range append(Components.Files, Components.MSI, Components.Ghostscript) {
+	for _, a := range append(Components.Files, Components.MSI, Components.Ghostscript, Components.ChineseTransform) {
 		if filepath.Base(a.Name) != a.Name || len(a.SHA256) != 64 || a.Size <= 0 {
 			t.Fatalf("invalid artifact: %+v", a)
 		}

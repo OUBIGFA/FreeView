@@ -9,6 +9,11 @@
     "size": 5353472,
     "sha256": "06daa0b6ca6f13b27ec268361accda4d9fff16d51eb3b79d026af99358b302ff"
   },
+  "chineseTransform": {
+    "name": "zh-CN.mst",
+    "size": 28672,
+    "sha256": "49a557c2c5925371220c724de58dae1e137e2f93816698e80a6ca953c5054757"
+  },
   "files": [
     {"name": "thumb_viewer.dll", "cabinetName": "FILE_ThumbViewerDll", "size": 4807680, "sha256": "bcddc22d5bf46c8ea2d4bca378a0d07c337aa89b537e82fcdc0cb50de4138dc4"},
     {"name": "pdfium.dll", "cabinetName": "FILE_PdfiumDll", "size": 7122944, "sha256": "a63949dc46a7314bba619ac6cc1b3849627e137f542ae31b2b36b302841f77ae"}

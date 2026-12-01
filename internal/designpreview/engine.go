@@ -36,6 +36,7 @@ type Artifact struct {
 type Manifest struct {
 	Version, UpgradeCode string
 	MSI                  Artifact
+	ChineseTransform     Artifact
 	Files                []Artifact
 	Ghostscript          Artifact
 }

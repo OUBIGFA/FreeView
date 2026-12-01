@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import urllib.request
 
+from design_installer_locale import build_transform
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = json.loads((ROOT / "internal/designpreview/components.json").read_text(encoding="utf-8"))
 CACHE = ROOT / ".local/design-preview" / MANIFEST["version"]
@@ -76,8 +78,12 @@ def prepare():
             if not verify(extracted, f):
                 raise RuntimeError(f"runtime checksum mismatch: {f['name']}")
             shutil.copyfile(extracted, CACHE / f["name"])
-    return {"design-preview/" + f["name"]: (CACHE / f["name"]).read_bytes()
-            for f in [record, *MANIFEST["files"]]}
+    files = {"design-preview/" + f["name"]: (CACHE / f["name"]).read_bytes()
+             for f in [record, *MANIFEST["files"]]}
+    files["design-preview/zh-CN.mst"] = build_transform(msi, CACHE / "localization")
+    if not verify(CACHE / "localization" / "zh-CN.mst", MANIFEST["chineseTransform"]):
+        raise RuntimeError("Chinese installer transform checksum mismatch")
+    return files
 
 
 if __name__ == "__main__":
