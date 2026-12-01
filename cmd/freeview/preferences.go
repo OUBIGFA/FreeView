@@ -124,6 +124,8 @@ type preferences struct{ v *viewer }
 // scroll view and its own page padding here.
 func (p preferences) Render(cx *core.Scope) core.Node {
 	v, colors := p.v, ui.ColorsOf(cx)
+	v.preferencesCX = cx
+	cx.Cleanup(func() { v.preferencesCX = nil })
 	v.refreshDesignComponents()
 	v.refreshShellState()
 	onTop := core.NewMemo(cx, func() bool { return v.cfg.Get().AlwaysOnTop })
@@ -141,7 +143,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 		},
 		Children: []core.Node{ui.Icon(solar.Restart, 20, colors.Muted), ui.Text(locales.PrefsReset(cx), textBody, ui.Regular, colors.Text)},
 		OnPress: func(core.PressEvent) {
-			cx.ShowAlert(core.AlertConfig{Title: locales.PrefsResetTitle(cx), Message: locales.PrefsResetHint(cx), Cancelable: true,
+			v.showAlert(core.AlertConfig{Title: locales.PrefsResetTitle(cx), Message: locales.PrefsResetHint(cx), Cancelable: true,
 				Actions: []core.AlertAction{{Label: locales.PrefsReset(cx), Role: core.AlertDestructive}, {Label: locales.Cancel(cx), Role: core.AlertCancel}}}, func(i int) {
 				if i == 0 {
 					v.setConfig(settings.Default())

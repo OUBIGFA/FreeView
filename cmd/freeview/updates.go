@@ -65,7 +65,7 @@ func (v *viewer) checkUpdates(manual bool) {
 	cx := v.cx
 	if !canUpdate() {
 		if manual {
-			cx.ShowAlert(core.AlertConfig{Title: locales.AppName(cx), Message: locales.AboutDevelopment(cx), Cancelable: true,
+			v.showAlert(core.AlertConfig{Title: locales.AppName(cx), Message: locales.AboutDevelopment(cx), Cancelable: true,
 				Actions: []core.AlertAction{{Label: locales.UpdateOk(cx), Role: core.AlertDefault}}}, func(int) {})
 		}
 		return
@@ -88,7 +88,7 @@ func (v *viewer) checkUpdates(manual bool) {
 			if err != nil {
 				log.Printf("update: %v", err)
 				if manual {
-					updateFailed(cx, err)
+					v.updateFailed(err)
 				}
 				return
 			}
@@ -97,24 +97,26 @@ func (v *viewer) checkUpdates(manual bool) {
 			}
 			switch {
 			case found:
-				offerUpdate(cx, rel)
+				v.offerUpdate(rel)
 			case manual:
-				cx.ShowAlert(core.AlertConfig{Title: locales.UpdateUpToDateTitle(cx), Message: locales.UpdateUpToDateMessage(cx, version),
+				v.showAlert(core.AlertConfig{Title: locales.UpdateUpToDateTitle(cx), Message: locales.UpdateUpToDateMessage(cx, version),
 					Cancelable: true, Actions: []core.AlertAction{{Label: locales.UpdateOk(cx), Role: core.AlertDefault}}}, func(int) {})
 			}
 		})
 	}()
 }
 
-func updateFailed(cx *core.Scope, err error) {
-	cx.ShowAlert(core.AlertConfig{Title: locales.UpdateFailedTitle(cx), Message: locales.UpdateFailedMessage(cx, err.Error()),
+func (v *viewer) updateFailed(err error) {
+	cx := v.cx
+	v.showAlert(core.AlertConfig{Title: locales.UpdateFailedTitle(cx), Message: locales.UpdateFailedMessage(cx, err.Error()),
 		Cancelable: true, Actions: []core.AlertAction{{Label: locales.UpdateOk(cx), Role: core.AlertDefault}}}, func(int) {})
 }
 
 // offerUpdate asks whether to install rel. The installer quits FreeView,
 // installs and opens the new version, so nothing follows a good launch.
-func offerUpdate(cx *core.Scope, rel update.Release) {
-	cx.ShowAlert(core.AlertConfig{
+func (v *viewer) offerUpdate(rel update.Release) {
+	cx := v.cx
+	v.showAlert(core.AlertConfig{
 		Title: locales.UpdateTitle(cx, rel.Version), Message: locales.UpdateMessage(cx), Cancelable: true,
 		Actions: []core.AlertAction{{Label: locales.UpdateInstall(cx), Role: core.AlertDefault}, {Label: locales.UpdateLater(cx), Role: core.AlertCancel}},
 	}, func(i int) {
@@ -133,7 +135,7 @@ func offerUpdate(cx *core.Scope, rel update.Release) {
 				if err != nil {
 					working.Store(false)
 					log.Printf("update: %v", err)
-					updateFailed(cx, err)
+					v.updateFailed(err)
 				}
 			})
 		}()

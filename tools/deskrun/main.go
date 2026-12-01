@@ -19,6 +19,7 @@
 //	keypixel <vk> <x> <y> <rrggbb> <timeout-ms>  press a key and time until the client pixel has that color (tolerance 3)
 //	shotall <prefix>                 capture every visible nsgo window of the process
 //	list                             print the process's top-level windows, visible or not and topmost or not
+//	topmost true|false               assert every visible nsgo window's topmost state
 //	alive [true|false]               print, optionally assert, whether the process still runs
 //	exited <timeout-ms>              wait for process exit and fail on timeout
 //	mem                              print the process's working set, private bytes and CPU time so far
@@ -291,6 +292,29 @@ func main() {
 				return 1
 			})
 			pEnumDesktopWindows.Call(hdesk, cb, 0)
+		case "topmost":
+			count := 0
+			var mismatched []uintptr
+			cb := syscall.NewCallback(func(h, _ uintptr) uintptr {
+				var pid uint32
+				pGetTid.Call(h, uintptr(unsafe.Pointer(&pid)))
+				var cn [64]uint16
+				pGetClassName.Call(h, uintptr(unsafe.Pointer(&cn[0])), 64)
+				visible, _, _ := pIsVisible.Call(h)
+				if pid == pi.Pid && visible != 0 && syscall.UTF16ToString(cn[:]) == "NsgoWindow" {
+					count++
+					ex, _, _ := pGetWindowLong.Call(h, ^uintptr(19)) // GWL_EXSTYLE
+					if (ex&0x8 != 0) != (f[1] == "true") {           // WS_EX_TOPMOST
+						mismatched = append(mismatched, h)
+					}
+				}
+				return 1
+			})
+			pEnumDesktopWindows.Call(hdesk, cb, 0)
+			if count == 0 || len(mismatched) > 0 {
+				panic(fmt.Sprintf("topmost: checked %d windows, mismatched %v, want %s", count, mismatched, f[1]))
+			}
+			fmt.Println("topmost", f[1], "windows", count)
 		case "state":
 			const gwlExStyle, wsExTopmost = ^uintptr(19), 0x8 // GWL_EXSTYLE is -20
 			ex, _, _ := pGetWindowLong.Call(hwnd, gwlExStyle)

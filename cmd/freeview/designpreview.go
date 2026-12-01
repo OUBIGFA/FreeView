@@ -107,7 +107,7 @@ func (v *viewer) componentAction(action func() error) {
 				v.shellState.Set(shellSnapshot{shell, shellErr, true})
 			}
 			if err != nil && !errors.Is(err, designpreview.ErrCanceled) {
-				v.cx.ShowAlert(core.AlertConfig{Title: locales.DesignComponents(v.cx), Message: locales.DesignInstallFailed(v.cx, err.Error()), Cancelable: true,
+				v.showAlert(core.AlertConfig{Title: locales.DesignComponents(v.cx), Message: locales.DesignInstallFailed(v.cx, err.Error()), Cancelable: true,
 					Actions: []core.AlertAction{{Label: locales.UpdateOk(v.cx), Role: core.AlertDefault}}}, func(int) {})
 			}
 		})

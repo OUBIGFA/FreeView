@@ -360,7 +360,7 @@ func (v *viewer) delete() {
 		trash()
 		return
 	}
-	cx.ShowAlert(core.AlertConfig{
+	v.showAlert(core.AlertConfig{
 		Title: locales.DeleteTitle(cx), Message: locales.DeleteMessage(cx, item.Name), Cancelable: true,
 		Actions: []core.AlertAction{{Label: locales.DeleteConfirm(cx), Role: core.AlertDestructive}, {Label: locales.Cancel(cx), Role: core.AlertCancel}},
 	}, func(i int) {

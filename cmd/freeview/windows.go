@@ -14,6 +14,20 @@ import (
 // remembers nothing.
 var frames *frameStore
 
+// showAlert keeps replies above the open settings window, which may itself
+// be topmost. Background work still belongs to the viewer, so a reply uses
+// the main window if settings closed while the work was running.
+func (v *viewer) showAlert(config core.AlertConfig, done func(int)) {
+	cx := v.cx
+	if v.preferencesCX != nil {
+		cx = v.preferencesCX
+	}
+	cx.Run(func() {
+		desktop.OrderFront(cx)
+		cx.ShowAlert(config, done)
+	})
+}
+
 type frameStore struct {
 	path    string
 	mu      sync.Mutex // guards saved, which saves read off the engine

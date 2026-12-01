@@ -72,6 +72,7 @@ type shown struct {
 // goroutine only; loads run on goroutines and come back through Post.
 type viewer struct {
 	cx            *core.Scope
+	preferencesCX *core.Scope // open settings window, cleared when it closes
 	cfgPath       string
 	cfg           *core.Signal[settings.Config]
 	configSaved   <-chan struct{} // completion of the last ordered settings write

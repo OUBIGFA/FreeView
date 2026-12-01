@@ -25,14 +25,14 @@ var launchBrowser = openBrowser
 // openWebURL keeps the shell's browser handoff off both the nsgo engine
 // and the Windows message thread. nsgo v0.2.0's Scope.OpenURL calls
 // ShellExecuteEx on the message thread, freezing every window if it waits.
-func openWebURL(cx *core.Scope, url string) {
+func (v *viewer) openWebURL(cx *core.Scope, url string) {
 	launch := launchBrowser
 	go func() {
 		err := launch(url)
 		if err != nil {
 			// Post also drops the reply if this settings page has closed.
 			cx.Post(func() {
-				cx.ShowAlert(core.AlertConfig{Title: locales.AboutOpenFailed(cx),
+				v.showAlert(core.AlertConfig{Title: locales.AboutOpenFailed(cx),
 					Message: locales.OpenFailed(cx, url, err.Error()), Cancelable: true,
 					Actions: []core.AlertAction{{Label: locales.UpdateOk(cx), Role: core.AlertDefault}}}, func(int) {})
 			})
@@ -69,7 +69,7 @@ func appVersion(cx *core.Scope) string {
 // aboutGroups is the About page: the app and its version, its repository,
 // updates and licenses. Links open in the browser.
 func aboutGroups(cx *core.Scope, v *viewer) []ui.SettingsGroup {
-	open := func(url string) func() { return func() { openWebURL(cx, url) } }
+	open := func(url string) func() { return func() { v.openWebURL(cx, url) } }
 	button := func(id, text string, press func()) core.Node {
 		return ui.Button{Text: text, Variant: ui.ButtonOutline, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, TestID: id, OnPress: press}
 	}
