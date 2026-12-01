@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -104,10 +105,27 @@ func TestPreferencesLayoutMatrix(t *testing.T) {
 				app.Press("id:settings-nav-keyboard")
 				field := app.Find("id:keys-previous")
 				record := app.Find("id:record-previous")
-				if record.Frame.Origin.X < field.Frame.Origin.X+field.Frame.Size.Width {
-					t.Fatal("recording button overlaps input")
+				// Frames are parent-relative, so compare window positions.
+				left := func(n *nsgotest.View) (x float64) {
+					for ; n != nil; n = n.Parent {
+						x += float64(n.Frame.Origin.X)
+					}
+					return x
 				}
-				app.Focus("id:keys-previous")
+				if left(record) < left(field)+float64(field.Frame.Size.Width) {
+					t.Fatal("add button overlaps the key chips")
+				}
+				// Key chips share their label's row, like the mouse page's selects.
+				// Frames are parent-relative; stacked chips would start below the
+				// 24-point title line, inline ones within the row's first 24 points.
+				row, top := app.Find("id:settings-keyboard-key-previous"), float64(0)
+				for n := field; n != nil && n != row; n = n.Parent {
+					top += float64(n.Frame.Origin.Y)
+				}
+				if top > 24 {
+					t.Fatalf("key chips dropped below their label: %v", top)
+				}
+				app.Focus("id:record-previous")
 				app.Key("tab")
 				app.Type("id:settings-search", "FreeView")
 				if !app.Exists("id:settings-about-app") {
@@ -176,24 +194,69 @@ func TestPreferencesResetRequiresConfirmation(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		v = newViewer(cx)
 		return preferences{v: v}.Render(cx)
-	}, nsgotest.Size(1040, 700), nsgotest.PendingAlerts())
+	}, nsgotest.Size(1040, 700), nsgotest.PendingAlerts(),
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en"}))
 	app.Press("id:settings-nav-keyboard")
-	app.Clear("id:keys-next")
-	app.Type("id:keys-next", "ctrl+shift+n")
+	keys := func() string {
+		var keys []string
+		app.Post(func() { keys = v.cfg.Get().Keys[settings.Next] })
+		app.Settle()
+		return strings.Join(keys, ", ")
+	}
+	// Add records the next key; the chip's × removes that one binding.
+	app.Press("id:record-next")
+	app.Key("ctrl+shift+n")
+	if got := keys(); got != "right, pagedown, space, ctrl+shift+n" {
+		t.Fatalf("recording added %q", got)
+	}
+	if !strings.Contains(strings.Join(app.Texts(), " "), "Ctrl + Shift + N") {
+		t.Fatal("recorded shortcut has no chip")
+	}
+	app.Press("id:key-remove-next-0")
+	if got := keys(); got != "pagedown, space, ctrl+shift+n" {
+		t.Fatalf("removing the first chip left %q", got)
+	}
 	app.Press("id:reset")
 	app.WaitUntil(time.Second, func() bool { return len(app.Alerts()) == 1 })
 	app.Answer(1)
-	if got := app.Find("id:keys-next").Text; got != "ctrl+shift+n" {
-		t.Fatalf("cancel changed shortcut to %q", got)
+	if got := keys(); got != "pagedown, space, ctrl+shift+n" {
+		t.Fatalf("cancel changed shortcuts to %q", got)
 	}
 	app.Press("id:reset")
 	app.Answer(0)
-	if got := app.Find("id:keys-next").Text; got != "right, pagedown, space" {
-		t.Fatalf("reset did not refresh draft: %q", got)
+	if got := keys(); got != "right, pagedown, space" {
+		t.Fatalf("reset did not restore shortcuts: %q", got)
+	}
+	if strings.Contains(strings.Join(app.Texts(), " "), "Ctrl + Shift + N") {
+		t.Fatal("reset left a stale chip")
 	}
 	app.Post(func() {
 		if got := v.cfg.Get().Keys[settings.Next][0]; got != "right" {
 			t.Errorf("reset did not update config: %q", got)
 		}
 	})
+}
+
+func TestKeyLabels(t *testing.T) {
+	for key, want := range map[string]string{"ctrl+shift+n": "Ctrl + Shift + N", "right": "→", "pagedown": "PgDn", "ctrl+=": "Ctrl + =", "alt+enter": "Alt + Enter", "f11": "F11", "]": "]"} {
+		if got := keyLabel(key); got != want {
+			t.Errorf("keyLabel(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
+
+// Explanations moved into tooltips must stay reachable: an info button on
+// the row and a search by the tooltip's words.
+func TestPreferencesTipsStaySearchable(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node { return preferences{v: newViewer(cx)}.Render(cx) }, nsgotest.Size(1040, 700),
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en"}))
+	app.Press("id:settings-nav-files")
+	if !app.Exists("id:tip-external-editor") {
+		t.Fatal("external editor lost its info button")
+	}
+	app.Type("id:settings-search", "asked for the first time")
+	if !app.Exists("id:settings-files-external-editor") {
+		t.Fatal("search by tooltip text missed the external editor")
+	}
 }

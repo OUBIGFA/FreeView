@@ -47,42 +47,66 @@ func providerLabel(cx *core.Scope, provider designpreview.ShellProvider) string 
 	return provider.Name
 }
 
+// shellProviders is a three-column table inside its panel: it reads faster
+// than one sentence per format, and provider names wrap in their column.
 func (p preferences) shellProviders(cx *core.Scope) core.Node {
 	v := p.v
-	return core.View{Style: core.Style{Gap: 12}, Children: []core.Node{
-		core.Dynamic(func(cx *core.Scope) core.Node {
-			state, colors := v.shellState.Get(), ui.ColorsOf(cx)
-			if !state.loaded {
-				return ui.Text(locales.DesignChecking(cx), textSmall, ui.Regular, colors.Muted)
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		state, colors := v.shellState.Get(), ui.ColorsOf(cx)
+		note := func(text string) core.Node {
+			return core.View{Style: core.Style{Padding: core.Symmetric(20, 0)}, Children: []core.Node{ui.Text(text, textBody, ui.Regular, colors.Muted)}}
+		}
+		if !state.loaded {
+			return note(locales.DesignChecking(cx))
+		}
+		if state.err != nil {
+			return note(locales.DesignInstallFailed(cx, state.err.Error()))
+		}
+		cell := func(text string, header bool, grow float32) core.Node {
+			size, color := textBody, colors.Text
+			if header {
+				size, color = textSmall, colors.Muted
 			}
-			if state.err != nil {
-				return ui.Text(locales.DesignInstallFailed(cx, state.err.Error()), textSmall, ui.Regular, colors.Muted)
+			style := core.Style{FontSize: size, LineHeight: 20, MinWidth: core.Pt(0), FlexShrink: 1}
+			if grow > 0 {
+				style.FlexGrow, style.FlexBasis = grow, core.Pt(0)
+			} else {
+				style.Width = core.Pt(56)
 			}
-			var rows []core.Node
-			for _, format := range state.state.Formats {
-				label := locales.DesignProviderRow(cx, strings.ToUpper(strings.TrimPrefix(format.Extension, ".")), providerLabel(cx, format.Thumbnail), providerLabel(cx, format.Preview))
-				if format.Error != "" {
-					label += "\n" + locales.DesignInstallFailed(cx, format.Error)
-				}
-				rows = append(rows, core.Text{TestID: "design-provider-" + strings.TrimPrefix(format.Extension, "."), Content: label,
-					Style: core.Style{FontSize: textSmall, LineHeight: 20}, StyleFunc: ui.Colored(colors.Muted)})
+			return core.Text{Content: text, Style: style, StyleFunc: ui.Colored(color)}
+		}
+		line := func(format, thumbnail, preview string, header bool) core.Node {
+			return core.View{Style: core.Style{Direction: core.Row, Gap: 16}, Children: []core.Node{
+				cell(format, header, 0), cell(thumbnail, header, 1), cell(preview, header, 1)}}
+		}
+		rows := []core.Node{core.View{Style: core.Style{Padding: core.Edges{Top: 16, Bottom: 8}}, Children: []core.Node{
+			line(locales.DesignFormat(cx), locales.DesignThumbnail(cx), locales.DesignPreviewPane(cx), true)}}}
+		for _, format := range state.state.Formats {
+			ext := strings.TrimPrefix(format.Extension, ".")
+			row := core.View{TestID: "design-provider-" + ext, Style: core.Style{Gap: 4, Padding: core.Symmetric(10, 0)}, Children: []core.Node{
+				line(strings.ToUpper(ext), providerLabel(cx, format.Thumbnail), providerLabel(cx, format.Preview), false)}}
+			if format.Error != "" {
+				// Indent past the format column so the error reads as part of its row.
+				row.Children = append(row.Children, core.Text{Content: locales.DesignInstallFailed(cx, format.Error),
+					Style: core.Style{FontSize: textSmall, LineHeight: 20, Margin: core.Edges{Left: 72}}, StyleFunc: ui.Colored(colors.Muted)})
 			}
-			return core.View{Style: core.Style{Gap: 8}, Children: rows}
-		}),
-		core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{
-			ui.Button{TestID: "design-shell-refresh", Text: locales.DesignRefresh(cx), Variant: ui.ButtonOutline, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(),
-				Disabled: v.designBusy.Get, OnPress: v.refreshShellState},
-		}},
-	}}
+			rows = append(rows, hairline(cx), row)
+		}
+		return core.View{Style: core.Style{Padding: core.Edges{Bottom: 6}}, Children: rows}
+	})
 }
 
+// shellOverlays lists one panel row per format. Restore shows only after
+// FreeView changed that format, and sits before the switch so every switch
+// on the page shares the panel's right edge.
 func (p preferences) shellOverlays(cx *core.Scope) core.Node {
 	v := p.v
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		snapshot, colors := v.shellState.Get(), ui.ColorsOf(cx)
+		snapshot := v.shellState.Get()
 		var rows []core.Node
 		if snapshot.loaded && !snapshot.state.ShowIcons {
-			rows = append(rows, ui.Text(locales.DesignOverlaysDisabled(cx), textSmall, ui.Regular, colors.Muted))
+			rows = append(rows, core.View{Style: core.Style{Padding: core.Symmetric(16, 0)}, Children: []core.Node{
+				ui.Text(locales.DesignOverlaysDisabled(cx), textBody, ui.Regular, ui.ColorsOf(cx).Muted)}})
 		}
 		for _, ext := range []string{".psd", ".psb", ".svg"} {
 			var state designpreview.ShellFormat
@@ -93,18 +117,23 @@ func (p preferences) shellOverlays(cx *core.Scope) core.Node {
 				}
 			}
 			id := strings.TrimPrefix(ext, ".")
-			rows = append(rows, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(36)}, Children: []core.Node{
-				core.Text{Content: strings.ToUpper(id), Style: core.Style{FontSize: textBody, FlexGrow: 1}},
-				ui.Switch{TestID: "design-overlay-" + id, Label: locales.DesignOverlayLabel(cx, strings.ToUpper(id)), Checked: func() bool { return state.OverlayVisible },
-					Disabled: func() bool {
-						return v.designBusy.Get() || !snapshot.loaded || snapshot.err != nil || state.Error != "" || !snapshot.state.ShowIcons
-					},
-					OnChange: func(on bool) { action := setShellOverlay; v.componentAction(func() error { return action(ext, on) }) }},
-				ui.Button{TestID: "design-overlay-restore-" + id, Text: locales.DesignOverlayRestore(cx), Variant: ui.ButtonGhost, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody},
-					Disabled: func() bool { return v.designBusy.Get() || !state.OverlayManaged },
-					OnPress:  func() { action := restoreShellOverlay; v.componentAction(func() error { return action(ext) }) }},
-			}})
+			controls := []core.Node{}
+			if state.OverlayManaged {
+				controls = append(controls, ui.Button{TestID: "design-overlay-restore-" + id, Text: locales.DesignOverlayRestore(cx), Variant: ui.ButtonGhost, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody},
+					Disabled: v.designBusy.Get,
+					OnPress:  func() { action := restoreShellOverlay; v.componentAction(func() error { return action(ext) }) }})
+			}
+			controls = append(controls, ui.Switch{TestID: "design-overlay-" + id, Label: locales.DesignOverlayLabel(cx, strings.ToUpper(id)), Checked: func() bool { return state.OverlayVisible },
+				Disabled: func() bool {
+					return v.designBusy.Get() || !snapshot.loaded || snapshot.err != nil || state.Error != "" || !snapshot.state.ShowIcons
+				},
+				OnChange: func(on bool) { action := setShellOverlay; v.componentAction(func() error { return action(ext, on) }) }})
+			if len(rows) > 0 {
+				rows = append(rows, hairline(cx))
+			}
+			rows = append(rows, settingRow(cx, "design-overlay-row-"+id, ui.SettingsItem{ID: id, Title: strings.ToUpper(id),
+				Control: ui.HStack{Gap: 12, Children: controls}}))
 		}
-		return core.View{Style: core.Style{Gap: 8}, Children: rows}
+		return core.View{Children: rows}
 	})
 }

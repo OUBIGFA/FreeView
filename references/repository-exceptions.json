@@ -18,11 +18,11 @@
     },
     {
       "path": "assets/screenshots/FreeView-preferences.png",
-      "source": "FreeView native window on a private Windows desktop, 2026-11-29",
+      "source": "FreeView native window on a private Windows desktop, 2026-12-01",
       "license": "GPL-3.0-only",
       "reason": "README preview of the Preferences window",
-      "bytes": 47853,
-      "sha256": "40fec5afaebe5e2daaedda8e8ef3a34836e62cc3b0a92fb984b44a45a3faff7f"
+      "bytes": 44021,
+      "sha256": "59d37861e2e584d9ec994f0f4e6df0704aa3a3856c91ac863fb320316636d8cc"
     },
     {
       "path": "assets/screenshots/FreeView-lightbox.png",
@@ -34,19 +34,27 @@
     },
     {
       "path": "assets/screenshots/FreeView-preferences-dark.png",
-      "source": "FreeView native window with English and dark appearance selected in the test process, private Windows desktop, 2026-11-29",
+      "source": "FreeView native window with English and dark appearance selected in the test process, private Windows desktop, 2026-12-01",
       "license": "GPL-3.0-only",
       "reason": "Design reference for dark settings and original brand colors",
-      "bytes": 50560,
-      "sha256": "67cf5d1b5cf5fa80145f8baeeab43293b0024245e9d2fdf11e453edd83d4d336"
+      "bytes": 47283,
+      "sha256": "fe2d882c4a6dffabe2e2e23c9285357bb8d2d0cb90357c2df29907f01909fb2a"
     },
     {
       "path": "assets/screenshots/FreeView-explorer-settings.png",
       "source": "FreeView native window on a private Windows desktop, 2026-12-01",
       "license": "GPL-3.0-only",
-      "reason": "Design reference for actual Explorer providers, per-format thumbnail overlays and left-aligned reset action",
-      "bytes": 60031,
-      "sha256": "d7da3a939aac64a499203b867833fb34219f122bbded89a7253c276e6d70e961"
+      "reason": "Design reference for grouped settings panels, the Explorer component row and the provider table",
+      "bytes": 44653,
+      "sha256": "e5e12a6b5684a9a5852c5fa041df3623cbd3b0f994cc76b4ddf055abbc30a9bb"
+    },
+    {
+      "path": "assets/screenshots/FreeView-preferences-keyboard.png",
+      "source": "FreeView native window on a private Windows desktop, 2026-12-01",
+      "license": "GPL-3.0-only",
+      "reason": "Design reference for keyboard shortcut chips in grouped settings panels",
+      "bytes": 45908,
+      "sha256": "e275166ff56639f02f664753a2533c78edcb74b3fa9ea3288b85508b8ba831f3"
     }
   ]
 }

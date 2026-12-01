@@ -13,6 +13,7 @@ const (
 	textBody          core.Points = 14
 	textSmall         core.Points = 13
 	textTitle         core.Points = 16
+	textSection       core.Points = 20
 	textHeading       core.Points = 28
 	controlHeight     core.Points = 36
 	radiusControl     core.Points = 8

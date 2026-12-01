@@ -51,6 +51,7 @@ var Parameters = map[string][]string{
 	"InfoPosition":            {"index", "count"},
 	"InfoZoom":                {"percent"},
 	"Title":                   {"name", "position"},
+	"PrefsRemoveKey":          {"key"},
 	"PrefsSaveFailed":         {"error_"},
 	"PrefsLoadFailed":         {"error_"},
 	"AboutVersion":            {"version"},
@@ -74,7 +75,6 @@ var Parameters = map[string][]string{
 	"InfoCache":               {"hits", "reads", "evictions"},
 	"DesignInstalled":         {"version", "formats"},
 	"DesignInstallFailed":     {"error_"},
-	"DesignProviderRow":       {"format", "thumbnail", "preview"},
 	"DesignProviderMissing":   {"name"},
 	"DesignProviderBlocked":   {"name"},
 	"DesignOverlayLabel":      {"format"},
@@ -94,6 +94,7 @@ type Translation struct {
 	InfoPosition            func(index string, count string) string
 	InfoZoom                func(percent string) string
 	Title                   func(name string, position string) string
+	PrefsRemoveKey          func(key string) string
 	PrefsSaveFailed         func(error_ string) string
 	PrefsLoadFailed         func(error_ string) string
 	AboutVersion            func(version string) string
@@ -117,7 +118,6 @@ type Translation struct {
 	InfoCache               func(hits string, reads string, evictions string) string
 	DesignInstalled         func(version string, formats string) string
 	DesignInstallFailed     func(error_ string) string
-	DesignProviderRow       func(format string, thumbnail string, preview string) string
 	DesignProviderMissing   func(name string) string
 	DesignProviderBlocked   func(name string) string
 	DesignOverlayLabel      func(format string) string
@@ -191,7 +191,6 @@ const (
 	textPrefsMouseGroup
 	textPrefsKeyboard
 	textPrefsKeyboardGroup
-	textPrefsKeysHint
 	textPrefsRecord
 	textPrefsRecording
 	textPrefsView
@@ -370,12 +369,17 @@ const (
 	textDesignRemove
 	textDesignProviders
 	textDesignProvidersHint
+	textDesignExplorer
+	textDesignFormat
+	textDesignThumbnail
+	textDesignPreviewPane
 	textDesignProviderNone
 	textDesignRefresh
 	textDesignOverlays
 	textDesignOverlaysHint
 	textDesignOverlaysDisabled
 	textDesignOverlayRestore
+	textDesignGSNotInstalled
 	textDesignGSInstalled
 	textDesignGSHint
 	textDesignGSInstall
@@ -449,7 +453,6 @@ var keyOfText = [numTexts]string{
 	"prefsMouseGroup",
 	"prefsKeyboard",
 	"prefsKeyboardGroup",
-	"prefsKeysHint",
 	"prefsRecord",
 	"prefsRecording",
 	"prefsView",
@@ -628,12 +631,17 @@ var keyOfText = [numTexts]string{
 	"designRemove",
 	"designProviders",
 	"designProvidersHint",
+	"designExplorer",
+	"designFormat",
+	"designThumbnail",
+	"designPreviewPane",
 	"designProviderNone",
 	"designRefresh",
 	"designOverlays",
 	"designOverlaysHint",
 	"designOverlaysDisabled",
 	"designOverlayRestore",
+	"designGSNotInstalled",
 	"designGSInstalled",
 	"designGSHint",
 	"designGSInstall",
@@ -705,8 +713,7 @@ var textsEn = i18n.NewTexts(""+
 	"Mouse buttons and wheel"+
 	"Keyboard"+
 	"Shortcuts"+
-	"Separate shortcuts with commas, such as right, ctrl+shift+n; Record adds the next key you press"+
-	"Record"+
+	"Add"+
 	"Press a key…"+
 	"Viewing"+
 	"Display"+
@@ -875,23 +882,28 @@ var textsEn = i18n.NewTexts(""+
 	"Preview AI, EPS, SVG and the first page of PDF; use embedded previews when PSD or PSB cannot be decoded"+
 	"Enable design file previews in Settings → Files to open this file"+
 	"Preview, dimensions refer to this preview"+
-	"Explorer thumbnails and preview pane"+
+	"Thumbnail and preview component"+
 	"Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView"+
 	"ai-psd-thumbnails is not installed"+
 	"Checking installed components…"+
 	"Applying changes or waiting for the installer…"+
 	"Install or choose formats…"+
 	"Uninstall…"+
-	"Current Explorer providers"+
+	"Current providers"+
 	"Windows may choose another installed provider; these registrations do not confirm that every file can be rendered"+
+	"File Explorer"+
+	"Format"+
+	"Thumbnail"+
+	"Preview pane"+
 	"Not registered"+
 	"Refresh status"+
-	"File icons on design thumbnails"+
+	"Thumbnail file icons"+
 	"Use the associated file icon for PSD, PSB and SVG only; Restore returns each format to its setting before FreeView changed it"+
 	"Enable “Display file icon on thumbnails” in Windows Folder Options first"+
 	"Restore"+
-	"Ghostscript is installed; restart Explorer preview hosts if they cached its absence"+
-	"Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately"+
+	"Not installed"+
+	"Installed"+
+	"Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately; restart Explorer preview hosts if they cached its absence"+
 	"Install Ghostscript…",
 	[]uint16{
 		8,
@@ -958,8 +970,7 @@ var textsEn = i18n.NewTexts(""+
 		23,
 		8,
 		9,
-		95,
-		6,
+		3,
 		14,
 		7,
 		7,
@@ -1128,23 +1139,28 @@ var textsEn = i18n.NewTexts(""+
 		103,
 		67,
 		41,
-		36,
+		31,
 		283,
 		34,
 		32,
 		48,
 		28,
 		12,
-		26,
+		17,
 		113,
+		13,
+		6,
+		9,
+		12,
 		14,
 		14,
-		31,
+		20,
 		125,
 		76,
 		7,
-		83,
-		148,
+		13,
+		9,
+		207,
 		22,
 	})
 
@@ -1214,8 +1230,7 @@ var textsZhHans = i18n.NewTexts(""+
 	"鼠标按键与滚轮"+
 	"键盘"+
 	"快捷键"+
-	"多个快捷键用英文逗号分隔，例如 right, ctrl+shift+n；点“录制”后按下的键会被添加"+
-	"录制"+
+	"添加"+
 	"请按键…"+
 	"查看"+
 	"显示"+
@@ -1384,23 +1399,28 @@ var textsZhHans = i18n.NewTexts(""+
 	"预览 AI、EPS、SVG 和 PDF 首页；PSD 或 PSB 无法解码时尝试内嵌预览"+
 	"请在设置 → 文件中开启设计文件预览后打开此文件"+
 	"预览，尺寸为预览图尺寸"+
-	"资源管理器缩略图与预览窗格"+
+	"缩略图与预览组件"+
 	"可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理"+
 	"尚未安装 ai-psd-thumbnails"+
 	"正在检查已安装组件…"+
 	"正在应用更改或等待安装器完成…"+
 	"安装或选择格式…"+
 	"卸载…"+
-	"当前资源管理器提供程序"+
+	"当前提供程序"+
 	"Windows 可能使用其他已安装程序；这里显示当前关联，不代表每个文件都能正常显示"+
+	"资源管理器"+
+	"格式"+
+	"缩略图"+
+	"预览窗格"+
 	"未注册"+
 	"刷新状态"+
-	"设计文件缩略图角标"+
+	"缩略图角标"+
 	"仅为 PSD、PSB、SVG 使用关联的文件图标；恢复按钮还原 FreeView 修改前的设置"+
 	"请先在 Windows 文件夹选项中开启“在缩略图上显示文件图标”"+
 	"恢复"+
-	"已安装 Ghostscript；资源管理器若已缓存缺失状态，需要重新打开预览进程"+
-	"用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载"+
+	"未安装"+
+	"已安装"+
+	"用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载；安装后资源管理器若仍不显示，需要重新打开预览进程"+
 	"安装 Ghostscript…",
 	[]uint16{
 		8,
@@ -1467,7 +1487,6 @@ var textsZhHans = i18n.NewTexts(""+
 		21,
 		6,
 		9,
-		110,
 		6,
 		12,
 		6,
@@ -1637,23 +1656,28 @@ var textsZhHans = i18n.NewTexts(""+
 		84,
 		68,
 		33,
-		39,
+		24,
 		241,
 		30,
 		30,
 		45,
 		24,
 		9,
-		33,
+		18,
 		110,
+		15,
+		6,
 		9,
 		12,
-		27,
+		9,
+		12,
+		15,
 		99,
 		81,
 		6,
-		96,
-		107,
+		9,
+		9,
+		182,
 		21,
 	})
 
@@ -1735,6 +1759,9 @@ func Supply(lang string, t Translation) {
 	if t.Title != nil {
 		s.Title = t.Title
 	}
+	if t.PrefsRemoveKey != nil {
+		s.PrefsRemoveKey = t.PrefsRemoveKey
+	}
 	if t.PrefsSaveFailed != nil {
 		s.PrefsSaveFailed = t.PrefsSaveFailed
 	}
@@ -1803,9 +1830,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DesignInstallFailed != nil {
 		s.DesignInstallFailed = t.DesignInstallFailed
-	}
-	if t.DesignProviderRow != nil {
-		s.DesignProviderRow = t.DesignProviderRow
 	}
 	if t.DesignProviderMissing != nil {
 		s.DesignProviderMissing = t.DesignProviderMissing
@@ -2461,19 +2485,34 @@ func PrefsKeyboardGroup(cx *core.Scope) string { return For(cx).PrefsKeyboardGro
 // PrefsKeyboardGroup is the package's PrefsKeyboardGroup in the language of msgs.
 func (msgs Messages) PrefsKeyboardGroup() string { return msgs.text(textPrefsKeyboardGroup) }
 
-// PrefsKeysHint says "Separate shortcuts with commas, such as right, ctrl+shift+n; Record adds the next key you press"
-// in the language the app shows under cx.
-func PrefsKeysHint(cx *core.Scope) string { return For(cx).PrefsKeysHint() }
-
-// PrefsKeysHint is the package's PrefsKeysHint in the language of msgs.
-func (msgs Messages) PrefsKeysHint() string { return msgs.text(textPrefsKeysHint) }
-
-// PrefsRecord says "Record"
+// PrefsRecord says "Add"
 // in the language the app shows under cx.
 func PrefsRecord(cx *core.Scope) string { return For(cx).PrefsRecord() }
 
 // PrefsRecord is the package's PrefsRecord in the language of msgs.
 func (msgs Messages) PrefsRecord() string { return msgs.text(textPrefsRecord) }
+
+// PrefsRemoveKey says "Remove {key}"
+// in the language the app shows under cx.
+func PrefsRemoveKey(cx *core.Scope, key string) string { return For(cx).PrefsRemoveKey(key) }
+
+// PrefsRemoveKey is the package's PrefsRemoveKey in the language of msgs.
+func (msgs Messages) PrefsRemoveKey(key string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PrefsRemoveKey(key))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].PrefsRemoveKey; f != nil {
+			return f(key)
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(key)
+		case "zh-Hans":
+			return "删除 " + key
+		}
+	}
+}
 
 // PrefsRecording says "Press a key…"
 // in the language the app shows under cx.
@@ -4131,7 +4170,7 @@ func DesignPreviewLabel(cx *core.Scope) string { return For(cx).DesignPreviewLab
 // DesignPreviewLabel is the package's DesignPreviewLabel in the language of msgs.
 func (msgs Messages) DesignPreviewLabel() string { return msgs.text(textDesignPreviewLabel) }
 
-// DesignShell says "Explorer thumbnails and preview pane"
+// DesignShell says "Thumbnail and preview component"
 // in the language the app shows under cx.
 func DesignShell(cx *core.Scope) string { return For(cx).DesignShell() }
 
@@ -4228,7 +4267,7 @@ func (msgs Messages) DesignInstallFailed(error_ string) string {
 	}
 }
 
-// DesignProviders says "Current Explorer providers"
+// DesignProviders says "Current providers"
 // in the language the app shows under cx.
 func DesignProviders(cx *core.Scope) string { return For(cx).DesignProviders() }
 
@@ -4242,29 +4281,33 @@ func DesignProvidersHint(cx *core.Scope) string { return For(cx).DesignProviders
 // DesignProvidersHint is the package's DesignProvidersHint in the language of msgs.
 func (msgs Messages) DesignProvidersHint() string { return msgs.text(textDesignProvidersHint) }
 
-// DesignProviderRow says "{format} — Thumbnail: {thumbnail} · Preview pane: {preview}"
+// DesignExplorer says "File Explorer"
 // in the language the app shows under cx.
-func DesignProviderRow(cx *core.Scope, format string, thumbnail string, preview string) string {
-	return For(cx).DesignProviderRow(format, thumbnail, preview)
-}
+func DesignExplorer(cx *core.Scope) string { return For(cx).DesignExplorer() }
 
-// DesignProviderRow is the package's DesignProviderRow in the language of msgs.
-func (msgs Messages) DesignProviderRow(format string, thumbnail string, preview string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DesignProviderRow(format, thumbnail, preview))
-	}
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if f := supplied[lang].DesignProviderRow; f != nil {
-			return f(format, thumbnail, preview)
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(format) + " — Thumbnail: " + msgs.arg(thumbnail) + " · Preview pane: " + msgs.arg(preview)
-		case "zh-Hans":
-			return format + " — 缩略图：" + thumbnail + " · 预览窗格：" + preview
-		}
-	}
-}
+// DesignExplorer is the package's DesignExplorer in the language of msgs.
+func (msgs Messages) DesignExplorer() string { return msgs.text(textDesignExplorer) }
+
+// DesignFormat says "Format"
+// in the language the app shows under cx.
+func DesignFormat(cx *core.Scope) string { return For(cx).DesignFormat() }
+
+// DesignFormat is the package's DesignFormat in the language of msgs.
+func (msgs Messages) DesignFormat() string { return msgs.text(textDesignFormat) }
+
+// DesignThumbnail says "Thumbnail"
+// in the language the app shows under cx.
+func DesignThumbnail(cx *core.Scope) string { return For(cx).DesignThumbnail() }
+
+// DesignThumbnail is the package's DesignThumbnail in the language of msgs.
+func (msgs Messages) DesignThumbnail() string { return msgs.text(textDesignThumbnail) }
+
+// DesignPreviewPane says "Preview pane"
+// in the language the app shows under cx.
+func DesignPreviewPane(cx *core.Scope) string { return For(cx).DesignPreviewPane() }
+
+// DesignPreviewPane is the package's DesignPreviewPane in the language of msgs.
+func (msgs Messages) DesignPreviewPane() string { return msgs.text(textDesignPreviewPane) }
 
 // DesignProviderNone says "Not registered"
 // in the language the app shows under cx.
@@ -4328,7 +4371,7 @@ func DesignRefresh(cx *core.Scope) string { return For(cx).DesignRefresh() }
 // DesignRefresh is the package's DesignRefresh in the language of msgs.
 func (msgs Messages) DesignRefresh() string { return msgs.text(textDesignRefresh) }
 
-// DesignOverlays says "File icons on design thumbnails"
+// DesignOverlays says "Thumbnail file icons"
 // in the language the app shows under cx.
 func DesignOverlays(cx *core.Scope) string { return For(cx).DesignOverlays() }
 
@@ -4380,14 +4423,21 @@ func DesignOverlayRestore(cx *core.Scope) string { return For(cx).DesignOverlayR
 // DesignOverlayRestore is the package's DesignOverlayRestore in the language of msgs.
 func (msgs Messages) DesignOverlayRestore() string { return msgs.text(textDesignOverlayRestore) }
 
-// DesignGSInstalled says "Ghostscript is installed; restart Explorer preview hosts if they cached its absence"
+// DesignGSNotInstalled says "Not installed"
+// in the language the app shows under cx.
+func DesignGSNotInstalled(cx *core.Scope) string { return For(cx).DesignGSNotInstalled() }
+
+// DesignGSNotInstalled is the package's DesignGSNotInstalled in the language of msgs.
+func (msgs Messages) DesignGSNotInstalled() string { return msgs.text(textDesignGSNotInstalled) }
+
+// DesignGSInstalled says "Installed"
 // in the language the app shows under cx.
 func DesignGSInstalled(cx *core.Scope) string { return For(cx).DesignGSInstalled() }
 
 // DesignGSInstalled is the package's DesignGSInstalled in the language of msgs.
 func (msgs Messages) DesignGSInstalled() string { return msgs.text(textDesignGSInstalled) }
 
-// DesignGSHint says "Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately"
+// DesignGSHint says "Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately; restart Explorer preview hosts if they cached its absence"
 // in the language the app shows under cx.
 func DesignGSHint(cx *core.Scope) string { return For(cx).DesignGSHint() }
 

@@ -114,52 +114,59 @@ func (v *viewer) componentAction(action func() error) {
 	}()
 }
 
-func (p preferences) designGroup(cx *core.Scope) ui.SettingsGroup {
+func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 	v := p.v
 	button := func(id, text string, action func() error) core.Node {
 		return ui.Button{TestID: id, Text: text, Variant: ui.ButtonOutline, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(),
 			Disabled: func() bool { return v.designBusy.Get() }, OnPress: func() { v.componentAction(action) }}
 	}
-	// Only the live component-status region rebuilds after an installer returns;
-	// it keeps the preferences page's scroll position and search metadata stable.
-	status := core.Dynamic(func(cx *core.Scope) core.Node {
+	// The live state is each row's value line; only the button list
+	// rebuilds, which keeps the page's scroll position and search stable.
+	shellState := func() string {
 		state := v.designState.Get()
-		text := locales.DesignNotInstalled(cx)
-		if !state.loaded {
-			text = locales.DesignChecking(cx)
+		switch {
+		case v.designBusy.Get():
+			return locales.DesignWorking(cx)
+		case state.err != nil:
+			return locales.DesignInstallFailed(cx, state.err.Error())
+		case !state.loaded:
+			return locales.DesignChecking(cx)
+		case state.status.Installed:
+			return locales.DesignInstalled(cx, state.status.Version, strings.Join(state.status.Formats, ", "))
 		}
-		if state.status.Installed {
-			text = locales.DesignInstalled(cx, state.status.Version, strings.Join(state.status.Formats, ", "))
-		}
-		if state.err != nil {
-			text = locales.DesignInstallFailed(cx, state.err.Error())
-		}
-		if v.designBusy.Get() {
-			text = locales.DesignWorking(cx)
-		}
+		return locales.DesignNotInstalled(cx)
+	}
+	shellControls := core.Dynamic(func(cx *core.Scope) core.Node {
 		controls := []core.Node{button("design-shell-install", locales.DesignInstallOrChange(cx), installShell)}
-		if state.status.Installed {
+		if v.designState.Get().status.Installed {
 			controls = append(controls, button("design-shell-remove", locales.DesignRemove(cx), uninstallShell))
 		}
-		colors := ui.ColorsOf(cx)
-		return core.View{Style: core.Style{Gap: 12}, Children: []core.Node{
-			ui.Text(text, textSmall, ui.Regular, colors.Muted), core.View{Style: core.Style{Direction: core.Row, Gap: 8, Wrap: core.Wrap}, Children: controls},
-		}}
+		return ui.HStack{Gap: 8, Children: controls}
 	})
-	gsStatus := ui.Textf(func() string {
+	gsState := func() string {
 		if v.designState.Get().status.Ghostscript != "" {
 			return locales.DesignGSInstalled(cx)
 		}
-		return locales.DesignGSHint(cx)
-	}, textSmall, ui.Regular, ui.ColorsOf(cx).Muted)
-	return ui.SettingsGroup{ID: "design", Title: locales.DesignComponents(cx), Items: []ui.SettingsItem{
-		{ID: "design-previews", Title: locales.DesignEnable(cx), Description: locales.DesignEnableHint(cx),
-			Control: toggle(func(c settings.Config) bool { return c.DesignPreviews }, func(c *settings.Config, on bool) { c.DesignPreviews = on }, v, "design-previews")},
-		{ID: "design-shell", Title: locales.DesignShell(cx), Description: locales.DesignShellHint(cx), Stacked: true, Control: status},
-		{ID: "design-providers", Title: locales.DesignProviders(cx), Description: locales.DesignProvidersHint(cx), Stacked: true, Control: p.shellProviders(cx)},
-		{ID: "design-overlays", Title: locales.DesignOverlays(cx), Description: locales.DesignOverlaysHint(cx), Stacked: true, Control: p.shellOverlays(cx)},
-		{ID: "design-gs", Title: "Ghostscript", Stacked: true, Control: core.View{Style: core.Style{Gap: 12}, Children: []core.Node{
-			gsStatus, core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{button("design-gs-install", locales.DesignGSInstall(cx), installGhostscript)}},
-		}}},
-	}}
+		return locales.DesignGSNotInstalled(cx)
+	}
+	refresh := ui.Button{TestID: "design-shell-refresh", Text: locales.DesignRefresh(cx), Variant: ui.ButtonGhost, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(),
+		Disabled: v.designBusy.Get, OnPress: v.refreshShellState}
+	// In-app previews, the separately managed Explorer component, its
+	// effective providers and the per-format icons are separate decisions.
+	return []ui.SettingsGroup{
+		{ID: "design", Title: locales.DesignComponents(cx), Items: []ui.SettingsItem{
+			{ID: "design-previews", Title: locales.DesignEnable(cx),
+				Control: withTip(locales.DesignEnableHint(cx), toggle(func(c settings.Config) bool { return c.DesignPreviews }, func(c *settings.Config, on bool) { c.DesignPreviews = on }, v, "design-previews"))},
+			{ID: "design-gs", Title: "Ghostscript", Control: withValue(locales.DesignGSHint(cx), gsState, button("design-gs-install", locales.DesignGSInstall(cx), installGhostscript))},
+		}},
+		{ID: "explorer", Title: locales.DesignExplorer(cx), Items: []ui.SettingsItem{
+			{ID: "design-shell", Title: locales.DesignShell(cx), Control: withValue(locales.DesignShellHint(cx), shellState, shellControls)},
+		}},
+		{ID: "providers", Title: locales.DesignProviders(cx), Actions: []core.Node{headingTip{infoTip(cx, "tip-design-providers", locales.DesignProvidersHint(cx))}, refresh}, Items: []ui.SettingsItem{
+			{ID: "design-providers", Title: locales.DesignProviders(cx), Keywords: []string{locales.DesignProvidersHint(cx)}, Content: p.shellProviders(cx)},
+		}},
+		{ID: "overlays", Title: locales.DesignOverlays(cx), Actions: []core.Node{headingTip{infoTip(cx, "tip-design-overlays", locales.DesignOverlaysHint(cx))}}, Items: []ui.SettingsItem{
+			{ID: "design-overlays", Title: locales.DesignOverlays(cx), Keywords: []string{locales.DesignOverlaysHint(cx), "PSD", "PSB", "SVG"}, Content: p.shellOverlays(cx)},
+		}},
+	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -94,10 +95,14 @@ func openPreferences(v *viewer) {
 	})
 }
 
+// Settings layout, see docs/ui-design.md "设置窗口".
 const (
-	prefsSidebarWidth = 200
-	prefsPageMargin   = 32
-	prefsPageWidth    = 704
+	prefsSidebarWidth             = 200
+	prefsPageMargin               = 40
+	prefsPageWidth                = 704
+	prefsPanelPadding core.Points = 20
+	prefsRowHeight    core.Points = 60
+	prefsGroupGap     core.Points = 40
 )
 
 type preferences struct{ v *viewer }
@@ -134,7 +139,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 		}}
 	// Metadata is stable while a setting changes. Build fresh row models
 	// only for navigation, search or reset, so inputs keep focus and scroll.
-	catalog := core.Untracked(cx, func() []ui.SettingsCategory { return p.categories(cx) })
+	catalog := core.Untracked(cx, func() []ui.SettingsCategory { return tipSearch(p.categories(cx)) })
 	var nav []ui.SidebarItem
 	for _, c := range catalog {
 		label := ui.Text(c.Title, textBody, ui.Regular, colors.Text)
@@ -169,7 +174,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	page := core.Dynamic(func(cx *core.Scope) core.Node {
 		resets.Get()
 		id, q := category.Get(), strings.TrimSpace(query.Get())
-		all := core.Untracked(cx, func() []ui.SettingsCategory { return p.categories(cx) })
+		all := core.Untracked(cx, func() []ui.SettingsCategory { return tipSearch(p.categories(cx)) })
 		shown := all[:1]
 		for i, c := range all {
 			if c.ID == id {
@@ -209,64 +214,171 @@ func prefsColumn(child core.Node) core.View {
 		Children: []core.Node{core.View{Style: core.Style{Width: core.Pct(100), MaxWidth: core.Pt(prefsPageWidth)}, Children: []core.Node{child}}}}
 }
 
-// prefsRows uses open sections rather than cards. Controls keep a stable
-// right edge; wide inputs get their own row so translated labels can wrap.
+// rowExtras rides in a SettingsItem's Control to give prefsRows what
+// ui.SettingsItem has no field for: a hover explanation behind an info
+// button, and a live second line such as a path or a component's state.
+// Description stays for fixed values only (a version, a URL, a license).
+type rowExtras struct {
+	tip     string
+	value   func() string
+	control core.Node
+}
+
+func (x rowExtras) Render(*core.Scope) core.Node { return x.control }
+
+// withTip moves an explanation off the row into a tooltip.
+func withTip(tip string, control core.Node) core.Node { return rowExtras{tip: tip, control: control} }
+
+func withValue(tip string, value func() string, control core.Node) core.Node {
+	return rowExtras{tip: tip, value: value, control: control}
+}
+
+// tipSearch adds each row's tooltip to its keywords, as search reads only
+// the item's own text fields.
+func tipSearch(categories []ui.SettingsCategory) []ui.SettingsCategory {
+	for ci := range categories {
+		for gi := range categories[ci].Groups {
+			items := categories[ci].Groups[gi].Items
+			for ii := range items {
+				if x, ok := items[ii].Control.(rowExtras); ok && x.tip != "" {
+					items[ii].Keywords = append(items[ii].Keywords, x.tip)
+				}
+			}
+		}
+	}
+	return categories
+}
+
+// infoTip is the focusable info button that carries a row's explanation.
+func infoTip(cx *core.Scope, id, tip string) core.Node {
+	return ui.IconButton{TestID: id, Icon: solar.InfoCircle, Variant: ui.IconButtonGhost, Size: 24, IconSize: 16, Tint: ui.ColorsOf(cx).Muted,
+		Label: tip, Tooltip: func() string { return tip }, OnPress: func() {}}
+}
+
+// headingTip marks a group action as the heading's info button, which
+// sits right after the title instead of at the far end with the actions.
+type headingTip struct{ core.Node }
+
+// groupHeading is a group's title, its info button and, at the right end,
+// its other actions.
+func groupHeading(cx *core.Scope, title string, actions ...core.Node) core.Node {
+	colors := ui.ColorsOf(cx)
+	children := []core.Node{core.Text{Content: title, Role: core.RoleHeader,
+		Style: core.Style{FontSize: textTitle, LineHeight: 24, FontWeight: ui.Semibold, FlexShrink: 1, MinWidth: core.Pt(0)}, StyleFunc: ui.Colored(colors.Text)}}
+	var end []core.Node
+	for _, action := range actions {
+		if tip, ok := action.(headingTip); ok {
+			children = append(children, tip.Node)
+		} else {
+			end = append(end, action)
+		}
+	}
+	children = append(children, core.View{Style: core.Style{FlexGrow: 1}})
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, MinHeight: core.Pt(controlHeight), Margin: core.Edges{Bottom: 8}},
+		Children: append(children, end...)}
+}
+
+// hairline separates rows inside a panel.
+func hairline(cx *core.Scope) core.Node {
+	return core.View{StyleFunc: func() core.Style { return core.Style{Height: core.Pt(1), Background: cx.Palette().Colors["line"]} }}
+}
+
+// prefsPanel is one group's filled surface on the page background. It is
+// the only container level: rows inside are separated by hairlines, never
+// by nested boxes.
+func prefsPanel(cx *core.Scope, rows []core.Node) core.Node {
+	var children []core.Node
+	for i, row := range rows {
+		if i > 0 {
+			children = append(children, hairline(cx))
+		}
+		children = append(children, row)
+	}
+	return core.View{StyleFunc: func() core.Style {
+		return core.Style{Background: cx.Palette().Surface, CornerRadius: radiusPanel, BorderCurve: core.BorderCurveContinuous, Padding: core.Symmetric(0, prefsPanelPadding)}
+	}, Children: children}
+}
+
+// settingRow is the one row layout: the title, an optional info button and
+// one muted value line on the left, and the control at the panel's right
+// edge; Stacked controls go below.
+func settingRow(cx *core.Scope, id string, item ui.SettingsItem) core.Node {
+	colors := ui.ColorsOf(cx)
+	extras, _ := item.Control.(rowExtras)
+	if extras.control != nil {
+		item.Control = extras.control
+	}
+	item.Control = namedSettingControl(item.Control, item.Title)
+	title := ui.Text(item.Title, textBody, ui.Regular, colors.Text)
+	title.Style.LineHeight, title.Style.FlexShrink, title.Style.MinWidth = 20, 1, core.Pt(0)
+	if item.Leading != nil {
+		title.Style.FontSize, title.Style.FontWeight, title.Style.LineHeight = textHeading, ui.Semibold, 36
+	}
+	heading := []core.Node{title}
+	if extras.tip != "" {
+		heading = append(heading, infoTip(cx, "tip-"+item.ID, extras.tip))
+	}
+	labels := []core.Node{core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, MinHeight: core.Pt(24)}, Children: heading}}
+	if item.Description != "" {
+		labels = append(labels, core.Text{Content: item.Description, Style: core.Style{FontSize: textSmall, LineHeight: 20}, StyleFunc: ui.Colored(colors.Muted)})
+	}
+	if value := extras.value; value != nil {
+		labels = append(labels, core.Show{When: func() bool { return value() != "" }, Then: func(*core.Scope) core.Node {
+			return core.Text{TestID: id + "-value", ContentFunc: value, MaxLines: 2,
+				Style: core.Style{FontSize: textSmall, LineHeight: 20, MinWidth: core.Pt(0)}, StyleFunc: ui.Colored(colors.Muted)}
+		}})
+	}
+	var children []core.Node
+	if item.Leading != nil {
+		children = append(children, item.Leading)
+	}
+	children = append(children, core.View{Style: core.Style{MinWidth: core.Pt(0), FlexGrow: 1, FlexShrink: 1}, Children: labels})
+	if item.Control != nil && !item.Stacked {
+		children = append(children, core.View{Style: core.Style{FlexShrink: 0, MaxWidth: core.Pct(70)}, Children: []core.Node{item.Control}})
+	}
+	row := core.View{TestID: id, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter,
+		Gap: 24, MinHeight: core.Pt(prefsRowHeight), Padding: core.Symmetric(12, 0)}, Children: children}
+	if item.Stacked {
+		row.Style.Direction, row.Style.AlignItems, row.Style.Gap = core.Column, core.AlignStretch, 12
+		row.Children = append(row.Children, item.Control)
+	}
+	return row
+}
+
+// prefsRows renders each group as a heading over one panel. Content items
+// own their padding, so a table or a live list can line up with the rows.
 func prefsRows(cx *core.Scope, categories []ui.SettingsCategory, searching bool) core.Node {
 	colors := ui.ColorsOf(cx)
 	var sections []core.Node
 	for _, c := range categories {
+		var groups []core.Node
 		if searching {
-			title := ui.Text(c.Title, textTitle, ui.Semibold, colors.Text)
-			title.Role = core.RoleHeader
-			sections = append(sections, title)
+			title := ui.Text(c.Title, textSection, ui.Semibold, colors.Text)
+			title.Role, title.Style.LineHeight = core.RoleHeader, 28
+			groups = append(groups, title)
 		}
 		for _, g := range c.Groups {
 			var rows []core.Node
-			if g.Title != "" {
-				rows = append(rows, core.Text{Content: g.Title, Role: core.RoleHeader,
-					Style:     core.Style{FontSize: textTitle, LineHeight: 24, FontWeight: ui.Semibold, Margin: core.Edges{Bottom: 8}},
-					StyleFunc: ui.Colored(colors.Text)})
-			}
 			for _, item := range g.Items {
 				id := "settings-" + c.ID + "-" + item.ID
-				item.Control = namedSettingControl(item.Control, item.Title)
 				if item.Content != nil {
-					rows = append(rows, core.View{TestID: id, Style: core.Style{Padding: core.Symmetric(12, 0)}, Children: []core.Node{item.Content}})
+					rows = append(rows, core.View{TestID: id, Children: []core.Node{item.Content}})
 					continue
 				}
-				title := ui.Text(item.Title, textBody, ui.Regular, colors.Text)
-				title.Style.LineHeight = 20
-				if item.Leading != nil {
-					title.Style.FontSize, title.Style.FontWeight, title.Style.LineHeight = textHeading, ui.Semibold, 36
-				}
-				labels := []core.Node{title}
-				if item.Description != "" {
-					labels = append(labels, core.Text{Content: item.Description,
-						Style: core.Style{FontSize: textSmall, LineHeight: 20}, StyleFunc: ui.Colored(colors.Muted)})
-				}
-				var children []core.Node
-				if item.Leading != nil {
-					children = append(children, item.Leading)
-				}
-				children = append(children, core.View{Style: core.Style{Gap: 4, MinWidth: core.Pt(0), FlexGrow: 1, FlexShrink: 1}, Children: labels})
-				if item.Control != nil && !item.Stacked {
-					children = append(children, core.View{Style: core.Style{FlexShrink: 0}, Children: []core.Node{item.Control}})
-				}
-				row := core.View{TestID: id, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter,
-					Gap: 24, MinHeight: core.Pt(64), Padding: core.Symmetric(12, 0)}, Children: children}
-				if item.Stacked {
-					row.Style.Direction, row.Style.AlignItems, row.Style.Gap = core.Column, core.AlignStretch, 12
-					row.Children = append(row.Children, item.Control)
-				}
-				rows = append(rows, row)
+				rows = append(rows, settingRow(cx, id, item))
 			}
-			sections = append(sections, core.View{Children: rows})
+			var group []core.Node
+			if g.Title != "" || len(g.Actions) > 0 {
+				group = append(group, groupHeading(cx, g.Title, g.Actions...))
+			}
+			groups = append(groups, core.View{Children: append(group, prefsPanel(cx, rows))})
 		}
+		sections = append(sections, core.View{Style: core.Style{Gap: prefsGroupGap}, Children: groups})
 	}
 	if len(sections) == 0 {
 		sections = append(sections, ui.Text(locales.PrefsEmpty(cx), textBody, ui.Regular, colors.Muted))
 	}
-	return core.View{Style: core.Style{Gap: 32, Padding: core.Edges{Bottom: 32}}, Children: sections}
+	return core.View{Style: core.Style{Gap: prefsGroupGap + 16, Padding: core.Edges{Bottom: 48}}, Children: sections}
 }
 
 // The visible row label must also name its independent input for screen
@@ -378,13 +490,13 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 			{ID: "window", Title: locales.PrefsGeneralGroup(cx), Items: []ui.SettingsItem{
 				{ID: "always-on-top", Title: locales.PrefsAlwaysOnTop(cx), Control: toggle(func(c settings.Config) bool { return c.AlwaysOnTop }, func(c *settings.Config, on bool) { c.AlwaysOnTop = on }, v, "always-on-top")},
 				{ID: "title-bar", Title: locales.PrefsShowTitleBar(cx), Control: toggle(func(c settings.Config) bool { return c.ShowTitleBar }, func(c *settings.Config, on bool) { c.ShowTitleBar = on }, v, "title-bar")},
-				{ID: "hover-title", Title: locales.PrefsHoverTitle(cx), Description: locales.PrefsHoverTitleHint(cx), Control: toggle(func(c settings.Config) bool { return c.HoverTitle }, func(c *settings.Config, on bool) { c.HoverTitle = on }, v, "hover-title")},
+				{ID: "hover-title", Title: locales.PrefsHoverTitle(cx), Control: withTip(locales.PrefsHoverTitleHint(cx), toggle(func(c settings.Config) bool { return c.HoverTitle }, func(c *settings.Config, on bool) { c.HoverTitle = on }, v, "hover-title"))},
 				{ID: "hover-title-place", Title: locales.PrefsHoverTitlePlace(cx), Control: choice(places, func(c settings.Config) settings.TitlePlace { return c.HoverTitlePlace }, func(c *settings.Config, x settings.TitlePlace) { c.HoverTitlePlace = x }, v, "hover-title-place")},
 			}},
 			{ID: "startup", Title: locales.PrefsStartup(cx), Items: []ui.SettingsItem{
 				{ID: "remember-window", Title: locales.PrefsRememberWindow(cx), Control: toggle(func(c settings.Config) bool { return c.RememberWindow }, func(c *settings.Config, on bool) { c.RememberWindow = on }, v, "remember-window")},
 				{ID: "open-maximized", Title: locales.PrefsOpenMaximized(cx), Control: toggle(func(c settings.Config) bool { return c.OpenMaximized }, func(c *settings.Config, on bool) { c.OpenMaximized = on }, v, "open-maximized")},
-				{ID: "multiple-windows", Title: locales.PrefsMultipleWindows(cx), Description: locales.PrefsMultipleWindowsHint(cx), Control: toggle(func(c settings.Config) bool { return c.MultipleWindows }, func(c *settings.Config, on bool) { c.MultipleWindows = on }, v, "multiple-windows")},
+				{ID: "multiple-windows", Title: locales.PrefsMultipleWindows(cx), Control: withTip(locales.PrefsMultipleWindowsHint(cx), toggle(func(c settings.Config) bool { return c.MultipleWindows }, func(c *settings.Config, on bool) { c.MultipleWindows = on }, v, "multiple-windows"))},
 			}},
 		}},
 		{ID: "display", Title: locales.PrefsDisplay(cx), Description: locales.PrefsDisplayHint(cx), Icon: solar.Gallery, Groups: []ui.SettingsGroup{
@@ -396,7 +508,7 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 			}},
 			{ID: "overlays", Title: locales.PrefsOverlays(cx), Items: []ui.SettingsItem{
 				{ID: "show-info", Title: locales.PrefsShowInfo(cx), Control: toggle(func(c settings.Config) bool { return c.ShowInfo }, func(c *settings.Config, on bool) { c.ShowInfo = on }, v, "show-info")},
-				{ID: "navigator", Title: locales.PrefsNavigator(cx), Description: locales.PrefsNavigatorHint(cx), Control: toggle(func(c settings.Config) bool { return c.Navigator }, func(c *settings.Config, on bool) { c.Navigator = on }, v, "navigator")},
+				{ID: "navigator", Title: locales.PrefsNavigator(cx), Control: withTip(locales.PrefsNavigatorHint(cx), toggle(func(c settings.Config) bool { return c.Navigator }, func(c *settings.Config, on bool) { c.Navigator = on }, v, "navigator"))},
 			}},
 		}},
 		{ID: "browse", Title: locales.PrefsBrowse(cx), Description: locales.PrefsBrowseHint(cx), Icon: solar.PostsCarouselHorizontal, Groups: []ui.SettingsGroup{
@@ -404,26 +516,25 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 				{ID: "sort", Title: locales.PrefsSort(cx), Control: choice(sorts, func(c settings.Config) settings.Sort { return c.Sort }, func(c *settings.Config, x settings.Sort) { c.Sort = x }, v, "sort")},
 				{ID: "descending", Title: locales.PrefsSortDescending(cx), Control: toggle(func(c settings.Config) bool { return c.SortDescending }, func(c *settings.Config, on bool) { c.SortDescending = on }, v, "descending")},
 				{ID: "loop", Title: locales.PrefsLoop(cx), Control: toggle(func(c settings.Config) bool { return c.Loop }, func(c *settings.Config, on bool) { c.Loop = on }, v, "loop")},
-				{ID: "filmstrip", Title: locales.PrefsFilmstrip(cx), Description: locales.PrefsFilmstripHint(cx), Control: toggle(func(c settings.Config) bool { return c.Filmstrip }, func(c *settings.Config, on bool) { c.Filmstrip = on }, v, "filmstrip")},
-				{ID: "bottom-trigger", Title: locales.PrefsBottomTrigger(cx), Description: locales.PrefsBottomTriggerHint(cx), Control: bottomTrigger(cx, v)},
-				{ID: "bottom-toolbar", Title: locales.PrefsBottomToolbar(cx), Description: locales.PrefsBottomToolbarHint(cx), Control: toggle(func(c settings.Config) bool { return c.BottomToolbar }, func(c *settings.Config, on bool) { c.BottomToolbar = on }, v, "bottom-toolbar")},
-				{ID: "edge-clicks", Title: locales.PrefsEdgeClicks(cx), Description: locales.PrefsEdgeClicksHint(cx), Control: toggle(func(c settings.Config) bool { return c.EdgeClicks }, func(c *settings.Config, on bool) { c.EdgeClicks = on }, v, "edge-clicks")},
+				{ID: "filmstrip", Title: locales.PrefsFilmstrip(cx), Control: withTip(locales.PrefsFilmstripHint(cx), toggle(func(c settings.Config) bool { return c.Filmstrip }, func(c *settings.Config, on bool) { c.Filmstrip = on }, v, "filmstrip"))},
+				{ID: "bottom-trigger", Title: locales.PrefsBottomTrigger(cx), Control: withTip(locales.PrefsBottomTriggerHint(cx), bottomTrigger(cx, v))},
+				{ID: "bottom-toolbar", Title: locales.PrefsBottomToolbar(cx), Control: withTip(locales.PrefsBottomToolbarHint(cx), toggle(func(c settings.Config) bool { return c.BottomToolbar }, func(c *settings.Config, on bool) { c.BottomToolbar = on }, v, "bottom-toolbar"))},
+				{ID: "edge-clicks", Title: locales.PrefsEdgeClicks(cx), Control: withTip(locales.PrefsEdgeClicksHint(cx), toggle(func(c settings.Config) bool { return c.EdgeClicks }, func(c *settings.Config, on bool) { c.EdgeClicks = on }, v, "edge-clicks"))},
 			}},
 			{ID: "playback", Title: locales.PrefsKeyboardAnimation(cx), Items: []ui.SettingsItem{
 				{ID: "slideshow", Title: locales.PrefsSlideshow(cx), Control: choice(intervals, func(c settings.Config) float64 { return c.SlideshowSeconds }, func(c *settings.Config, x float64) { c.SlideshowSeconds = x }, v, "slideshow")},
 				{ID: "animation-speed", Title: locales.PrefsAnimationSpeed(cx), Control: choice(speeds, func(c settings.Config) float64 { return c.AnimationSpeed }, func(c *settings.Config, x float64) { c.AnimationSpeed = x }, v, "animation-speed")},
 			}},
 		}},
-		{ID: "files", Title: locales.PrefsFiles(cx), Description: locales.PrefsFilesHint(cx), Icon: solar.FolderWithFiles, Groups: []ui.SettingsGroup{
-			p.designGroup(cx),
+		// Everyday file commands come first; design-file components are
+		// optional and default off, so they follow the common options.
+		{ID: "files", Title: locales.PrefsFiles(cx), Description: locales.PrefsFilesHint(cx), Icon: solar.FolderWithFiles, Groups: append([]ui.SettingsGroup{
 			{ID: "delete", Title: locales.PrefsFilesGroup(cx), Items: []ui.SettingsItem{
 				{ID: "confirm-delete", Title: locales.PrefsConfirmDelete(cx), Control: toggle(func(c settings.Config) bool { return c.ConfirmDelete }, func(c *settings.Config, on bool) { c.ConfirmDelete = on }, v, "confirm-delete")},
-			}},
-			{ID: "paths", Title: locales.PrefsTools(cx), Items: []ui.SettingsItem{
-				{ID: "external-editor", Title: locales.PrefsExternalEditor(cx), Description: locales.PrefsExternalEditorHint(cx), Stacked: true,
-					Control: pathSetting(cx, v, "external-editor", func(c settings.Config) string { return c.ExternalEditor }, func(c *settings.Config, path string) { c.ExternalEditor = path }, v.pickEditor)},
-				{ID: "target-folder", Title: locales.PrefsTargetFolder(cx), Description: locales.PrefsTargetFolderHint(cx), Stacked: true,
-					Control: pathSetting(cx, v, "target-folder", func(c settings.Config) string { return c.TargetFolder }, func(c *settings.Config, path string) { c.TargetFolder = path }, func(done func(string)) {
+				{ID: "external-editor", Title: locales.PrefsExternalEditor(cx),
+					Control: pathSetting(cx, v, "external-editor", locales.PrefsExternalEditorHint(cx), func(c settings.Config) string { return c.ExternalEditor }, func(c *settings.Config, path string) { c.ExternalEditor = path }, v.pickEditor)},
+				{ID: "target-folder", Title: locales.PrefsTargetFolder(cx),
+					Control: pathSetting(cx, v, "target-folder", locales.PrefsTargetFolderHint(cx), func(c settings.Config) string { return c.TargetFolder }, func(c *settings.Config, path string) { c.TargetFolder = path }, func(done func(string)) {
 						v.cx.PickDirectories(core.PickDirectoriesOptions{Title: locales.PickFolder(v.cx)}, func(dirs []core.Directory, err error) {
 							if err == nil && len(dirs) > 0 && dirs[0].Path != "" {
 								done(dirs[0].Path)
@@ -431,30 +542,28 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 						})
 					})},
 			}},
-		}},
+		}, p.designGroups(cx)...)},
 		{ID: "mouse", Title: locales.PrefsMouse(cx), Description: locales.PrefsMouseHint(cx), Icon: solar.Mouse, Groups: p.mouseGroups(cx)},
 		{ID: "keyboard", Title: locales.PrefsKeyboard(cx), Description: locales.PrefsKeyboardHint(cx), Icon: solar.Keyboard, Groups: p.keyboardGroups(cx)},
 		{ID: "about", Title: locales.PrefsAbout(cx), Description: locales.PrefsAboutHint(cx), Icon: solar.InfoCircle, Groups: aboutGroups(cx, v)},
 	}
 }
 
-// Long paths get a whole row and one-line truncation; buttons keep their
-// own row so neither the title nor the path can squeeze them out.
-func pathSetting(cx *core.Scope, v *viewer, id string, get func(settings.Config) string, set func(*settings.Config, string), choose func(done func(string))) core.Node {
-	return core.View{Style: core.Style{Gap: 12, MinWidth: core.Pt(0)}, Children: []core.Node{
-		core.Text{TestID: id + "-path", MaxLines: 1, ContentFunc: func() string {
-			if path := get(v.cfg.Get()); path != "" {
-				return path
-			}
-			return locales.PrefsNotSet(cx)
-		}, StyleFunc: func() core.Style {
-			return core.Style{FontSize: textSmall, LineHeight: 20, Color: ui.ColorsOf(cx).Muted(), MinWidth: core.Pt(0), FlexShrink: 1}
+// The chosen path is the row's value line, truncated to two lines, so the
+// buttons keep the panel's right edge. Clear shows only when there is a path.
+func pathSetting(cx *core.Scope, v *viewer, id, tip string, get func(settings.Config) string, set func(*settings.Config, string), choose func(done func(string))) core.Node {
+	value := func() string {
+		if path := get(v.cfg.Get()); path != "" {
+			return path
+		}
+		return locales.PrefsNotSet(cx)
+	}
+	return withValue(tip, value, ui.HStack{Gap: 8, Children: []core.Node{
+		core.Show{When: func() bool { return get(v.cfg.Get()) != "" }, Then: func(*core.Scope) core.Node {
+			return ui.Button{TestID: id + "-clear", Variant: ui.ButtonGhost, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, Text: locales.PrefsClear(cx), OnPress: func() { v.update(func(c *settings.Config) { set(c, "") }) }}
 		}},
-		ui.HStack{Gap: 8, Children: []core.Node{
-			ui.Button{TestID: id + "-choose", Variant: ui.ButtonOutline, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, Text: locales.PrefsChoose(cx), OnPress: func() { choose(func(path string) { v.update(func(c *settings.Config) { set(c, path) }) }) }},
-			ui.Button{TestID: id + "-clear", Variant: ui.ButtonGhost, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, Text: locales.PrefsClear(cx), Disabled: func() bool { return get(v.cfg.Get()) == "" }, OnPress: func() { v.update(func(c *settings.Config) { set(c, "") }) }},
-		}},
-	}}
+		ui.Button{TestID: id + "-choose", Variant: ui.ButtonOutline, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, Text: locales.PrefsChoose(cx), OnPress: func() { choose(func(path string) { v.update(func(c *settings.Config) { set(c, path) }) }) }},
+	}})
 }
 
 func (p preferences) mouseGroups(cx *core.Scope) []ui.SettingsGroup {
@@ -502,63 +611,99 @@ func (p preferences) keyboardGroups(cx *core.Scope) []ui.SettingsGroup {
 		{"files", locales.PrefsKeyboardFiles(cx), []settings.Action{settings.Open, settings.Reveal, settings.CopyImage, settings.CopyPath, settings.Rename, settings.CopyTo, settings.MoveTo, settings.OpenWith, settings.Properties, settings.ExportVideo, settings.Delete}},
 		{"animation", locales.PrefsKeyboardAnimation(cx), []settings.Action{settings.Slideshow, settings.AnimPause, settings.AnimPrev, settings.AnimNext, settings.AnimSlower, settings.AnimFaster}},
 	}
-	out := []ui.SettingsGroup{{ID: "hint", Items: []ui.SettingsItem{{ID: "keys-hint", Content: core.Text{Content: locales.PrefsKeysHint(cx),
-		StyleFunc: func() core.Style {
-			return core.Style{FontSize: textSmall, LineHeight: 20, Color: ui.ColorsOf(cx).Muted()}
-		}}}}}}
+	var out []ui.SettingsGroup
 	for _, g := range groups {
 		group := ui.SettingsGroup{ID: g.id, Title: g.title}
 		for _, action := range g.actions {
-			group.Items = append(group.Items, ui.SettingsItem{ID: "key-" + string(action), Title: actionLabel(cx, action), Keywords: cfg.Keys[action], Stacked: true, Control: shortcutField{v: p.v, action: action}})
+			// Search matches both the stored names and the chip labels.
+			keywords := append([]string{}, cfg.Keys[action]...)
+			for _, key := range cfg.Keys[action] {
+				keywords = append(keywords, keyLabel(key))
+			}
+			group.Items = append(group.Items, ui.SettingsItem{ID: "key-" + string(action), Title: actionLabel(cx, action), Keywords: keywords, Control: shortcutField{v: p.v, action: action}})
 		}
 		out = append(out, group)
 	}
 	return out
 }
 
-func parseKeys(text string) []string {
-	var keys []string
-	for _, key := range strings.Split(text, ",") {
-		if key = strings.ToLower(strings.TrimSpace(key)); key != "" {
-			keys = append(keys, key)
+// keyNames are the chip labels of named keys; letters and function keys
+// are upper-cased, and other keys keep their character.
+var keyNames = map[string]string{"left": "←", "right": "→", "up": "↑", "down": "↓", "pageup": "PgUp", "pagedown": "PgDn",
+	"escape": "Esc", "delete": "Del", "insert": "Ins", "backspace": "Backspace", "space": "Space", "enter": "Enter", "tab": "Tab", "home": "Home", "end": "End"}
+
+// keyLabel shows a stored shortcut such as "ctrl+shift+n" as "Ctrl + Shift + N".
+// Modifiers come in core.KeyEvent.Shortcut's order: ctrl, alt, shift, meta.
+func keyLabel(key string) string {
+	var parts []string
+	for _, m := range []struct{ prefix, name string }{{"ctrl+", "Ctrl"}, {"alt+", "Alt"}, {"shift+", "Shift"}, {"meta+", "Win"}} {
+		if strings.HasPrefix(key, m.prefix) && len(key) > len(m.prefix) {
+			parts, key = append(parts, m.name), key[len(m.prefix):]
 		}
 	}
-	return keys
+	if name, ok := keyNames[key]; ok {
+		key = name
+	} else {
+		key = strings.ToUpper(key)
+	}
+	return strings.Join(append(parts, key), " + ")
 }
 
-// shortcutField records into its own focused scope; replacing the button's
-// label during recording keeps the field's width and neighbouring rows still.
+// shortcutField shows an action's shortcuts as removable key chips and an
+// Add button that records the next key pressed. It reads the saved config
+// directly, so restoring defaults refreshes it without a draft to sync.
 type shortcutField struct {
 	v      *viewer
 	action settings.Action
 }
 
 func (f shortcutField) Render(cx *core.Scope) core.Node {
-	v, a := f.v, f.action
-	draft := core.NewSignal(cx, strings.Join(core.Untracked(cx, v.cfg.Get).Keys[a], ", "))
+	v, a, colors := f.v, f.action, ui.ColorsOf(cx)
 	recording := core.NewSignal(cx, false)
 	recorder := &core.Ref{}
-	commit := func(text string) { draft.Set(text); v.update(func(c *settings.Config) { c.Keys[a] = parseKeys(text) }) }
-	return ui.HStack{Gap: 8, Children: []core.Node{
-		ui.Input{TestID: "keys-" + string(a), Value: draft.Get, OnChange: commit, Label: actionLabel(cx, a), Style: fieldStyle(200)},
-		core.View{Ref: recorder, Focusable: func() bool { return true }, TestID: "record-" + string(a), OnBlur: func() { recording.Set(false) },
-			OnKeyDown: func(e core.KeyEvent) bool {
-				if !recording.Get() {
-					return false
-				}
-				key := e.Shortcut()
-				if key == "" {
-					return true
-				} // wait for a key beyond the modifier itself
-				commit(strings.Join(append(parseKeys(draft.Get()), key), ", "))
-				recording.Set(false)
+	set := func(keys []string) { v.update(func(c *settings.Config) { c.Keys[a] = keys }) }
+	chips := core.Dynamic(func(cx *core.Scope) core.Node {
+		keys := v.cfg.Get().Keys[a]
+		var children []core.Node
+		if len(keys) == 0 {
+			children = append(children, ui.Text(locales.PrefsNotSet(cx), textSmall, ui.Regular, colors.Muted))
+		}
+		for i, key := range keys {
+			label := keyLabel(key)
+			children = append(children, core.View{TestID: "key-chip-" + string(a) + "-" + strconv.Itoa(i), StyleFunc: func() core.Style {
+				return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 2, Height: core.Pt(28), Padding: core.Edges{Left: 10, Right: 2},
+					CornerRadius: radiusControl, BorderWidth: 1, BorderColor: colors.FieldBorder(), Background: colors.Field()}
+			}, Children: []core.Node{
+				core.Text{Content: label, Style: core.Style{FontSize: textSmall, LineHeight: 20}, StyleFunc: ui.Colored(colors.Text)},
+				ui.IconButton{TestID: "key-remove-" + string(a) + "-" + strconv.Itoa(i), Icon: solar.CloseCircle, Variant: ui.IconButtonGhost, Size: 24, IconSize: 14, Tint: colors.Muted,
+					Label: locales.PrefsRemoveKey(cx, label), OnPress: func() {
+						set(append(append([]string{}, keys[:i]...), keys[i+1:]...))
+					}},
+			}})
+		}
+		return core.View{TestID: "keys-" + string(a), Style: core.Style{Direction: core.Row, Wrap: core.Wrap, JustifyContent: core.JustifyEnd, AlignItems: core.AlignCenter, Gap: 8}, Children: children}
+	})
+	record := core.View{Ref: recorder, Focusable: func() bool { return true }, TestID: "recorder-" + string(a), OnBlur: func() { recording.Set(false) },
+		OnKeyDown: func(e core.KeyEvent) bool {
+			if !recording.Get() {
+				return false
+			}
+			key := e.Shortcut()
+			if key == "" {
 				return true
-			}, Children: []core.Node{ui.Button{Variant: ui.ButtonOutline, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle().Merge(core.Style{Width: core.Pt(112)}), TextFunc: func() string {
-				if recording.Get() {
-					return locales.PrefsRecording(cx)
-				}
-				return locales.PrefsRecord(cx)
-			}, OnPress: func() { recording.Set(true); recorder.Focus() }}},
-		},
-	}}
+			} // wait for a key beyond the modifier itself
+			keys := v.cfg.Get().Keys[a]
+			if !slices.Contains(keys, key) {
+				set(append(append([]string{}, keys...), key))
+			}
+			recording.Set(false)
+			return true
+		}, Children: []core.Node{ui.Button{TestID: "record-" + string(a), Variant: ui.ButtonGhost, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle().Merge(core.Style{Width: core.Pt(88)}), TextFunc: func() string {
+			if recording.Get() {
+				return locales.PrefsRecording(cx)
+			}
+			return locales.PrefsRecord(cx)
+		}, OnPress: func() { recording.Set(true); recorder.Focus() }}}}
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, MinWidth: core.Pt(0)}, Children: []core.Node{
+		core.View{Style: core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}, Children: []core.Node{chips}}, record}}
 }
