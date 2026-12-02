@@ -73,6 +73,12 @@ var Parameters = map[string][]string{
 	"VideoSaveFailed":         {"error_"},
 	"LoadDecodeFailed":        {"error_"},
 	"CacheCount":              {"count"},
+	"CachePrevious":           {"state"},
+	"CacheNext":               {"state"},
+	"CacheBoth":               {"state"},
+	"CacheSize":               {"size"},
+	"CacheActive":             {"count"},
+	"CacheTotals":             {"hits", "reads", "evictions"},
 	"DesignInstalled":         {"version", "formats"},
 	"DesignInstallFailed":     {"error_"},
 	"DesignProviderMissing":   {"name"},
@@ -116,6 +122,12 @@ type Translation struct {
 	VideoSaveFailed         func(error_ string) string
 	LoadDecodeFailed        func(error_ string) string
 	CacheCount              func(count string) string
+	CachePrevious           func(state string) string
+	CacheNext               func(state string) string
+	CacheBoth               func(state string) string
+	CacheSize               func(size string) string
+	CacheActive             func(count string) string
+	CacheTotals             func(hits string, reads string, evictions string) string
 	DesignInstalled         func(version string, formats string) string
 	DesignInstallFailed     func(error_ string) string
 	DesignProviderMissing   func(name string) string
@@ -313,6 +325,12 @@ const (
 	textInfoLive
 	textCacheStatusLabel
 	textCacheCountLabel
+	textCacheQueued
+	textCacheReading
+	textCacheAbsent
+	textCacheReady
+	textCachePreparing
+	textCacheFileReady
 	textCacheLoading
 	textCacheLoaded
 	textCacheHit
@@ -588,6 +606,12 @@ var keyOfText = [numTexts]string{
 	"infoLive",
 	"cacheStatusLabel",
 	"cacheCountLabel",
+	"cacheQueued",
+	"cacheReading",
+	"cacheAbsent",
+	"cacheReady",
+	"cachePreparing",
+	"cacheFileReady",
 	"cacheLoading",
 	"cacheLoaded",
 	"cacheHit",
@@ -861,6 +885,12 @@ var textsEn = i18n.NewTexts(""+
 	"Live photo, its video can be exported"+
 	"Load status"+
 	"Images cached"+
+	"Queued"+
+	"Reading"+
+	"Not cached"+
+	"Ready"+
+	"Preparing"+
+	"File cached"+
 	"Loading"+
 	"Loaded"+
 	"Cache hit"+
@@ -1131,6 +1161,12 @@ var textsEn = i18n.NewTexts(""+
 		37,
 		11,
 		13,
+		6,
+		7,
+		10,
+		5,
+		9,
+		11,
 		7,
 		6,
 		9,
@@ -1404,6 +1440,12 @@ var textsZhHans = i18n.NewTexts(""+
 	"实况照片，可导出视频"+
 	"载入状态"+
 	"已缓存"+
+	"排队中"+
+	"读取中"+
+	"未缓存"+
+	"已就绪"+
+	"解码中"+
+	"文件已缓存"+
 	"载入中"+
 	"已载入"+
 	"缓存命中"+
@@ -1676,6 +1718,12 @@ var textsZhHans = i18n.NewTexts(""+
 		9,
 		9,
 		9,
+		9,
+		9,
+		9,
+		15,
+		9,
+		9,
 		12,
 		12,
 		6,
@@ -1902,6 +1950,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.CacheCount != nil {
 		s.CacheCount = t.CacheCount
+	}
+	if t.CachePrevious != nil {
+		s.CachePrevious = t.CachePrevious
+	}
+	if t.CacheNext != nil {
+		s.CacheNext = t.CacheNext
+	}
+	if t.CacheBoth != nil {
+		s.CacheBoth = t.CacheBoth
+	}
+	if t.CacheSize != nil {
+		s.CacheSize = t.CacheSize
+	}
+	if t.CacheActive != nil {
+		s.CacheActive = t.CacheActive
+	}
+	if t.CacheTotals != nil {
+		s.CacheTotals = t.CacheTotals
 	}
 	if t.DesignInstalled != nil {
 		s.DesignInstalled = t.DesignInstalled
@@ -3911,6 +3977,182 @@ func (msgs Messages) CacheCount(count string) string {
 			return msgs.arg(count)
 		case "zh-Hans":
 			return count + " 张"
+		}
+	}
+}
+
+// CachePrevious says "Previous: {state}"
+// in the language the app shows under cx.
+func CachePrevious(cx *core.Scope, state string) string { return For(cx).CachePrevious(state) }
+
+// CachePrevious is the package's CachePrevious in the language of msgs.
+func (msgs Messages) CachePrevious(state string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CachePrevious(state))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CachePrevious; f != nil {
+			return f(state)
+		}
+		switch lang {
+		case "", "en":
+			return "Previous: " + msgs.arg(state)
+		case "zh-Hans":
+			return "上一张：" + state
+		}
+	}
+}
+
+// CacheNext says "Next: {state}"
+// in the language the app shows under cx.
+func CacheNext(cx *core.Scope, state string) string { return For(cx).CacheNext(state) }
+
+// CacheNext is the package's CacheNext in the language of msgs.
+func (msgs Messages) CacheNext(state string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CacheNext(state))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CacheNext; f != nil {
+			return f(state)
+		}
+		switch lang {
+		case "", "en":
+			return "Next: " + msgs.arg(state)
+		case "zh-Hans":
+			return "下一张：" + state
+		}
+	}
+}
+
+// CacheBoth says "Previous / next: {state}"
+// in the language the app shows under cx.
+func CacheBoth(cx *core.Scope, state string) string { return For(cx).CacheBoth(state) }
+
+// CacheBoth is the package's CacheBoth in the language of msgs.
+func (msgs Messages) CacheBoth(state string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CacheBoth(state))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CacheBoth; f != nil {
+			return f(state)
+		}
+		switch lang {
+		case "", "en":
+			return "Previous / next: " + msgs.arg(state)
+		case "zh-Hans":
+			return "上一张 / 下一张：" + state
+		}
+	}
+}
+
+// CacheQueued says "Queued"
+// in the language the app shows under cx.
+func CacheQueued(cx *core.Scope) string { return For(cx).CacheQueued() }
+
+// CacheQueued is the package's CacheQueued in the language of msgs.
+func (msgs Messages) CacheQueued() string { return msgs.text(textCacheQueued) }
+
+// CacheReading says "Reading"
+// in the language the app shows under cx.
+func CacheReading(cx *core.Scope) string { return For(cx).CacheReading() }
+
+// CacheReading is the package's CacheReading in the language of msgs.
+func (msgs Messages) CacheReading() string { return msgs.text(textCacheReading) }
+
+// CacheAbsent says "Not cached"
+// in the language the app shows under cx.
+func CacheAbsent(cx *core.Scope) string { return For(cx).CacheAbsent() }
+
+// CacheAbsent is the package's CacheAbsent in the language of msgs.
+func (msgs Messages) CacheAbsent() string { return msgs.text(textCacheAbsent) }
+
+// CacheReady says "Ready"
+// in the language the app shows under cx.
+func CacheReady(cx *core.Scope) string { return For(cx).CacheReady() }
+
+// CacheReady is the package's CacheReady in the language of msgs.
+func (msgs Messages) CacheReady() string { return msgs.text(textCacheReady) }
+
+// CachePreparing says "Preparing"
+// in the language the app shows under cx.
+func CachePreparing(cx *core.Scope) string { return For(cx).CachePreparing() }
+
+// CachePreparing is the package's CachePreparing in the language of msgs.
+func (msgs Messages) CachePreparing() string { return msgs.text(textCachePreparing) }
+
+// CacheFileReady says "File cached"
+// in the language the app shows under cx.
+func CacheFileReady(cx *core.Scope) string { return For(cx).CacheFileReady() }
+
+// CacheFileReady is the package's CacheFileReady in the language of msgs.
+func (msgs Messages) CacheFileReady() string { return msgs.text(textCacheFileReady) }
+
+// CacheSize says "File cache {size}"
+// in the language the app shows under cx.
+func CacheSize(cx *core.Scope, size string) string { return For(cx).CacheSize(size) }
+
+// CacheSize is the package's CacheSize in the language of msgs.
+func (msgs Messages) CacheSize(size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CacheSize(size))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CacheSize; f != nil {
+			return f(size)
+		}
+		switch lang {
+		case "", "en":
+			return "File cache " + msgs.arg(size)
+		case "zh-Hans":
+			return "文件缓存 " + size
+		}
+	}
+}
+
+// CacheActive says "Active reads {count}"
+// in the language the app shows under cx.
+func CacheActive(cx *core.Scope, count string) string { return For(cx).CacheActive(count) }
+
+// CacheActive is the package's CacheActive in the language of msgs.
+func (msgs Messages) CacheActive(count string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CacheActive(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CacheActive; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			return "Active reads " + msgs.arg(count)
+		case "zh-Hans":
+			return "正在读取 " + count + " 张"
+		}
+	}
+}
+
+// CacheTotals says "Window totals · Hits {hits} · Reads {reads} · Evictions {evictions}"
+// in the language the app shows under cx.
+func CacheTotals(cx *core.Scope, hits string, reads string, evictions string) string {
+	return For(cx).CacheTotals(hits, reads, evictions)
+}
+
+// CacheTotals is the package's CacheTotals in the language of msgs.
+func (msgs Messages) CacheTotals(hits string, reads string, evictions string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CacheTotals(hits, reads, evictions))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CacheTotals; f != nil {
+			return f(hits, reads, evictions)
+		}
+		switch lang {
+		case "", "en":
+			return "Window totals · Hits " + msgs.arg(hits) + " · Reads " + msgs.arg(reads) + " · Evictions " + msgs.arg(evictions)
+		case "zh-Hans":
+			return "窗口累计 · 命中 " + hits + " · 读取 " + reads + " · 淘汰 " + evictions
 		}
 	}
 }

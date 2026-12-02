@@ -126,27 +126,29 @@ type viewer struct {
 	menuOpen     *core.Signal[bool]
 	menuAt       *core.Signal[core.Point]
 
-	pointer     core.Point // last pointer position in the viewport
-	downAt      core.Point // where the left button last went down
-	panStart    core.Point
-	movingWin   bool // the current drag moves the window, not the image
-	panning     bool // the current drag moves the image
-	touchpad    core.Points
-	loadSeq     uint64
-	openSeq     uint64
-	reads       map[string]*pictureRead
-	readSlots   chan struct{}
-	ready       [imageViews]bool
-	messageSeq  uint64
-	hoverSeq    uint64
-	slideSeq    uint64
-	trimSeq     uint64
-	revealed    bool
-	cache       map[string]picture.Picture
-	cacheOrder  []string
-	cacheCount  *core.Signal[int]
-	loadingName *core.Signal[string] // selected file while the previous picture stays on screen
-	extras      extras               // the features off the fast path (extras.go)
+	pointer       core.Point // last pointer position in the viewport
+	downAt        core.Point // where the left button last went down
+	panStart      core.Point
+	movingWin     bool // the current drag moves the window, not the image
+	panning       bool // the current drag moves the image
+	touchpad      core.Points
+	loadSeq       uint64
+	openSeq       uint64
+	reads         map[string]*pictureRead
+	readSlots     chan struct{}
+	ready         [imageViews]bool
+	messageSeq    uint64
+	hoverSeq      uint64
+	slideSeq      uint64
+	trimSeq       uint64
+	revealed      bool
+	cache         map[string]picture.Picture
+	cacheOrder    []string
+	cacheCount    *core.Signal[int]
+	cacheStats    *core.Signal[cacheStats]
+	cacheRevision *core.Signal[int]    // refresh visible neighbor and file-size fields on cache changes
+	loadingName   *core.Signal[string] // selected file while the previous picture stays on screen
+	extras        extras               // the features off the fast path (extras.go)
 }
 
 func newViewer(cx *core.Scope) *viewer {
@@ -176,6 +178,8 @@ func newViewer(cx *core.Scope) *viewer {
 	v.index = core.NewSignal(cx, -1)
 	v.count = core.NewSignal(cx, 0)
 	v.cacheCount = core.NewSignal(cx, 0)
+	v.cacheStats = core.NewSignal(cx, cacheStats{})
+	v.cacheRevision = core.NewSignal(cx, 0)
 	v.loadingName = core.NewSignal(cx, "")
 	v.img = core.NewSignalFunc(cx, shown{}, never[shown])
 	for k := range v.slots {

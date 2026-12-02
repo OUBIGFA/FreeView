@@ -89,7 +89,7 @@ The window has no title bar by default. To move the window, drag anywhere in it.
 - **Change mouse actions.** Open Preferences. On the Mouse page, select an action for each item.
 - **Change keyboard shortcuts.** On the Keyboard page, add or remove shortcuts. Click Record. Then press a key.
 - **Change how images appear.** On the Display page, choose the fit mode, smooth downscaling, color management, image information, and the navigator.
-- **Move image information.** Press I to show the panel. Drag its file name and release to save the position, or choose a corner under Settings → Display → Image information position. The panel shows the current load status and the number of images in the file cache side by side, above any shooting details or prompts.
+- **Move image information.** Press I to show the panel. Drag its file name and release to save the position, or choose a corner under Settings → Display → Image information position. The panel shows the current load status, cached image count, file cache size, and whether the previous and next images are ready. Window totals for cache hits, reads, and evictions appear at the bottom.
 - **Change browsing and playback.** On the Browse page, choose the sort order, looping, slideshow interval, animation speed, filmstrip, and edge clicks.
 - **Change window behavior.** On the General page, adjust the title bar, always-on-top mode, saved window size, startup maximization, and multiple windows.
 - **See the top title.** With the title bar hidden, move the pointer to the top of the window to see the full image title. On the General page, turn this feature off or change the title position.

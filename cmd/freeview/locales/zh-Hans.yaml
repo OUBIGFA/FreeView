@@ -214,6 +214,18 @@ infoLive: 实况照片，可导出视频
 cacheStatusLabel: 载入状态
 cacheCountLabel: 已缓存
 cacheCount: "{count} 张"
+cachePrevious: "上一张：{state}"
+cacheNext: "下一张：{state}"
+cacheBoth: "上一张 / 下一张：{state}"
+cacheQueued: 排队中
+cacheReading: 读取中
+cacheAbsent: 未缓存
+cacheReady: 已就绪
+cachePreparing: 解码中
+cacheFileReady: 文件已缓存
+cacheSize: "文件缓存 {size}"
+cacheActive: "正在读取 {count} 张"
+cacheTotals: "窗口累计 · 命中 {hits} · 读取 {reads} · 淘汰 {evictions}"
 cacheLoading: 载入中
 cacheLoaded: 已载入
 cacheHit: 缓存命中

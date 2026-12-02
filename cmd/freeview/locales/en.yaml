@@ -214,6 +214,18 @@ infoLive: Live photo, its video can be exported
 cacheStatusLabel: Load status
 cacheCountLabel: Images cached
 cacheCount: "{count}"
+cachePrevious: "Previous: {state}"
+cacheNext: "Next: {state}"
+cacheBoth: "Previous / next: {state}"
+cacheQueued: Queued
+cacheReading: Reading
+cacheAbsent: Not cached
+cacheReady: Ready
+cachePreparing: Preparing
+cacheFileReady: File cached
+cacheSize: "File cache {size}"
+cacheActive: "Active reads {count}"
+cacheTotals: "Window totals · Hits {hits} · Reads {reads} · Evictions {evictions}"
 cacheLoading: Loading
 cacheLoaded: Loaded
 cacheHit: Cache hit

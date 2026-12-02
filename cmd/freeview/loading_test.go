@@ -36,9 +36,15 @@ func TestInfoReportsLiveFileCache(t *testing.T) {
 	} else if got := infoContents(app); !strings.Contains(got, "b.png\nLoad status\nLoading\nImages cached\n0") {
 		t.Errorf("pending selection = %q", got)
 	}
+	if got := infoContents(app); !strings.Contains(got, "Previous: Queued") || !strings.Contains(got, "Next: Not cached") ||
+		!strings.HasSuffix(got, "Window totals · Hits 0 · Reads 0 · Evictions 0") {
+		t.Errorf("queued reads cannot count as started: %q", got)
+	}
 	<-v.readSlots
 	<-v.readSlots
 	waitInfo(t, app, "Loaded\nImages cached\n3")
+	waitInfo(t, app, "Previous: Ready")
+	waitInfo(t, app, "Next: Ready")
 	app.Key("right")
 	waitInfo(t, app, "Cache hit\nImages cached\n3")
 	// Removing a neighbor changes the total without changing the shown image.
@@ -53,6 +59,41 @@ func TestInfoReportsLiveFileCache(t *testing.T) {
 	}
 	app.DropFiles("id:viewport", fileURI(other))
 	waitInfo(t, app, "Load failed\nImages cached\n0")
+	if got := infoContents(app); !strings.HasSuffix(got, "Window totals · Hits 1 · Reads 4 · Evictions 0") ||
+		strings.Contains(got, "Previous:") || strings.Contains(got, "Next:") {
+		t.Errorf("changing folder or removing a file changed the window totals: %q", got)
+	}
+}
+
+func TestCacheEvictionsFollowCapacityWhilePanelIsClosed(t *testing.T) {
+	files := map[string][2]int{}
+	for i := range 8 {
+		files[fmt.Sprintf("%d.png", i)] = [2]int{40 + i, 30}
+	}
+	dir := folder(t, files)
+	app, v := inspectViewer(t)
+	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "0.png")))
+	for i := range 8 {
+		if i > 0 {
+			app.Key("right")
+		}
+		name := fmt.Sprintf("%d.png", i)
+		app.WaitUntil(time.Second, func() bool { return v.img.Get().item.Name == name && len(v.reads) == 0 })
+	}
+	app.Key("i")
+	waitInfo(t, app, "Cache hit\nImages cached\n6")
+	// With successful reads, no invalidations and a single folder, every
+	// file read is either still resident or was evicted exactly once per stay.
+	var hits, reads, evictions int
+	footer := infoContents(app)
+	i := strings.LastIndex(footer, "Window totals")
+	if i < 0 {
+		t.Fatal("missing window totals")
+	}
+	n, err := fmt.Sscanf(footer[i:], "Window totals · Hits %d · Reads %d · Evictions %d", &hits, &reads, &evictions)
+	if err != nil || n != 3 || reads < 8 || evictions != reads-6 || hits != 7 {
+		t.Fatalf("unexpected totals after eight sequential selections: %q", footer[i:])
+	}
 }
 
 // File bytes remaining in the cache must not disguise a second decode when

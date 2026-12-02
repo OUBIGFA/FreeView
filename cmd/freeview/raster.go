@@ -77,6 +77,7 @@ func (v *viewer) startSlot(k int, pic picture.Picture, src core.ImageSource) {
 	} else {
 		v.slots[k].Set(src)
 	}
+	v.cacheChanged()
 }
 
 // decodeRaster bounds both navigation and zoom work to two decoders. A slot's

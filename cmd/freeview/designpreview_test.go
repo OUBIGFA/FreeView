@@ -144,7 +144,13 @@ func TestDisablingDesignPreviewsCancelsPendingDecode(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "sample.ai")
 	os.WriteFile(path, []byte("%PDF-fixture"), 0600)
-	app.Post(func() { v.update(func(c *settings.Config) { c.DesignPreviews = true }); v.open(path) })
+	app.Post(func() {
+		v.update(func(c *settings.Config) {
+			c.DesignPreviews = true
+			c.ShowInfo = true
+		})
+		v.open(path)
+	})
 	app.Settle()
 	app.WaitUntil(2*time.Second, func() bool {
 		select {
@@ -154,6 +160,9 @@ func TestDisablingDesignPreviewsCancelsPendingDecode(t *testing.T) {
 			return false
 		}
 	})
+	app.WaitUntil(time.Second, func() bool {
+		return app.Exists("id:info") && strings.Contains(infoContents(app), "Active reads 1")
+	})
 	app.Post(func() { v.update(func(c *settings.Config) { c.DesignPreviews = false }) })
 	app.Settle()
 	select {
@@ -161,7 +170,7 @@ func TestDisablingDesignPreviewsCancelsPendingDecode(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("decode was not canceled")
 	}
-	app.WaitUntil(time.Second, func() bool { return v.count.Get() == 0 })
+	app.WaitUntil(time.Second, func() bool { return v.count.Get() == 0 && v.cacheStats.Get().active == 0 })
 	app.Post(func() {
 		if !v.img.Get().src.Empty() || len(v.cache) != 0 {
 			t.Error("disabled preview returned")

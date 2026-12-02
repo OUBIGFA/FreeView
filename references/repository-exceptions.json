@@ -29,8 +29,8 @@
       "source": "FreeView native window with a project-created landscape fixture, private Windows desktop, 2026-12-02",
       "license": "GPL-3.0-only",
       "reason": "Design reference for on-demand image controls and thumbnail placement",
-      "bytes": 48563,
-      "sha256": "385b46311782c5e16be160a5e72f6ebb756479acc8319ee06ed7af03e1fd9c76"
+      "bytes": 50415,
+      "sha256": "217da529c6117af28a2891a724df6be427c5f3f0317db3fdb2352fcce1a56964"
     },
     {
       "path": "assets/screenshots/FreeView-preferences-dark.png",

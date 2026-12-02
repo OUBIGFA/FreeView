@@ -145,6 +145,7 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 			}
 			return core.Group{fileFacts, cache}
 		})}},
+		v.cacheActivity(cx),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			if v.loadingName.Get() != "" || v.img.Get().err != nil {
 				return core.Group{}
@@ -176,6 +177,10 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 			}
 			return sections
 		}),
+		ui.Tabular(ui.Textf(func() string {
+			s := v.cacheStats.Get()
+			return locales.CacheTotals(cx, strconv.Itoa(s.hits), strconv.Itoa(s.reads), strconv.Itoa(s.evictions))
+		}, textSmall, ui.Regular, colors.Muted)),
 	}}}}
 }
 
@@ -194,10 +199,10 @@ func (v *viewer) cacheSummary(cx *core.Scope, compact bool) core.Node {
 		default:
 			return locales.CacheLoaded(cx)
 		}
-	}, textTitle, ui.Semibold, colors.Text)
+	}, textBody, ui.Semibold, colors.Text)
 	count := ui.Tabular(ui.Textf(func() string {
 		return locales.CacheCount(cx, strconv.Itoa(v.cacheCount.Get()))
-	}, textTitle, ui.Semibold, colors.Text))
+	}, textBody, ui.Semibold, colors.Text))
 	countLabel := ui.Text(locales.CacheCountLabel(cx), textSmall, ui.Regular, colors.Muted)
 	row := core.View{Style: core.Style{Direction: core.Row, Gap: 12}}
 	if compact {
@@ -217,6 +222,76 @@ func (v *viewer) cacheSummary(cx *core.Scope, compact bool) core.Node {
 		core.Show{When: func() bool { return v.loadingName.Get() != "" && v.img.Get().item.Name != "" }, Then: func(cx *core.Scope) core.Node {
 			return ui.Textf(func() string { return v.loadingName.Get() }, textSmall, ui.Regular, colors.Muted)
 		}},
+	}}
+}
+
+// Resolve neighbors using the same navigation, file identity and decoded-slot
+// checks as show/present. Looking at the panel must never schedule a preload.
+func (v *viewer) neighborCacheState(cx *core.Scope, path string) string {
+	if job := v.reads[path]; job != nil {
+		if job.started {
+			return locales.CacheReading(cx)
+		}
+		return locales.CacheQueued(cx)
+	}
+	pic, ok := v.cache[path]
+	if !ok {
+		return locales.CacheAbsent(cx)
+	}
+	src := core.ImageSource{Data: pic.Data, Pixels: pic.Pixels}
+	preparing := false
+	for k := range v.slots {
+		if v.slotMatches(k, src) {
+			if v.ready[k] {
+				return locales.CacheReady(cx)
+			}
+			preparing = preparing || v.rasters[k].cancel != nil || !v.slots[k].Get().Empty()
+		}
+	}
+	if preparing {
+		return locales.CachePreparing(cx)
+	}
+	return locales.CacheFileReady(cx)
+}
+
+func (v *viewer) cacheActivity(cx *core.Scope) core.Node {
+	colors := ui.ColorsOf(cx)
+	return core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
+		core.Show{When: func() bool { return v.count.Get() > 1 }, Then: func(cx *core.Scope) core.Node {
+			return ui.Textf(func() string {
+				v.cacheRevision.Get()
+				v.count.Get()
+				i := v.index.Get()
+				if v.cat == nil || i < 0 || i >= len(v.cat.Items) {
+					return ""
+				}
+				loop := v.cfg.Get().Loop
+				prev, next := v.cat.Step(i, -1, loop), v.cat.Step(i, 1, loop)
+				if prev == next {
+					return locales.CacheBoth(cx, v.neighborCacheState(cx, v.cat.Items[next].Path))
+				}
+				var sides []string
+				if prev != i {
+					sides = append(sides, locales.CachePrevious(cx, v.neighborCacheState(cx, v.cat.Items[prev].Path)))
+				}
+				if next != i {
+					sides = append(sides, locales.CacheNext(cx, v.neighborCacheState(cx, v.cat.Items[next].Path)))
+				}
+				return strings.Join(sides, "   ·   ")
+			}, textBody, ui.Regular, colors.Text)
+		}},
+		ui.Tabular(ui.Textf(func() string {
+			v.cacheRevision.Get()
+			var bytes int64
+			for _, pic := range v.cache {
+				bytes += int64(pictureBytes(pic))
+			}
+			usage := locales.CacheSize(cx, formatBytes(bytes))
+			if active := v.cacheStats.Get().active; active > 0 {
+				usage += "   ·   " + locales.CacheActive(cx, strconv.Itoa(active))
+			}
+			return usage
+		}, textSmall, ui.Regular, colors.Muted)),
 	}}
 }
 

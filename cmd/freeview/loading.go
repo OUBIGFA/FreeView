@@ -86,6 +86,7 @@ func (v *viewer) show(i int) {
 	if v.cat == nil || i < 0 || i >= len(v.cat.Items) {
 		return
 	}
+	defer v.cacheChanged() // a jump can cancel neighbors while the new selection reuses an existing job
 	old := v.index.Get()
 	if old >= 0 && old != i {
 		if v.cat.Step(old, 1, v.cfg.Get().Loop) == i {
@@ -128,6 +129,9 @@ func (v *viewer) show(i int) {
 		}
 	}
 	if pic, ok := v.cache[item.Path]; ok {
+		stats := v.cacheStats.GetUntracked()
+		stats.hits++
+		v.cacheStats.Set(stats)
 		v.cacheOrder = append(slices.DeleteFunc(v.cacheOrder, func(p string) bool { return p == item.Path }), item.Path)
 		v.present(item, pic, nil, true)
 		v.prefetch(i)
@@ -142,6 +146,19 @@ func (v *viewer) show(i int) {
 type pictureRead struct {
 	cancel    context.CancelFunc
 	selection uint64 // 0 for a speculative read
+	started   bool   // published on the engine after the worker acquires a reader
+}
+
+// Totals follow the window across catalogs. A foreground selection can reuse
+// a background job, so count reads at worker start, once for that actual job.
+type cacheStats struct {
+	hits, reads, evictions, active int
+}
+
+func (v *viewer) cacheChanged() {
+	if v.info.GetUntracked() {
+		v.cacheRevision.Update(func(n int) int { return n + 1 })
+	}
 }
 
 func (v *viewer) cancelReads() {
@@ -161,6 +178,7 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 	ctx, cancel := context.WithCancel(context.Background())
 	job := &pictureRead{cancel: cancel, selection: selection}
 	v.reads[item.Path] = job
+	v.cacheChanged()
 	cat := v.cat
 	design := v.cfg.Get().DesignPreviews
 	load := func() {
@@ -174,11 +192,23 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 		if ctx.Err() != nil {
 			return
 		}
+		v.cx.Post(func() {
+			job.started = true
+			stats := v.cacheStats.GetUntracked()
+			stats.reads++
+			stats.active++
+			v.cacheStats.Set(stats)
+			v.cacheChanged()
+		})
 		pic, err := readPictureWithDesign(ctx, cat, item, design)
 		v.cx.Post(func() {
+			stats := v.cacheStats.GetUntracked()
+			stats.active--
+			v.cacheStats.Set(stats)
 			if cat != v.cat || v.reads[item.Path] != job {
 				return
 			}
+			defer v.cacheChanged()
 			delete(v.reads, item.Path)
 			if err == nil {
 				v.remember(item.Path, pic)
@@ -299,6 +329,7 @@ func (v *viewer) remember(path string, pic picture.Picture) {
 		}
 		return false
 	}
+	evicted := 0
 	for i := 0; i < len(v.cacheOrder) && (len(v.cacheOrder) > cacheEntries || total > cacheBytes); {
 		old := v.cacheOrder[i]
 		if keep(old) {
@@ -308,14 +339,22 @@ func (v *viewer) remember(path string, pic picture.Picture) {
 		v.cacheOrder = slices.Delete(v.cacheOrder, i, i+1)
 		total -= pictureBytes(v.cache[old])
 		delete(v.cache, old)
+		evicted++
+	}
+	if evicted != 0 {
+		stats := v.cacheStats.GetUntracked()
+		stats.evictions += evicted
+		v.cacheStats.Set(stats)
 	}
 	v.cacheCount.Set(len(v.cache))
+	v.cacheChanged()
 }
 
 func (v *viewer) resetFileCache() {
 	clear(v.cache)
 	v.cacheOrder = nil
 	v.cacheCount.Set(0)
+	v.cacheChanged()
 	v.loadingName.Set("")
 }
 
@@ -348,6 +387,7 @@ func (v *viewer) forget(path string) {
 	delete(v.extras.thumbs, key)
 	delete(v.extras.thumbAsked, key)
 	v.extras.thumbOrder = slices.DeleteFunc(v.extras.thumbOrder, func(p string) bool { return p == key })
+	v.cacheChanged()
 }
 
 // present puts a read image on screen: at once when there is nothing to
@@ -430,6 +470,7 @@ func decodedBytes(pic picture.Picture) int64 {
 }
 
 func (v *viewer) clearSlot(k int) {
+	occupied := !v.slotSource[k].Empty()
 	v.slotFrames[k] = nil
 	if v.rasters[k].cancel != nil {
 		v.rasters[k].cancel()
@@ -438,6 +479,9 @@ func (v *viewer) clearSlot(k int) {
 	v.slotSource[k] = core.ImageSource{}
 	v.slots[k].Set(core.ImageSource{})
 	v.ready[k], v.slotBytes[k], v.slotUsed[k] = false, 0, 0
+	if occupied {
+		v.cacheChanged()
+	}
 }
 
 // trimDecoded counts retained pixels rather than compressed bytes, including
@@ -552,6 +596,7 @@ func (v *viewer) loaded(k int, err error) {
 	if v.rasters[k].cancel != nil {
 		return
 	} // native events cannot complete a WIC request
+	defer v.cacheChanged()
 	v.ready[k] = err == nil
 	if k == v.front.Get() {
 		return
