@@ -74,29 +74,18 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		}
 		return label
 	}, textSmall, ui.Regular, colors.Muted)
-	diagnostics := ui.Textf(func() string {
-		var state string
-		switch {
-		case v.loadingName.Get() != "":
-			state = locales.CacheLoading(cx)
-			if v.img.Get().item.Name != "" {
-				state = locales.CacheLoadingFile(cx, v.loadingName.Get())
-			}
-		case v.img.Get().err != nil:
-			state = locales.CacheFailed(cx)
-		case v.img.Get().fileCacheHit:
-			state = locales.CacheHit(cx)
-		default:
-			state = locales.CacheLoaded(cx)
-		}
-		return locales.InfoCache(cx, state, strconv.Itoa(v.cacheCount.Get()))
-	}, textSmall, ui.Regular, colors.Muted)
-	diagnostics.TestID = "info-diagnostics"
 	height := core.NewSignal(cx, core.Points(0))
 	drag := core.NewSignal(cx, settings.InfoPosition{})
 	panel := &core.Ref{}
 	var start core.Point
-	handle := core.View{TestID: "info-handle", Style: core.Style{Cursor: core.CursorGrab}, Children: []core.Node{filename},
+	handle := core.View{TestID: "info-handle", Style: core.Style{Cursor: core.CursorGrab},
+		Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+			title := filename
+			if v.compactPanels() {
+				title.MaxLines = 1 // Leave room for the cache row even when the bottom controls are open.
+			}
+			return title
+		})},
 		OnPan: func(e core.PanEvent) {
 			switch e.Phase {
 			case core.GestureCancelled:
@@ -143,11 +132,19 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		space := pick[core.Points](v.compactPanels(), 8, 16)
 		return panelStyle().Merge(core.Style{Padding: core.All(space), Gap: space})
 	}, Children: []core.Node{
-		core.View{Style: core.Style{Gap: 4}, Children: []core.Node{handle, core.Show{
+		core.View{Style: core.Style{Gap: 4}, Children: []core.Node{handle, core.Dynamic(func(cx *core.Scope) core.Node {
 			// While a selection loads, the previous image still owns these details.
-			When: func() bool { return v.loadingName.Get() == "" && v.img.Get().err == nil },
-			Then: func(*core.Scope) core.Node { return core.Group{facts, format} },
-		}}},
+			fileFacts := core.Show{
+				When: func() bool { return v.loadingName.Get() == "" && v.img.Get().err == nil },
+				Then: func(*core.Scope) core.Node { return core.Group{facts, format} },
+			}
+			compact := v.compactPanels()
+			cache := v.cacheSummary(cx, compact)
+			if compact {
+				return core.Group{cache, fileFacts}
+			}
+			return core.Group{fileFacts, cache}
+		})}},
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			if v.loadingName.Get() != "" || v.img.Get().err != nil {
 				return core.Group{}
@@ -178,8 +175,49 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 					ui.Text(prompt, textBody, ui.Regular, colors.Text)}})
 			}
 			return sections
-		}), diagnostics,
+		}),
 	}}}}
+}
+
+// Keep the two live values ahead of optional metadata. A pending filename
+// gets its own line so it cannot displace either value during navigation.
+func (v *viewer) cacheSummary(cx *core.Scope, compact bool) core.Node {
+	colors := ui.ColorsOf(cx)
+	state := ui.Textf(func() string {
+		switch {
+		case v.loadingName.Get() != "":
+			return locales.CacheLoading(cx)
+		case v.img.Get().err != nil:
+			return locales.CacheFailed(cx)
+		case v.img.Get().fileCacheHit:
+			return locales.CacheHit(cx)
+		default:
+			return locales.CacheLoaded(cx)
+		}
+	}, textTitle, ui.Semibold, colors.Text)
+	count := ui.Tabular(ui.Textf(func() string {
+		return locales.CacheCount(cx, strconv.Itoa(v.cacheCount.Get()))
+	}, textTitle, ui.Semibold, colors.Text))
+	countLabel := ui.Text(locales.CacheCountLabel(cx), textSmall, ui.Regular, colors.Muted)
+	row := core.View{Style: core.Style{Direction: core.Row, Gap: 12}}
+	if compact {
+		row.Style.JustifyContent = core.JustifySpaceBetween
+		row.Children = []core.Node{state, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4},
+			Children: []core.Node{countLabel, count}}}
+	} else {
+		column := core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}
+		row.Style.Margin.Top = 8
+		row.Children = []core.Node{
+			core.View{Style: column, Children: []core.Node{ui.Text(locales.CacheStatusLabel(cx), textSmall, ui.Regular, colors.Muted), state}},
+			core.View{Style: column, Children: []core.Node{countLabel, count}},
+		}
+	}
+	return core.View{TestID: "info-diagnostics", Style: core.Style{Gap: 4}, Children: []core.Node{
+		row,
+		core.Show{When: func() bool { return v.loadingName.Get() != "" && v.img.Get().item.Name != "" }, Then: func(cx *core.Scope) core.Node {
+			return ui.Textf(func() string { return v.loadingName.Get() }, textSmall, ui.Regular, colors.Muted)
+		}},
+	}}
 }
 
 func (v *viewer) infoPanelWidth() (width, travel core.Points) {

@@ -33,18 +33,18 @@ func TestInfoReportsLiveFileCache(t *testing.T) {
 	app.Settle()
 	if !app.Exists("id:info-diagnostics") {
 		t.Error("no file cache status while the first image is loading")
-	} else if got := infoContents(app); !strings.Contains(got, "b.png\nFile cache: Loading · 0 cached") {
+	} else if got := infoContents(app); !strings.Contains(got, "b.png\nLoad status\nLoading\nImages cached\n0") {
 		t.Errorf("pending selection = %q", got)
 	}
 	<-v.readSlots
 	<-v.readSlots
-	waitInfo(t, app, "File cache: Loaded · 3 cached")
+	waitInfo(t, app, "Loaded\nImages cached\n3")
 	app.Key("right")
-	waitInfo(t, app, "File cache: Cache hit · 3 cached")
+	waitInfo(t, app, "Cache hit\nImages cached\n3")
 	// Removing a neighbor changes the total without changing the shown image.
 	app.Post(func() { v.dropItem(cat.Items[0].Path) })
 	app.Settle()
-	if got := infoContents(app); !strings.Contains(got, "c.png") || !strings.Contains(got, "Cache hit · 2 cached") {
+	if got := infoContents(app); !strings.Contains(got, "c.png") || !strings.Contains(got, "Cache hit\nImages cached\n2") {
 		t.Errorf("after removal = %q", got)
 	}
 	other := t.TempDir()
@@ -52,7 +52,7 @@ func TestInfoReportsLiveFileCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.DropFiles("id:viewport", fileURI(other))
-	waitInfo(t, app, "File cache: Load failed · 0 cached")
+	waitInfo(t, app, "Load failed\nImages cached\n0")
 }
 
 // File bytes remaining in the cache must not disguise a second decode when

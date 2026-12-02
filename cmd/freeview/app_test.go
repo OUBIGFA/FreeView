@@ -168,7 +168,7 @@ func TestKeepsTheImageUntilTheNextDecodes(t *testing.T) {
 		v.show(1)
 	})
 	app.Settle()
-	if got := infoContents(app); !strings.HasPrefix(got, "b1.png\n") || !strings.Contains(got, "Loading b2.png") {
+	if got := infoContents(app); !strings.HasPrefix(got, "b1.png\n") || !strings.Contains(got, "\nLoading\n") || !strings.Contains(got, "\nb2.png") {
 		t.Errorf("info = %q before b2.png decoded, want b1.png shown and b2.png loading", got)
 	}
 	<-v.rasterSlots

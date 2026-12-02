@@ -211,9 +211,10 @@ infoPrompt: AI 提示词
 copyPrompt: 复制完整提示词
 promptCopied: 已复制完整提示词
 infoLive: 实况照片，可导出视频
-infoCache: "文件缓存：{state} · 已缓存 {count} 张"
+cacheStatusLabel: 载入状态
+cacheCountLabel: 已缓存
+cacheCount: "{count} 张"
 cacheLoading: 载入中
-cacheLoadingFile: "载入中（{name}）"
 cacheLoaded: 已载入
 cacheHit: 缓存命中
 cacheFailed: 载入失败

@@ -158,7 +158,10 @@ func TestInfoShowsThePrompt(t *testing.T) {
 	app := start(t)
 	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "f.png")))
 	app.Key("i")
-	waitInfo(t, app, "a red fox\nSteps: 20")
+	got := waitInfo(t, app, "a red fox\nSteps: 20")
+	if !strings.Contains(strings.SplitN(got, "a red fox", 2)[0], "Loaded\nImages cached\n1") {
+		t.Fatal("the live cache values must appear before a long prompt")
+	}
 	app.Press("id:copy-prompt")
 	if app.Clipboard != prompt {
 		t.Errorf("copy prompt lost text beyond the preview: got %d runes, want %d", len([]rune(app.Clipboard)), len([]rune(prompt)))

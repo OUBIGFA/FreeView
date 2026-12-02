@@ -139,6 +139,11 @@ func TestLightboxPanelsInSmallWindow(t *testing.T) {
 	if height := app.Find("id:info-panel").Frame.Size.Height; height < 60 {
 		t.Errorf("info panel collapsed to an unreadable sliver: %v", height)
 	}
+	panel := app.Find("id:info-panel").Bounds()
+	cache := app.Find("id:info-diagnostics").Bounds()
+	if cache.Origin.Y < panel.Origin.Y || cache.Origin.Y+cache.Size.Height > panel.Origin.Y+panel.Size.Height {
+		t.Errorf("live cache values require scrolling: cache=%v panel=%v", cache, panel)
+	}
 	app.Key("f2")
 	app.WaitFor("id:rename-input", time.Second)
 	if app.Exists("id:lightbox-dock") && app.Find("id:lightbox-dock").Style.Opacity != 0 {
