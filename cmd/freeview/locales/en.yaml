@@ -211,7 +211,11 @@ infoPrompt: AI prompt
 copyPrompt: Copy full prompt
 promptCopied: Full prompt copied
 infoLive: Live photo, its video can be exported
-cacheStatusLabel: Load status
+infoCurrentImage: Current image
+infoLiveCache: Live cache
+infoImageDetails: Image details
+infoLoadingFile: "Loading {name}"
+infoWindowTotals: Window totals
 cacheCountLabel: Images cached
 cacheCount: "{count}"
 cachePrevious: "Previous: {state}"
@@ -223,9 +227,9 @@ cacheAbsent: Not cached
 cacheReady: Ready
 cachePreparing: Preparing
 cacheFileReady: File cached
-cacheSize: "File cache {size}"
+cacheSize: "File cache size: {size}"
 cacheActive: "Active reads {count}"
-cacheTotals: "Window totals · Hits {hits} · Reads {reads} · Evictions {evictions}"
+cacheTotals: "Hits {hits} · Reads {reads} · Evictions {evictions}"
 cacheLoading: Loading
 cacheLoaded: Loaded
 cacheHit: Cache hit

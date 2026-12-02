@@ -2,6 +2,7 @@ package main
 
 // Metadata is read only while the information overlay is open.
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -74,11 +75,15 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		}
 		return label
 	}, textSmall, ui.Regular, colors.Muted)
+	fileFacts := core.Show{
+		When: func() bool { return v.loadingName.Get() == "" && v.img.Get().err == nil },
+		Then: func(*core.Scope) core.Node { return core.Group{facts, format} },
+	}
 	height := core.NewSignal(cx, core.Points(0))
 	drag := core.NewSignal(cx, settings.InfoPosition{})
 	panel := &core.Ref{}
 	var start core.Point
-	handle := core.View{TestID: "info-handle", Style: core.Style{Cursor: core.CursorGrab},
+	handle := core.View{TestID: "info-handle", Style: core.Style{Cursor: core.CursorGrab, FlexShrink: 1, MinWidth: core.Pt(0)},
 		Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
 			title := filename
 			if v.compactPanels() {
@@ -126,26 +131,53 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		width, dx := v.infoPanelWidth()
 		left := 16 + x*dx
 		top, dy, maxHeight := v.infoPanelVertical(left, height.Get())
-		return core.Style{Position: core.Absolute, Left: core.Pt(left), Top: core.Pt(top + y*dy),
+		// The scroll height is measured after pixel rounding. A fractional
+		// origin can make it alternate by one pixel and keep relaying out.
+		ratio := v.ratio()
+		panelY := core.Points(math.Round(float64(top+y*dy)*ratio) / ratio)
+		return core.Style{Position: core.Absolute, Left: core.Pt(left), Top: core.Pt(panelY),
 			Width: core.Pt(width), MaxHeight: core.Pt(maxHeight), CornerRadius: radiusPanel}
 	}, Children: []core.Node{core.View{TestID: "info", StyleFunc: func() core.Style {
 		space := pick[core.Points](v.compactPanels(), 8, 16)
 		return panelStyle().Merge(core.Style{Padding: core.All(space), Gap: space})
 	}, Children: []core.Node{
-		core.View{Style: core.Style{Gap: 4}, Children: []core.Node{handle, core.Dynamic(func(cx *core.Scope) core.Node {
-			// While a selection loads, the previous image still owns these details.
-			fileFacts := core.Show{
-				When: func() bool { return v.loadingName.Get() == "" && v.img.Get().err == nil },
-				Then: func(*core.Scope) core.Node { return core.Group{facts, format} },
-			}
+		core.Dynamic(func(cx *core.Scope) core.Node {
 			compact := v.compactPanels()
-			cache := v.cacheSummary(cx, compact)
+			state := ui.Textf(func() string { return v.imageLoadState(cx) }, textBody, ui.Semibold, colors.Text)
+			state.Style.FlexShrink = 0
+			row := core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignCenter, Gap: 8}
+			title := heading("info-current", locales.InfoCurrentImage(cx))
+			imageRows := []core.Node{core.View{Style: row, Children: []core.Node{title, state}}, handle, fileFacts}
 			if compact {
-				return core.Group{cache, fileFacts}
+				imageRows = []core.Node{core.View{Style: row, Children: []core.Node{handle, state}}}
 			}
-			return core.Group{fileFacts, cache}
-		})}},
-		v.cacheActivity(cx),
+			imageRows = append(imageRows, core.Show{
+				When: func() bool { return v.loadingName.Get() != "" && v.img.Get().item.Name != "" },
+				Then: func(cx *core.Scope) core.Node {
+					return ui.Textf(func() string { return locales.InfoLoadingFile(cx, v.loadingName.Get()) }, textSmall, ui.Regular, colors.Muted)
+				},
+			})
+			sections := core.Group{core.View{Style: core.Style{Gap: 4}, Children: imageRows}}
+			count := ui.Tabular(ui.Textf(func() string { return locales.CacheCount(cx, strconv.Itoa(v.cacheCount.Get())) }, textBody, ui.Semibold, colors.Text))
+			cacheTitle := heading("info-live-cache", locales.InfoLiveCache(cx))
+			cacheHeader := core.View{TestID: "info-diagnostics", Style: row, Children: []core.Node{cacheTitle,
+				core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
+					ui.Text(locales.CacheCountLabel(cx), textSmall, ui.Regular, colors.Muted), count,
+				}},
+			}}
+			if !compact {
+				sections = append(sections, hairline(cx))
+			}
+			sections = append(sections, core.View{Style: core.Style{Gap: 4}, Children: []core.Node{cacheHeader, v.cacheActivity(cx)}})
+			// In short windows the filename, status and cache count must stay
+			// above the scroll boundary even with the bottom controls open.
+			if compact {
+				sections = append(sections, core.Show{When: fileFacts.When, Then: func(cx *core.Scope) core.Node {
+					return core.View{Style: core.Style{Gap: 4}, Children: []core.Node{heading("info-file-details", locales.InfoImageDetails(cx)), facts, format}}
+				}})
+			}
+			return sections
+		}),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			if v.loadingName.Get() != "" || v.img.Get().err != nil {
 				return core.Group{}
@@ -177,52 +209,29 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 			}
 			return sections
 		}),
-		ui.Tabular(ui.Textf(func() string {
-			s := v.cacheStats.Get()
-			return locales.CacheTotals(cx, strconv.Itoa(s.hits), strconv.Itoa(s.reads), strconv.Itoa(s.evictions))
-		}, textSmall, ui.Regular, colors.Muted)),
+		core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
+			hairline(cx),
+			core.Text{Content: locales.InfoWindowTotals(cx), Role: core.RoleHeader,
+				Style: core.Style{FontSize: textSmall, FontWeight: ui.Semibold, Margin: core.Edges{Top: 4}}, StyleFunc: ui.Colored(colors.Muted)},
+			ui.Tabular(ui.Textf(func() string {
+				s := v.cacheStats.Get()
+				return locales.CacheTotals(cx, strconv.Itoa(s.hits), strconv.Itoa(s.reads), strconv.Itoa(s.evictions))
+			}, textSmall, ui.Regular, colors.Muted)),
+		}},
 	}}}}
 }
 
-// Keep the two live values ahead of optional metadata. A pending filename
-// gets its own line so it cannot displace either value during navigation.
-func (v *viewer) cacheSummary(cx *core.Scope, compact bool) core.Node {
-	colors := ui.ColorsOf(cx)
-	state := ui.Textf(func() string {
-		switch {
-		case v.loadingName.Get() != "":
-			return locales.CacheLoading(cx)
-		case v.img.Get().err != nil:
-			return locales.CacheFailed(cx)
-		case v.img.Get().fileCacheHit:
-			return locales.CacheHit(cx)
-		default:
-			return locales.CacheLoaded(cx)
-		}
-	}, textBody, ui.Semibold, colors.Text)
-	count := ui.Tabular(ui.Textf(func() string {
-		return locales.CacheCount(cx, strconv.Itoa(v.cacheCount.Get()))
-	}, textBody, ui.Semibold, colors.Text))
-	countLabel := ui.Text(locales.CacheCountLabel(cx), textSmall, ui.Regular, colors.Muted)
-	row := core.View{Style: core.Style{Direction: core.Row, Gap: 12}}
-	if compact {
-		row.Style.JustifyContent = core.JustifySpaceBetween
-		row.Children = []core.Node{state, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4},
-			Children: []core.Node{countLabel, count}}}
-	} else {
-		column := core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}
-		row.Style.Margin.Top = 8
-		row.Children = []core.Node{
-			core.View{Style: column, Children: []core.Node{ui.Text(locales.CacheStatusLabel(cx), textSmall, ui.Regular, colors.Muted), state}},
-			core.View{Style: column, Children: []core.Node{countLabel, count}},
-		}
+func (v *viewer) imageLoadState(cx *core.Scope) string {
+	switch {
+	case v.loadingName.Get() != "":
+		return locales.CacheLoading(cx)
+	case v.img.Get().err != nil:
+		return locales.CacheFailed(cx)
+	case v.img.Get().fileCacheHit:
+		return locales.CacheHit(cx)
+	default:
+		return locales.CacheLoaded(cx)
 	}
-	return core.View{TestID: "info-diagnostics", Style: core.Style{Gap: 4}, Children: []core.Node{
-		row,
-		core.Show{When: func() bool { return v.loadingName.Get() != "" && v.img.Get().item.Name != "" }, Then: func(cx *core.Scope) core.Node {
-			return ui.Textf(func() string { return v.loadingName.Get() }, textSmall, ui.Regular, colors.Muted)
-		}},
-	}}
 }
 
 // Resolve neighbors using the same navigation, file identity and decoded-slot

@@ -72,6 +72,7 @@ var Parameters = map[string][]string{
 	"VideoSaved":              {"name"},
 	"VideoSaveFailed":         {"error_"},
 	"LoadDecodeFailed":        {"error_"},
+	"InfoLoadingFile":         {"name"},
 	"CacheCount":              {"count"},
 	"CachePrevious":           {"state"},
 	"CacheNext":               {"state"},
@@ -121,6 +122,7 @@ type Translation struct {
 	VideoSaved              func(name string) string
 	VideoSaveFailed         func(error_ string) string
 	LoadDecodeFailed        func(error_ string) string
+	InfoLoadingFile         func(name string) string
 	CacheCount              func(count string) string
 	CachePrevious           func(state string) string
 	CacheNext               func(state string) string
@@ -323,7 +325,10 @@ const (
 	textCopyPrompt
 	textPromptCopied
 	textInfoLive
-	textCacheStatusLabel
+	textInfoCurrentImage
+	textInfoLiveCache
+	textInfoImageDetails
+	textInfoWindowTotals
 	textCacheCountLabel
 	textCacheQueued
 	textCacheReading
@@ -604,7 +609,10 @@ var keyOfText = [numTexts]string{
 	"copyPrompt",
 	"promptCopied",
 	"infoLive",
-	"cacheStatusLabel",
+	"infoCurrentImage",
+	"infoLiveCache",
+	"infoImageDetails",
+	"infoWindowTotals",
 	"cacheCountLabel",
 	"cacheQueued",
 	"cacheReading",
@@ -883,7 +891,10 @@ var textsEn = i18n.NewTexts(""+
 	"Copy full prompt"+
 	"Full prompt copied"+
 	"Live photo, its video can be exported"+
-	"Load status"+
+	"Current image"+
+	"Live cache"+
+	"Image details"+
+	"Window totals"+
 	"Images cached"+
 	"Queued"+
 	"Reading"+
@@ -1159,7 +1170,10 @@ var textsEn = i18n.NewTexts(""+
 		16,
 		18,
 		37,
-		11,
+		13,
+		10,
+		13,
+		13,
 		13,
 		6,
 		7,
@@ -1438,7 +1452,10 @@ var textsZhHans = i18n.NewTexts(""+
 	"复制完整提示词"+
 	"已复制完整提示词"+
 	"实况照片，可导出视频"+
-	"载入状态"+
+	"当前图片"+
+	"实时缓存"+
+	"图片属性"+
+	"窗口累计"+
 	"已缓存"+
 	"排队中"+
 	"读取中"+
@@ -1715,6 +1732,9 @@ var textsZhHans = i18n.NewTexts(""+
 		24,
 		30,
 		12,
+		12,
+		12,
+		12,
 		9,
 		9,
 		9,
@@ -1947,6 +1967,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.LoadDecodeFailed != nil {
 		s.LoadDecodeFailed = t.LoadDecodeFailed
+	}
+	if t.InfoLoadingFile != nil {
+		s.InfoLoadingFile = t.InfoLoadingFile
 	}
 	if t.CacheCount != nil {
 		s.CacheCount = t.CacheCount
@@ -3945,12 +3968,55 @@ func InfoLive(cx *core.Scope) string { return For(cx).InfoLive() }
 // InfoLive is the package's InfoLive in the language of msgs.
 func (msgs Messages) InfoLive() string { return msgs.text(textInfoLive) }
 
-// CacheStatusLabel says "Load status"
+// InfoCurrentImage says "Current image"
 // in the language the app shows under cx.
-func CacheStatusLabel(cx *core.Scope) string { return For(cx).CacheStatusLabel() }
+func InfoCurrentImage(cx *core.Scope) string { return For(cx).InfoCurrentImage() }
 
-// CacheStatusLabel is the package's CacheStatusLabel in the language of msgs.
-func (msgs Messages) CacheStatusLabel() string { return msgs.text(textCacheStatusLabel) }
+// InfoCurrentImage is the package's InfoCurrentImage in the language of msgs.
+func (msgs Messages) InfoCurrentImage() string { return msgs.text(textInfoCurrentImage) }
+
+// InfoLiveCache says "Live cache"
+// in the language the app shows under cx.
+func InfoLiveCache(cx *core.Scope) string { return For(cx).InfoLiveCache() }
+
+// InfoLiveCache is the package's InfoLiveCache in the language of msgs.
+func (msgs Messages) InfoLiveCache() string { return msgs.text(textInfoLiveCache) }
+
+// InfoImageDetails says "Image details"
+// in the language the app shows under cx.
+func InfoImageDetails(cx *core.Scope) string { return For(cx).InfoImageDetails() }
+
+// InfoImageDetails is the package's InfoImageDetails in the language of msgs.
+func (msgs Messages) InfoImageDetails() string { return msgs.text(textInfoImageDetails) }
+
+// InfoLoadingFile says "Loading {name}"
+// in the language the app shows under cx.
+func InfoLoadingFile(cx *core.Scope, name string) string { return For(cx).InfoLoadingFile(name) }
+
+// InfoLoadingFile is the package's InfoLoadingFile in the language of msgs.
+func (msgs Messages) InfoLoadingFile(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InfoLoadingFile(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].InfoLoadingFile; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Loading " + msgs.arg(name)
+		case "zh-Hans":
+			return "正在载入 " + name
+		}
+	}
+}
+
+// InfoWindowTotals says "Window totals"
+// in the language the app shows under cx.
+func InfoWindowTotals(cx *core.Scope) string { return For(cx).InfoWindowTotals() }
+
+// InfoWindowTotals is the package's InfoWindowTotals in the language of msgs.
+func (msgs Messages) InfoWindowTotals() string { return msgs.text(textInfoWindowTotals) }
 
 // CacheCountLabel says "Images cached"
 // in the language the app shows under cx.
@@ -4089,7 +4155,7 @@ func CacheFileReady(cx *core.Scope) string { return For(cx).CacheFileReady() }
 // CacheFileReady is the package's CacheFileReady in the language of msgs.
 func (msgs Messages) CacheFileReady() string { return msgs.text(textCacheFileReady) }
 
-// CacheSize says "File cache {size}"
+// CacheSize says "File cache size: {size}"
 // in the language the app shows under cx.
 func CacheSize(cx *core.Scope, size string) string { return For(cx).CacheSize(size) }
 
@@ -4104,9 +4170,9 @@ func (msgs Messages) CacheSize(size string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "File cache " + msgs.arg(size)
+			return "File cache size: " + msgs.arg(size)
 		case "zh-Hans":
-			return "文件缓存 " + size
+			return "文件缓存占用 " + size
 		}
 	}
 }
@@ -4133,7 +4199,7 @@ func (msgs Messages) CacheActive(count string) string {
 	}
 }
 
-// CacheTotals says "Window totals · Hits {hits} · Reads {reads} · Evictions {evictions}"
+// CacheTotals says "Hits {hits} · Reads {reads} · Evictions {evictions}"
 // in the language the app shows under cx.
 func CacheTotals(cx *core.Scope, hits string, reads string, evictions string) string {
 	return For(cx).CacheTotals(hits, reads, evictions)
@@ -4150,9 +4216,9 @@ func (msgs Messages) CacheTotals(hits string, reads string, evictions string) st
 		}
 		switch lang {
 		case "", "en":
-			return "Window totals · Hits " + msgs.arg(hits) + " · Reads " + msgs.arg(reads) + " · Evictions " + msgs.arg(evictions)
+			return "Hits " + msgs.arg(hits) + " · Reads " + msgs.arg(reads) + " · Evictions " + msgs.arg(evictions)
 		case "zh-Hans":
-			return "窗口累计 · 命中 " + hits + " · 读取 " + reads + " · 淘汰 " + evictions
+			return "命中 " + hits + " 次 · 读取 " + reads + " 次 · 淘汰 " + evictions + " 次"
 		}
 	}
 }

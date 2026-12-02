@@ -159,11 +159,13 @@ func TestInfoShowsThePrompt(t *testing.T) {
 	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "f.png")))
 	app.Key("i")
 	got := waitInfo(t, app, "a red fox\nSteps: 20")
-	if !strings.Contains(strings.SplitN(got, "a red fox", 2)[0], "Loaded\nImages cached\n1") {
-		t.Fatal("the live cache values must appear before a long prompt")
-	}
-	if !strings.HasSuffix(got, "Window totals · Hits 0 · Reads 1 · Evictions 0") {
-		t.Fatal("window totals must be visible at the end of the panel, below the prompt")
+	// A reader can locate both the owner and the value of each metric,
+	// even when the image has enough metadata to make the panel scroll.
+	parts := strings.SplitN(got, "Live cache\n", 2)
+	if len(parts) != 2 || !strings.Contains(parts[0], "Current image\nLoaded") ||
+		!strings.Contains(strings.SplitN(parts[1], "AI prompt", 2)[0], "Images cached\n1") ||
+		!strings.HasSuffix(parts[1], "Window totals\nHits 0 · Reads 1 · Evictions 0") {
+		t.Fatalf("image, live cache and window totals are not grouped in reading order: %s", got)
 	}
 	app.Press("id:copy-prompt")
 	if app.Clipboard != prompt {

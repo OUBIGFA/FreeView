@@ -33,24 +33,26 @@ func TestInfoReportsLiveFileCache(t *testing.T) {
 	app.Settle()
 	if !app.Exists("id:info-diagnostics") {
 		t.Error("no file cache status while the first image is loading")
-	} else if got := infoContents(app); !strings.Contains(got, "b.png\nLoad status\nLoading\nImages cached\n0") {
+	} else if got := infoContents(app); !strings.Contains(got, "Current image\nLoading\nb.png") || !strings.Contains(got, "Live cache\nImages cached\n0") {
 		t.Errorf("pending selection = %q", got)
 	}
 	if got := infoContents(app); !strings.Contains(got, "Previous: Queued") || !strings.Contains(got, "Next: Not cached") ||
-		!strings.HasSuffix(got, "Window totals · Hits 0 · Reads 0 · Evictions 0") {
+		!strings.HasSuffix(got, "Window totals\nHits 0 · Reads 0 · Evictions 0") {
 		t.Errorf("queued reads cannot count as started: %q", got)
 	}
 	<-v.readSlots
 	<-v.readSlots
-	waitInfo(t, app, "Loaded\nImages cached\n3")
+	waitInfo(t, app, "Current image\nLoaded")
+	waitInfo(t, app, "Live cache\nImages cached\n3")
 	waitInfo(t, app, "Previous: Ready")
 	waitInfo(t, app, "Next: Ready")
 	app.Key("right")
-	waitInfo(t, app, "Cache hit\nImages cached\n3")
+	waitInfo(t, app, "Current image\nCache hit")
+	waitInfo(t, app, "Live cache\nImages cached\n3")
 	// Removing a neighbor changes the total without changing the shown image.
 	app.Post(func() { v.dropItem(cat.Items[0].Path) })
 	app.Settle()
-	if got := infoContents(app); !strings.Contains(got, "c.png") || !strings.Contains(got, "Cache hit\nImages cached\n2") {
+	if got := infoContents(app); !strings.Contains(got, "c.png") || !strings.Contains(got, "Current image\nCache hit") || !strings.Contains(got, "Live cache\nImages cached\n2") {
 		t.Errorf("after removal = %q", got)
 	}
 	other := t.TempDir()
@@ -58,8 +60,9 @@ func TestInfoReportsLiveFileCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.DropFiles("id:viewport", fileURI(other))
-	waitInfo(t, app, "Load failed\nImages cached\n0")
-	if got := infoContents(app); !strings.HasSuffix(got, "Window totals · Hits 1 · Reads 4 · Evictions 0") ||
+	waitInfo(t, app, "Current image\nLoad failed")
+	waitInfo(t, app, "Live cache\nImages cached\n0")
+	if got := infoContents(app); !strings.HasSuffix(got, "Window totals\nHits 1 · Reads 4 · Evictions 0") ||
 		strings.Contains(got, "Previous:") || strings.Contains(got, "Next:") {
 		t.Errorf("changing folder or removing a file changed the window totals: %q", got)
 	}
@@ -81,7 +84,8 @@ func TestCacheEvictionsFollowCapacityWhilePanelIsClosed(t *testing.T) {
 		app.WaitUntil(time.Second, func() bool { return v.img.Get().item.Name == name && len(v.reads) == 0 })
 	}
 	app.Key("i")
-	waitInfo(t, app, "Cache hit\nImages cached\n6")
+	waitInfo(t, app, "Current image\nCache hit")
+	waitInfo(t, app, "Live cache\nImages cached\n6")
 	// With successful reads, no invalidations and a single folder, every
 	// file read is either still resident or was evicted exactly once per stay.
 	var hits, reads, evictions int
@@ -90,7 +94,7 @@ func TestCacheEvictionsFollowCapacityWhilePanelIsClosed(t *testing.T) {
 	if i < 0 {
 		t.Fatal("missing window totals")
 	}
-	n, err := fmt.Sscanf(footer[i:], "Window totals · Hits %d · Reads %d · Evictions %d", &hits, &reads, &evictions)
+	n, err := fmt.Sscanf(footer[i:], "Window totals\nHits %d · Reads %d · Evictions %d", &hits, &reads, &evictions)
 	if err != nil || n != 3 || reads < 8 || evictions != reads-6 || hits != 7 {
 		t.Fatalf("unexpected totals after eight sequential selections: %q", footer[i:])
 	}

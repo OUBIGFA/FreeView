@@ -211,7 +211,11 @@ infoPrompt: AI 提示词
 copyPrompt: 复制完整提示词
 promptCopied: 已复制完整提示词
 infoLive: 实况照片，可导出视频
-cacheStatusLabel: 载入状态
+infoCurrentImage: 当前图片
+infoLiveCache: 实时缓存
+infoImageDetails: 图片属性
+infoLoadingFile: "正在载入 {name}"
+infoWindowTotals: 窗口累计
 cacheCountLabel: 已缓存
 cacheCount: "{count} 张"
 cachePrevious: "上一张：{state}"
@@ -223,9 +227,9 @@ cacheAbsent: 未缓存
 cacheReady: 已就绪
 cachePreparing: 解码中
 cacheFileReady: 文件已缓存
-cacheSize: "文件缓存 {size}"
+cacheSize: "文件缓存占用 {size}"
 cacheActive: "正在读取 {count} 张"
-cacheTotals: "窗口累计 · 命中 {hits} · 读取 {reads} · 淘汰 {evictions}"
+cacheTotals: "命中 {hits} 次 · 读取 {reads} 次 · 淘汰 {evictions} 次"
 cacheLoading: 载入中
 cacheLoaded: 已载入
 cacheHit: 缓存命中
