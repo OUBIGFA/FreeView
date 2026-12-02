@@ -32,5 +32,7 @@ build/
 /cmd/freeview/resources/EMBEDDED_COMPONENT_NOTICES.txt
 /cmd/freeview/resources/design-preview/
 
+/cmd/freeview/resources/image-conversion/
+
 # Keep this as the final active rule, after every ! exception.
 **/_temp/

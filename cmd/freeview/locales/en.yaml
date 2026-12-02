@@ -318,3 +318,9 @@ designGSNotInstalled: Not installed
 designGSInstalled: Installed
 designGSHint: Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately; restart Explorer preview hosts if they cached its absence
 designGSInstall: Install Ghostscript…
+
+conversionTitle: Image format conversion
+conversionEnabled: Enabled · JPG, PNG, WebP, BMP, GIF, TIFF, ICO
+conversionDisabled: Off
+conversionUnavailable: Registration needs repair, turn off and enable again
+conversionHint: Adds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed apps

@@ -158,6 +158,7 @@ func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 			{ID: "design-gs", Title: "Ghostscript", Control: withValue(locales.DesignGSHint(cx), gsState, button("design-gs-install", locales.DesignGSInstall(cx), installGhostscript))},
 		}},
 		{ID: "explorer", Title: locales.DesignExplorer(cx), Items: []ui.SettingsItem{
+			p.conversionItem(cx),
 			{ID: "design-shell", Title: locales.DesignShell(cx), Control: withValue(locales.DesignShellHint(cx), shellState, shellControls)},
 		}},
 		{ID: "providers", Title: locales.DesignProviders(cx), Actions: []core.Node{headingTip{infoTip(cx, "tip-design-providers", locales.DesignProvidersHint(cx))}, refresh}, Items: []ui.SettingsItem{

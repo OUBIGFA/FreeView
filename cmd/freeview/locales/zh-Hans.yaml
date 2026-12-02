@@ -318,3 +318,9 @@ designGSNotInstalled: 未安装
 designGSInstalled: 已安装
 designGSHint: 用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载；安装后资源管理器若仍不显示，需要重新打开预览进程
 designGSInstall: 安装 Ghostscript…
+
+conversionTitle: 图片格式转换
+conversionEnabled: 已启用 · JPG、PNG、WebP、BMP、GIF、TIFF、ICO
+conversionDisabled: 已关闭
+conversionUnavailable: 注册异常，请关闭后重新启用
+conversionHint: 在 Windows 11 右键菜单添加 FreeView 格式转换，转换结果保存在原目录，不覆盖已有文件；动图只取首帧，多页 TIFF 只取第一页；启用此测试组件需要管理员确认，卸载 FreeView 不会移除此独立组件，请关闭开关或在 Windows 已安装的应用中卸载

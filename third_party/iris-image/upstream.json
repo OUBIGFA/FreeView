@@ -1,0 +1,38 @@
+{
+  "repository": "https://github.com/VitomDev/Iris-Image",
+  "tag": "v1.0.2",
+  "commit": "f8a074e990093799ecb3434e7cc5c563f2771957",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 VitomDev",
+  "files": {
+    "LICENSE": "2a3e25b57045422cbea123ea1bd8506dbb8462b341d5fb460dfdda9c69df0b9b",
+    "THIRD-PARTY-NOTICES.md": "e46a4aa7b4e9b29e258b22dc4014586be015b89afa58eb18e77f7ab8a2944e65",
+    "src/version.h": "0123e6dc7a274828f65be4f5cb5026a9f7fc4c3b85883ad5466f9909402584cd",
+    "src/app/Iris.manifest": "8e1a702c2b53f8737ea0ea632c40ebdf02bed681c55f53ac0234e1fc63b20d5d",
+    "src/app/Iris.rc": "56d9e46dbd04e6a08de2bf71db9667b4e75b1fc07bacaad2ec48009da45b19b8",
+    "src/app/main.cpp": "f05de37422df69779e427faf6e00c8c4865bd8bbbf89946f88e238bcebd38c23",
+    "src/app/notification.cpp": "e86758bb487ac79602d879a9b1396c0b28f5f926685adfc30a84581b73163591",
+    "src/app/notification.h": "c1f49deaea288abbf24e264404628802b4146ce25547e091c97120f7c5a92462",
+    "src/app/resource.h": "7fdc820387d9332b0442f805a323114734c514efac7e2c5f23427118c14c9638",
+    "src/core/converter.cpp": "f813f474c90edea4a0afd57e2ea98e4595b2266627e4e21a15150b1db947e7a1",
+    "src/core/converter.h": "7518de0f6161e9deae6aaa43c67a75ea944204e6e4dff5a0213a97276118ebb2",
+    "src/core/errors.cpp": "23a7a268c1034c60432c86f1761094cb9c5e79b0f96a701b12b5f2f990592889",
+    "src/core/errors.h": "e43cc14696f53ba47d6214a083efbfe1ac52ff5c198351c4f57583f875ee9c17",
+    "src/core/formats.cpp": "a93882f9cc7f329b54ff6885b2ae80a02bf9cf894c14909e3889ac8f28f6b9d2",
+    "src/core/formats.h": "4abcea5ff6104b6b2596453d3e8126a7f2f12c35b74ba9e2301e4f4efa020928",
+    "src/core/image.h": "35c360b0b08ece582dc40ca0873136688bcf927346c9a31a283d683663a2a3b4",
+    "src/core/image_decode.cpp": "80caaca8b2be69f6cab7abe355884a7e98403515750d7bd87eb4625c2060a5b8",
+    "src/core/image_encode.cpp": "035747481305610b450523ac3910b10498824b4846affd95ffae58894d48a390",
+    "src/core/output_file.cpp": "609f96936bff4f54bafc5f94da0f4aa9228baa551abbc3865782c47eae1e8cda",
+    "src/core/output_file.h": "3188efb88c8ce093bbb1670a5baa396853d9aea2db752d1477ff2b5eb64c91b1",
+    "src/shell/IrisShell.def": "6228d5e28f6208d3ab94c4ea0e8c876477f17b4e22cf451aa59cc556b642aae6",
+    "src/shell/IrisShell.rc": "faf61783cfa7df5da65d9af23f866a6e3f08f4e4367edfbd4f216e7740fad07d",
+    "src/shell/shell_extension.cpp": "40b3de2a668c85c8fd7ec317ac88ca94877a2108c19abe77265b66b6ffe3af07",
+    "tests/tests.cpp": "0042140c1bbae9fb59bcdb7fa702a86eb81ce5139569fa6d127ddaa42e10f617"
+  },
+  "adapted_sources": {
+    "build.ps1": "202f6988a254664f5cc2807c2b33b69d860be36a02b6a1bc848ceae24f7d632a",
+    "scripts/fetch-deps.ps1": "b96959e5542e1ccebad3dda0f924de6be784d85c3e7817438c172983e7e8b839",
+    "package/AppxManifest.xml": "0b58dcfa9a10f54043f224631352663de1dd2cf391fbc74d5ef7c90dd02ba317"
+  }
+}

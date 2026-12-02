@@ -128,6 +128,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	cx.Cleanup(func() { v.preferencesCX = nil })
 	v.refreshDesignComponents()
 	v.refreshShellState()
+	v.refreshConversion()
 	onTop := core.NewMemo(cx, func() bool { return v.cfg.Get().AlwaysOnTop })
 	cx.Effect(func() {
 		desktop.SetWindowLevel(cx, pick(onTop.Get(), desktop.WindowLevelFloating, desktop.WindowLevelNormal))

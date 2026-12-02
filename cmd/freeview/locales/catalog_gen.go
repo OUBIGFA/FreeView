@@ -419,6 +419,11 @@ const (
 	textDesignGSInstalled
 	textDesignGSHint
 	textDesignGSInstall
+	textConversionTitle
+	textConversionEnabled
+	textConversionDisabled
+	textConversionUnavailable
+	textConversionHint
 	numTexts
 )
 
@@ -703,6 +708,11 @@ var keyOfText = [numTexts]string{
 	"designGSInstalled",
 	"designGSHint",
 	"designGSInstall",
+	"conversionTitle",
+	"conversionEnabled",
+	"conversionDisabled",
+	"conversionUnavailable",
+	"conversionHint",
 }
 
 // textsEn are the messages without arguments in en.
@@ -984,7 +994,12 @@ var textsEn = i18n.NewTexts(""+
 	"Not installed"+
 	"Installed"+
 	"Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately; restart Explorer preview hosts if they cached its absence"+
-	"Install Ghostscript…",
+	"Install Ghostscript…"+
+	"Image format conversion"+
+	"Enabled · JPG, PNG, WebP, BMP, GIF, TIFF, ICO"+
+	"Off"+
+	"Registration needs repair, turn off and enable again"+
+	"Adds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed apps",
 	[]uint16{
 		8,
 		14,
@@ -1264,6 +1279,11 @@ var textsEn = i18n.NewTexts(""+
 		9,
 		207,
 		22,
+		23,
+		46,
+		3,
+		52,
+		349,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
@@ -1545,7 +1565,12 @@ var textsZhHans = i18n.NewTexts(""+
 	"未安装"+
 	"已安装"+
 	"用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载；安装后资源管理器若仍不显示，需要重新打开预览进程"+
-	"安装 Ghostscript…",
+	"安装 Ghostscript…"+
+	"图片格式转换"+
+	"已启用 · JPG、PNG、WebP、BMP、GIF、TIFF、ICO"+
+	"已关闭"+
+	"注册异常，请关闭后重新启用"+
+	"在 Windows 11 右键菜单添加 FreeView 格式转换，转换结果保存在原目录，不覆盖已有文件；动图只取首帧，多页 TIFF 只取第一页；启用此测试组件需要管理员确认，卸载 FreeView 不会移除此独立组件，请关闭开关或在 Windows 已安装的应用中卸载",
 	[]uint16{
 		8,
 		12,
@@ -1825,6 +1850,11 @@ var textsZhHans = i18n.NewTexts(""+
 		9,
 		182,
 		21,
+		18,
+		54,
+		9,
+		39,
+		314,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -4925,3 +4955,38 @@ func DesignGSInstall(cx *core.Scope) string { return For(cx).DesignGSInstall() }
 
 // DesignGSInstall is the package's DesignGSInstall in the language of msgs.
 func (msgs Messages) DesignGSInstall() string { return msgs.text(textDesignGSInstall) }
+
+// ConversionTitle says "Image format conversion"
+// in the language the app shows under cx.
+func ConversionTitle(cx *core.Scope) string { return For(cx).ConversionTitle() }
+
+// ConversionTitle is the package's ConversionTitle in the language of msgs.
+func (msgs Messages) ConversionTitle() string { return msgs.text(textConversionTitle) }
+
+// ConversionEnabled says "Enabled · JPG, PNG, WebP, BMP, GIF, TIFF, ICO"
+// in the language the app shows under cx.
+func ConversionEnabled(cx *core.Scope) string { return For(cx).ConversionEnabled() }
+
+// ConversionEnabled is the package's ConversionEnabled in the language of msgs.
+func (msgs Messages) ConversionEnabled() string { return msgs.text(textConversionEnabled) }
+
+// ConversionDisabled says "Off"
+// in the language the app shows under cx.
+func ConversionDisabled(cx *core.Scope) string { return For(cx).ConversionDisabled() }
+
+// ConversionDisabled is the package's ConversionDisabled in the language of msgs.
+func (msgs Messages) ConversionDisabled() string { return msgs.text(textConversionDisabled) }
+
+// ConversionUnavailable says "Registration needs repair, turn off and enable again"
+// in the language the app shows under cx.
+func ConversionUnavailable(cx *core.Scope) string { return For(cx).ConversionUnavailable() }
+
+// ConversionUnavailable is the package's ConversionUnavailable in the language of msgs.
+func (msgs Messages) ConversionUnavailable() string { return msgs.text(textConversionUnavailable) }
+
+// ConversionHint says "Adds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed apps"
+// in the language the app shows under cx.
+func ConversionHint(cx *core.Scope) string { return For(cx).ConversionHint() }
+
+// ConversionHint is the package's ConversionHint in the language of msgs.
+func (msgs Messages) ConversionHint() string { return msgs.text(textConversionHint) }

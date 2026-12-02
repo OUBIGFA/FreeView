@@ -1,6 +1,6 @@
 # 第三方来源与许可
 
-FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。应用中的依赖按 Go 模块引入，版本固定在 `go.mod` 和 `go.sum` 中。
+FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。Go 依赖固定在 `go.mod` 和 `go.sum`；独立图片转换组件复用下述 Iris Image 原生源码。
 
 ## 参考来源与开发工具
 
@@ -74,6 +74,12 @@ JPEG、PNG、BMP、TIFF、静态 GIF/WebP、ICO、DDS、JPEG XR、HEIF/HEIC、AV
 [JarkViewer](https://github.com/jark006/JarkViewer)（GPL-3.0，参考提交 `625273890ea9cf36221d7ae954540c11b7fcbffe`）只作为功能与规则参考：停稳后重采样、缓存预算、动图计时、按失败类型提示等。没有复制或翻译它的代码。
 
 ## 随安装包分发
+
+### Iris Image 图片转换组件
+
+固定 v1.0.2（`f8a074e990093799ecb3434e7cc5c563f2771957`），MIT，Copyright (c) 2026 VitomDev。复用 C++ 菜单、WIC/libwebp 转换引擎和原有测试，保留原始文件摘要、[许可与修改清单](iris-image/README.md)。libwebp v1.6.0 采用 BSD-3-Clause 及上游专利授权；两项许可同时随主安装包和独立 MSIX 分发。上游品牌图标没有移植。
+
+`tools/prepare_image_conversion.py` 只构建独立 MSIX，不在开发机注册；用户在设置中启用后，Windows 管理组件本体及卸载。转换独立于看图进程，默认关闭，最多两个低优先级线程。当前测试包未签名，正式分发前需提供可信签名。
 
 ### ai-psd-thumbnails
 

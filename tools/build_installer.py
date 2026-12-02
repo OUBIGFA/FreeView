@@ -15,6 +15,7 @@ import sys
 from zipfile import ZipFile
 
 from generate_notices import embedded_notices
+from prepare_image_conversion import build as image_conversion_resources
 from prepare_design_preview import prepare as design_preview_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,7 +57,7 @@ def verify_payload(installer, name, additions):
 def main():
     version, name = setting("version"), setting("name")
     resources = APP / "resources"
-    additions = {LICENSE_NAME: (ROOT / "LICENSE").read_bytes(), EMBEDDED_NAME: embedded_notices(), **design_preview_resources()}
+    additions = {LICENSE_NAME: (ROOT / "LICENSE").read_bytes(), EMBEDDED_NAME: embedded_notices(), **design_preview_resources(), **image_conversion_resources()}
     # Refuse to replace user-authored resources. These generated paths
     # are ignored, and the build removes only the files it creates here.
     for filename in additions:
@@ -71,6 +72,9 @@ def main():
     finally:
         for filename in additions:
             (resources / filename).unlink(missing_ok=True)
+        conversion_dir = resources / "image-conversion"
+        if conversion_dir.exists() and not any(conversion_dir.iterdir()):
+            conversion_dir.rmdir()
         design_dir = resources / "design-preview"
         if design_dir.exists() and not any(design_dir.iterdir()):
             design_dir.rmdir()
@@ -86,7 +90,7 @@ def main():
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     target.with_name(target.name + ".sha256").write_text(f"{digest}  {target.name}\n", encoding="utf-8")
     print(f"{target.relative_to(ROOT)}  {target.stat().st_size} bytes  sha256 {digest}")
-    print("Verified app, uninstaller, GPL, module notices and pinned design preview engine/MSI")
+    print("Verified app, uninstaller, GPL, module notices and pinned design preview engine/MSI and optional image converter")
 
 
 if __name__ == "__main__":

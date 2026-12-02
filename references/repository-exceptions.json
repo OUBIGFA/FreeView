@@ -42,11 +42,11 @@
     },
     {
       "path": "assets/screenshots/FreeView-explorer-settings.png",
-      "source": "FreeView native window on a private Windows desktop, 2026-12-01",
+      "source": "FreeView private desktop capture, 2026-12-02, optional image conversion disabled",
       "license": "GPL-3.0-only",
       "reason": "Design reference for grouped settings panels, the Explorer component row and the provider table",
-      "bytes": 44653,
-      "sha256": "e5e12a6b5684a9a5852c5fa041df3623cbd3b0f994cc76b4ddf055abbc30a9bb"
+      "bytes": 47528,
+      "sha256": "62194a8cfdfa90f3370b892e49f166d2bba7c805adca1855b241bf1f72af3afc"
     },
     {
       "path": "assets/screenshots/FreeView-preferences-keyboard.png",

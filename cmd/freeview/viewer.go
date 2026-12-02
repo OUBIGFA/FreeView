@@ -68,16 +68,19 @@ type shown struct {
 // viewer owns FreeView's state. Its fields are used on the engine's
 // goroutine only; loads run on goroutines and come back through Post.
 type viewer struct {
-	cx            *core.Scope
-	preferencesCX *core.Scope // open settings window, cleared when it closes
-	cfgPath       string
-	cfg           *core.Signal[settings.Config]
-	configSaved   <-chan struct{} // completion of the last ordered settings write
-	pendingDesign string          // reopening an explicitly requested document after opt-in
-	designState   *core.Signal[designComponents]
-	designBusy    *core.Signal[bool]
-	shellState    *core.Signal[shellSnapshot]
-	shellSeq      uint64 // discard reads started before a system setting changed
+	cx              *core.Scope
+	preferencesCX   *core.Scope // open settings window, cleared when it closes
+	cfgPath         string
+	cfg             *core.Signal[settings.Config]
+	configSaved     <-chan struct{} // completion of the last ordered settings write
+	pendingDesign   string          // reopening an explicitly requested document after opt-in
+	designState     *core.Signal[designComponents]
+	designBusy      *core.Signal[bool]
+	shellState      *core.Signal[shellSnapshot]
+	conversionState *core.Signal[conversionSnapshot]
+	conversionBusy  *core.Signal[bool]
+	conversionSeq   uint64
+	shellSeq        uint64 // discard reads started before a system setting changed
 
 	cat   *catalog.Catalog
 	index *core.Signal[int]
@@ -174,6 +177,8 @@ func newViewer(cx *core.Scope) *viewer {
 	v.cfg = core.NewSignalFunc(cx, cfg, never[settings.Config])
 	v.designState = core.NewSignalFunc(cx, designComponents{}, never[designComponents])
 	v.designBusy = core.NewSignal(cx, false)
+	v.conversionState = core.NewSignalFunc(cx, conversionSnapshot{}, never[conversionSnapshot])
+	v.conversionBusy = core.NewSignal(cx, false)
 	v.shellState = core.NewSignalFunc(cx, shellSnapshot{}, never[shellSnapshot])
 	v.index = core.NewSignal(cx, -1)
 	v.count = core.NewSignal(cx, 0)

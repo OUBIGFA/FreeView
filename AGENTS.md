@@ -43,6 +43,7 @@
 - Release 只上传安装器 `FreeView-<版本>.exe`，不上传 `.sha256`、appcast 或其他文件。自动更新不用更新源：`internal/update` 读 GitHub 最新 Release 的 tag 和安装器附件，用 GitHub 接口给出的 SHA-256（`digest`）校验下载，再以 `/S /RELAUNCH` 静默安装。因此 tag 必须是 `v<版本>`，附件必须叫 `FreeView-<版本>.exe`；换名或换格式会让已安装的用户检查不到更新。
 - Release 安装器附件不设置额外显示标签，不在文件名后显示源码提交号；来源提交与校验值留在本地交付记录
 - 设计文件预览与资源管理器扩展分别启用，默认关闭；Ghostscript 等独立组件仅在用户点击安装按钮后下载并打开安装向导。构建只提取并校验组件，不在开发机安装或注册它们
+- 右键图片转换独立启用，默认不注册；复用 `third_party/iris-image/`，原生测试用 `python tools/prepare_image_conversion.py --test` 在私有桌面运行。组件由 Windows 单独管理，关闭开关或从已安装的应用移除；测试 MSIX 未签名，需要管理员确认，正式分发前必须解决可信签名，禁止自动退回旧菜单
 - ai-psd-thumbnails 安装向导按 Windows 当前用户的显示语言选择：中文系统使用简体中文，其他语言使用英文，不跟随 FreeView 的界面语言；安装与维护均保留原版格式选择逻辑
 - 设置页英文深色截图：临时在 `preferences.Render` 开头加 `cx.SetAppearance(core.AppearanceDark); cx.SetLocale("en")`，构建到 `_temp/` 后立即还原源码，再用 deskrun 截图；不要提交这行。
 - `tools/deskrun` 的 `mem` 打印进程内存和 CPU 时间，`omouse`、`oshot` 操作和截图设置窗口等第二个窗口。

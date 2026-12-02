@@ -1,0 +1,24 @@
+# Iris Image 复用记录
+
+- 上游：<https://github.com/VitomDev/Iris-Image>
+- 固定版本：v1.0.2，提交 `f8a074e990093799ecb3434e7cc5c563f2771957`
+- 许可：MIT，Copyright (c) 2026 VitomDev；保留 [LICENSE](LICENSE)
+- 原始文件及 SHA-256：[upstream.json](upstream.json)，记录的是修改前字节
+- libwebp：v1.6.0，由构建脚本下载并校验，上游固定归档 SHA-256 为 `93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136`，许可与专利授权见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+
+## FreeView 修改
+
+保留 `src/core` 的 WIC/libwebp 转换、临时输出与重名保护，保留菜单枚举、选择文件列表与启动子进程、通知实现及上游全部 32 项行为测试。
+
+- 使用 FreeView 自有图标、产品名和独立 COM CLSID；不使用上游品牌素材
+- 菜单标题与通知根据 Windows 显示语言提供简体中文或英文；文案不使用句末句号
+- 转换进程名改为 `FreeViewConvert.exe`，菜单 DLL 改为 `FreeViewConvertShell.dll`，最多两个低优先级转换线程
+- 自包含 MSIX 拥有组件二进制，避免主程序升级时锁定 DLL；不注册传统菜单、不修改开发者模式、不导入证书
+- 测试更新产品标识、语言断言与相对夹具路径；由私有桌面运行，真实调用 DLL 和转换进程
+- `src/version.h` 保留上游组件版本；FreeView 应用版本仍只由 `cmd/freeview/nsgo.yaml` 管理
+
+构建与测试：根目录运行 `python tools/prepare_image_conversion.py --test`。本地编译器路径缓存于忽略的 `.local/image-conversion/toolchain.json`；源码、锁定依赖归档、产物与测试日志分别管理，不提交生成二进制。
+
+32 项测试覆盖转换、损坏输入、透明度、方向、长路径、并发重名、批量继续、菜单枚举与执行。它们不证明 Windows 已完成包注册或资源管理器实际显示了首层菜单；后两项需要系统安装验收。
+
+详见[功能边界与验证](../../docs/image-conversion.md)。
