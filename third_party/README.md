@@ -15,6 +15,8 @@ FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。�
 | [Solar Icons](https://github.com/saoudi-h/solar-icons)（Linear） | 界面图标：右键菜单、设置分类、搜索框和控件箭头；复制到 `assets/icons/solar/`，内容不改 | `ab241e1bf578dcfe45b0197aee59bd9a08b5fe68`（[来源与文件登记](../assets/icons/solar/README.md)） | 代码 MIT（Copyright (c) 2024 Hakim Saoudi）；图标 CC BY 4.0，作者 480 Design |
 | FreeView logo | 品牌源图 | [精确二进制登记](../references/repository-exceptions.json) | GPL-3.0-only；不另行授予商标权 |
 
+图片信息面板沿用 [qView 打开文件时的缓存查询](https://github.com/jurplel/qView/blob/b8b993a5e0433ba7fa066e68d2346cc7dd1a7a8c/src/qvimagecore.cpp#L91-L100) 和 [QuickView 按容器实际大小取数的做法](https://github.com/justnullname/QuickView/blob/400c1965da957fadc7bb367df8a6749ba1c6cd5c/QuickView/ImageEngine.cpp#L1479-L1482)。FreeView 直接使用已有文件缓存的查询结果、条目数和图片显示完成事件。命中表示本次打开省去了文件读取，图片仍可能需要解码。
+
 ## 编译进应用的 Go 模块
 
 清单来自 `go version -m FreeView.exe`（nsgo v0.3.4，2026-11-26）。许可按各模块自带的许可文件判断；本次 nsgo 升级的 LICENSE、NOTICE 与 v0.3.0 相同。

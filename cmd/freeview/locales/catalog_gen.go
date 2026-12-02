@@ -72,7 +72,8 @@ var Parameters = map[string][]string{
 	"VideoSaved":              {"name"},
 	"VideoSaveFailed":         {"error_"},
 	"LoadDecodeFailed":        {"error_"},
-	"InfoCache":               {"hits", "reads", "evictions"},
+	"InfoCache":               {"state", "count"},
+	"CacheLoadingFile":        {"name"},
 	"DesignInstalled":         {"version", "formats"},
 	"DesignInstallFailed":     {"error_"},
 	"DesignProviderMissing":   {"name"},
@@ -115,7 +116,8 @@ type Translation struct {
 	VideoSaved              func(name string) string
 	VideoSaveFailed         func(error_ string) string
 	LoadDecodeFailed        func(error_ string) string
-	InfoCache               func(hits string, reads string, evictions string) string
+	InfoCache               func(state string, count string) string
+	CacheLoadingFile        func(name string) string
 	DesignInstalled         func(version string, formats string) string
 	DesignInstallFailed     func(error_ string) string
 	DesignProviderMissing   func(name string) string
@@ -203,6 +205,13 @@ const (
 	textPrefsFitHint
 	textPrefsZoomStep
 	textPrefsShowInfo
+	textPrefsInfoPlace
+	textPrefsInfoPlaceHint
+	textInfoTopLeft
+	textInfoTopRight
+	textInfoBottomLeft
+	textInfoBottomRight
+	textInfoCustom
 	textPrefsAlwaysOnTop
 	textPrefsShowTitleBar
 	textPrefsHoverTitle
@@ -304,6 +313,10 @@ const (
 	textCopyPrompt
 	textPromptCopied
 	textInfoLive
+	textCacheLoading
+	textCacheLoaded
+	textCacheHit
+	textCacheFailed
 	textPrefsEnhanceGroup
 	textPrefsNavigator
 	textPrefsNavigatorHint
@@ -465,6 +478,13 @@ var keyOfText = [numTexts]string{
 	"prefsFitHint",
 	"prefsZoomStep",
 	"prefsShowInfo",
+	"prefsInfoPlace",
+	"prefsInfoPlaceHint",
+	"infoTopLeft",
+	"infoTopRight",
+	"infoBottomLeft",
+	"infoBottomRight",
+	"infoCustom",
 	"prefsAlwaysOnTop",
 	"prefsShowTitleBar",
 	"prefsHoverTitle",
@@ -566,6 +586,10 @@ var keyOfText = [numTexts]string{
 	"copyPrompt",
 	"promptCopied",
 	"infoLive",
+	"cacheLoading",
+	"cacheLoaded",
+	"cacheHit",
+	"cacheFailed",
 	"prefsEnhanceGroup",
 	"prefsNavigator",
 	"prefsNavigatorHint",
@@ -725,6 +749,13 @@ var textsEn = i18n.NewTexts(""+
 	"Shrink large images: large images fit the window, small ones stay at original size"+
 	"Zoom step"+
 	"Show image information"+
+	"Image information position"+
+	"Choose a corner or drag the file name in the panel to save a custom position"+
+	"Top left"+
+	"Top right"+
+	"Bottom left"+
+	"Bottom right"+
+	"Custom"+
 	"Keep the window on top"+
 	"Show the title bar"+
 	"Show the full title when the mouse is at the top"+
@@ -826,6 +857,10 @@ var textsEn = i18n.NewTexts(""+
 	"Copy full prompt"+
 	"Full prompt copied"+
 	"Live photo, its video can be exported"+
+	"Loading"+
+	"Loaded"+
+	"Cache hit"+
+	"Load failed"+
 	"Enhancements"+
 	"Overview"+
 	"When the image overflows the window, show all of it and the visible part at the bottom right; click or drag to move there"+
@@ -982,6 +1017,13 @@ var textsEn = i18n.NewTexts(""+
 		82,
 		9,
 		22,
+		26,
+		76,
+		8,
+		9,
+		11,
+		12,
+		6,
 		22,
 		18,
 		48,
@@ -1083,6 +1125,10 @@ var textsEn = i18n.NewTexts(""+
 		16,
 		18,
 		37,
+		7,
+		6,
+		9,
+		11,
 		12,
 		8,
 		121,
@@ -1242,6 +1288,13 @@ var textsZhHans = i18n.NewTexts(""+
 	"只缩小大图：大图缩小到窗口内，小图保持原始大小"+
 	"缩放步长"+
 	"显示图片信息"+
+	"图片信息位置"+
+	"可选择窗口四角，也可在看图时拖动面板顶部的文件名，松开后保存位置"+
+	"左上角"+
+	"右上角"+
+	"左下角"+
+	"右下角"+
+	"自定义位置"+
 	"窗口置顶"+
 	"显示标题栏"+
 	"鼠标移到顶部时显示完整标题"+
@@ -1343,6 +1396,10 @@ var textsZhHans = i18n.NewTexts(""+
 	"复制完整提示词"+
 	"已复制完整提示词"+
 	"实况照片，可导出视频"+
+	"载入中"+
+	"已载入"+
+	"缓存命中"+
+	"载入失败"+
 	"增强"+
 	"鸟瞰图"+
 	"图片超出窗口时在右下角显示整张图和当前区域，可点击或拖动定位"+
@@ -1499,6 +1556,13 @@ var textsZhHans = i18n.NewTexts(""+
 		69,
 		12,
 		18,
+		18,
+		96,
+		9,
+		9,
+		9,
+		9,
+		15,
 		12,
 		15,
 		39,
@@ -1600,6 +1664,10 @@ var textsZhHans = i18n.NewTexts(""+
 		21,
 		24,
 		30,
+		9,
+		9,
+		12,
+		12,
 		6,
 		9,
 		90,
@@ -1824,6 +1892,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.InfoCache != nil {
 		s.InfoCache = t.InfoCache
+	}
+	if t.CacheLoadingFile != nil {
+		s.CacheLoadingFile = t.CacheLoadingFile
 	}
 	if t.DesignInstalled != nil {
 		s.DesignInstalled = t.DesignInstalled
@@ -2590,6 +2661,55 @@ func PrefsShowInfo(cx *core.Scope) string { return For(cx).PrefsShowInfo() }
 
 // PrefsShowInfo is the package's PrefsShowInfo in the language of msgs.
 func (msgs Messages) PrefsShowInfo() string { return msgs.text(textPrefsShowInfo) }
+
+// PrefsInfoPlace says "Image information position"
+// in the language the app shows under cx.
+func PrefsInfoPlace(cx *core.Scope) string { return For(cx).PrefsInfoPlace() }
+
+// PrefsInfoPlace is the package's PrefsInfoPlace in the language of msgs.
+func (msgs Messages) PrefsInfoPlace() string { return msgs.text(textPrefsInfoPlace) }
+
+// PrefsInfoPlaceHint says "Choose a corner or drag the file name in the panel to save a custom position"
+// in the language the app shows under cx.
+func PrefsInfoPlaceHint(cx *core.Scope) string { return For(cx).PrefsInfoPlaceHint() }
+
+// PrefsInfoPlaceHint is the package's PrefsInfoPlaceHint in the language of msgs.
+func (msgs Messages) PrefsInfoPlaceHint() string { return msgs.text(textPrefsInfoPlaceHint) }
+
+// InfoTopLeft says "Top left"
+// in the language the app shows under cx.
+func InfoTopLeft(cx *core.Scope) string { return For(cx).InfoTopLeft() }
+
+// InfoTopLeft is the package's InfoTopLeft in the language of msgs.
+func (msgs Messages) InfoTopLeft() string { return msgs.text(textInfoTopLeft) }
+
+// InfoTopRight says "Top right"
+// in the language the app shows under cx.
+func InfoTopRight(cx *core.Scope) string { return For(cx).InfoTopRight() }
+
+// InfoTopRight is the package's InfoTopRight in the language of msgs.
+func (msgs Messages) InfoTopRight() string { return msgs.text(textInfoTopRight) }
+
+// InfoBottomLeft says "Bottom left"
+// in the language the app shows under cx.
+func InfoBottomLeft(cx *core.Scope) string { return For(cx).InfoBottomLeft() }
+
+// InfoBottomLeft is the package's InfoBottomLeft in the language of msgs.
+func (msgs Messages) InfoBottomLeft() string { return msgs.text(textInfoBottomLeft) }
+
+// InfoBottomRight says "Bottom right"
+// in the language the app shows under cx.
+func InfoBottomRight(cx *core.Scope) string { return For(cx).InfoBottomRight() }
+
+// InfoBottomRight is the package's InfoBottomRight in the language of msgs.
+func (msgs Messages) InfoBottomRight() string { return msgs.text(textInfoBottomRight) }
+
+// InfoCustom says "Custom"
+// in the language the app shows under cx.
+func InfoCustom(cx *core.Scope) string { return For(cx).InfoCustom() }
+
+// InfoCustom is the package's InfoCustom in the language of msgs.
+func (msgs Messages) InfoCustom() string { return msgs.text(textInfoCustom) }
 
 // PrefsAlwaysOnTop says "Keep the window on top"
 // in the language the app shows under cx.
@@ -3752,29 +3872,79 @@ func InfoLive(cx *core.Scope) string { return For(cx).InfoLive() }
 // InfoLive is the package's InfoLive in the language of msgs.
 func (msgs Messages) InfoLive() string { return msgs.text(textInfoLive) }
 
-// InfoCache says "File cache: {hits} hits, {reads} reads, {evictions} evictions"
+// InfoCache says "File cache: {state} · {count} cached"
 // in the language the app shows under cx.
-func InfoCache(cx *core.Scope, hits string, reads string, evictions string) string {
-	return For(cx).InfoCache(hits, reads, evictions)
+func InfoCache(cx *core.Scope, state string, count string) string {
+	return For(cx).InfoCache(state, count)
 }
 
 // InfoCache is the package's InfoCache in the language of msgs.
-func (msgs Messages) InfoCache(hits string, reads string, evictions string) string {
+func (msgs Messages) InfoCache(state string, count string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InfoCache(hits, reads, evictions))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InfoCache(state, count))
 	}
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if f := supplied[lang].InfoCache; f != nil {
-			return f(hits, reads, evictions)
+			return f(state, count)
 		}
 		switch lang {
 		case "", "en":
-			return "File cache: " + msgs.arg(hits) + " hits, " + msgs.arg(reads) + " reads, " + msgs.arg(evictions) + " evictions"
+			return "File cache: " + msgs.arg(state) + " · " + msgs.arg(count) + " cached"
 		case "zh-Hans":
-			return "文件缓存：命中 " + hits + "，读取 " + reads + "，淘汰 " + evictions
+			return "文件缓存：" + state + " · 已缓存 " + count + " 张"
 		}
 	}
 }
+
+// CacheLoading says "Loading"
+// in the language the app shows under cx.
+func CacheLoading(cx *core.Scope) string { return For(cx).CacheLoading() }
+
+// CacheLoading is the package's CacheLoading in the language of msgs.
+func (msgs Messages) CacheLoading() string { return msgs.text(textCacheLoading) }
+
+// CacheLoadingFile says "Loading {name}"
+// in the language the app shows under cx.
+func CacheLoadingFile(cx *core.Scope, name string) string { return For(cx).CacheLoadingFile(name) }
+
+// CacheLoadingFile is the package's CacheLoadingFile in the language of msgs.
+func (msgs Messages) CacheLoadingFile(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CacheLoadingFile(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CacheLoadingFile; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Loading " + msgs.arg(name)
+		case "zh-Hans":
+			return "载入中（" + name + "）"
+		}
+	}
+}
+
+// CacheLoaded says "Loaded"
+// in the language the app shows under cx.
+func CacheLoaded(cx *core.Scope) string { return For(cx).CacheLoaded() }
+
+// CacheLoaded is the package's CacheLoaded in the language of msgs.
+func (msgs Messages) CacheLoaded() string { return msgs.text(textCacheLoaded) }
+
+// CacheHit says "Cache hit"
+// in the language the app shows under cx.
+func CacheHit(cx *core.Scope) string { return For(cx).CacheHit() }
+
+// CacheHit is the package's CacheHit in the language of msgs.
+func (msgs Messages) CacheHit() string { return msgs.text(textCacheHit) }
+
+// CacheFailed says "Load failed"
+// in the language the app shows under cx.
+func CacheFailed(cx *core.Scope) string { return For(cx).CacheFailed() }
+
+// CacheFailed is the package's CacheFailed in the language of msgs.
+func (msgs Messages) CacheFailed() string { return msgs.text(textCacheFailed) }
 
 // PrefsEnhanceGroup says "Enhancements"
 // in the language the app shows under cx.

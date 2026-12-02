@@ -63,8 +63,8 @@ func (v *viewer) setCatalog(cat *catalog.Catalog, i int) {
 		}
 	}
 	v.cat = cat
-	v.cache, v.cacheOrder = map[string]picture.Picture{}, nil
 	v.cx.Batch(func() {
+		v.resetFileCache()
 		v.count.Set(len(cat.Items))
 		v.openErr.Set("")
 		if len(cat.Items) == 0 {
@@ -128,12 +128,12 @@ func (v *viewer) show(i int) {
 		}
 	}
 	if pic, ok := v.cache[item.Path]; ok {
-		v.stats.hits++
 		v.cacheOrder = append(slices.DeleteFunc(v.cacheOrder, func(p string) bool { return p == item.Path }), item.Path)
-		v.present(item, pic, nil)
+		v.present(item, pic, nil, true)
 		v.prefetch(i)
 		return
 	}
+	v.loadingName.Set(item.Name)
 	v.read(item, v.loadSeq)
 }
 
@@ -163,7 +163,6 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 	v.reads[item.Path] = job
 	cat := v.cat
 	design := v.cfg.Get().DesignPreviews
-	v.stats.reads++
 	load := func() {
 		defer cancel()
 		select {
@@ -185,7 +184,7 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 				v.remember(item.Path, pic)
 			}
 			if job.selection != 0 && job.selection == v.loadSeq {
-				v.present(item, pic, err)
+				v.present(item, pic, err, false)
 				v.prefetch(v.index.Get())
 			}
 			v.warm()
@@ -309,8 +308,15 @@ func (v *viewer) remember(path string, pic picture.Picture) {
 		v.cacheOrder = slices.Delete(v.cacheOrder, i, i+1)
 		total -= pictureBytes(v.cache[old])
 		delete(v.cache, old)
-		v.stats.evictions++
 	}
+	v.cacheCount.Set(len(v.cache))
+}
+
+func (v *viewer) resetFileCache() {
+	clear(v.cache)
+	v.cacheOrder = nil
+	v.cacheCount.Set(0)
+	v.loadingName.Set("")
 }
 
 func pictureBytes(p picture.Picture) int {
@@ -332,6 +338,7 @@ func (v *viewer) forget(path string) {
 		}
 	}
 	delete(v.cache, path)
+	v.cacheCount.Set(len(v.cache))
 	v.cacheOrder = slices.DeleteFunc(v.cacheOrder, func(p string) bool { return p == path })
 	if job := v.reads[path]; job != nil {
 		job.cancel()
@@ -346,8 +353,8 @@ func (v *viewer) forget(path string) {
 // present puts a read image on screen: at once when there is nothing to
 // decode or a view holds it decoded, else once a hidden view decoded it
 // (loaded), the current image staying until then.
-func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
-	s := shown{cat: v.cat, seq: v.loadSeq, item: item, pic: pic, err: err, src: core.ImageSource{Data: pic.Data, Pixels: pic.Pixels}}
+func (v *viewer) present(item catalog.Item, pic picture.Picture, err error, fileCacheHit bool) {
+	s := shown{cat: v.cat, seq: v.loadSeq, item: item, pic: pic, err: err, fileCacheHit: fileCacheHit, src: core.ImageSource{Data: pic.Data, Pixels: pic.Pixels}}
 	if err == nil {
 		for k := range v.slots {
 			if v.ready[k] && v.slotMatches(k, s.src) {
@@ -364,6 +371,7 @@ func (v *viewer) present(item catalog.Item, pic picture.Picture, err error) {
 		return
 	}
 	v.next, v.nextSlot = s, k
+	v.loadingName.Set(item.Name)
 	// A view still decoding this image ahead keeps going; loaded follows.
 	if !v.slotMatches(k, s.src) || rasterPicture(pic) && v.rasters[k].cancel == nil {
 		v.startSlot(k, pic, s.src)
@@ -588,6 +596,7 @@ func (v *viewer) commit(s shown, k int) {
 		}
 		v.slotSource[k] = s.src
 		v.front.Set(k)
+		v.loadingName.Set("")
 		v.img.Set(s)
 		v.rotate.Set(rot)
 		v.mirror.Set(mir)

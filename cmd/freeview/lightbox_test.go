@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -10,6 +11,62 @@ import (
 
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
+
+func TestInfoCornerAndDragPersist(t *testing.T) {
+	app, v := inspectViewer(t)
+	// Load the preference through the same path used at startup.
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("show_info: true\ninfo_position:\n  anchor: bottom-left\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := settings.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.Post(func() { v.setConfig(cfg) })
+	dir := folder(t, map[string][2]int{"image.png": {40, 30}})
+	app.DropFiles("id:viewport", fileURI(dir))
+	waitInfo(t, app, "image.png")
+	for _, p := range []struct {
+		anchor       string
+		left, bottom bool
+	}{{settings.InfoTopLeft, true, false}, {settings.InfoTopRight, false, false},
+		{settings.InfoBottomRight, false, true}, {settings.InfoBottomLeft, true, true}} {
+		app.Post(func() { v.update(func(c *settings.Config) { c.InfoPosition.Anchor = p.anchor }) })
+		app.Settle()
+		b := app.Find("id:info-panel").Frame
+		if (b.Origin.X == 16) != p.left || (b.Origin.Y+b.Size.Height == 576) != p.bottom {
+			t.Fatalf("%s placed panel at %v", p.anchor, b)
+		}
+	}
+	bounds := app.Find("id:info-panel").Frame
+	if bounds.Origin.X != 16 || bounds.Origin.Y+bounds.Size.Height < 570 {
+		t.Fatalf("bottom-left preference placed the panel at %v", bounds)
+	}
+	app.Drag("id:info-handle", core.Point{X: 120, Y: -80})
+	got := app.Find("id:info-panel").Frame.Origin
+	if got.X != bounds.Origin.X+120 || got.Y != bounds.Origin.Y-80 {
+		t.Fatalf("drag from %v ended at %v", bounds.Origin, got)
+	}
+	waitViewerSettingsSaved(t, app, v)
+	saved, err := settings.Load(v.cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.Post(func() {
+		v.setConfig(settings.Default())
+		v.setConfig(saved)
+	})
+	app.Settle()
+	if again := app.Find("id:info-panel").Frame.Origin; again != got {
+		t.Fatalf("reopened panel at %v, want %v", again, got)
+	}
+	app.Resize(320, 240)
+	bounds = app.Find("id:info-panel").Frame
+	if bounds.Origin.X < 0 || bounds.Origin.Y < 0 || bounds.Origin.X+bounds.Size.Width > 320 || bounds.Origin.Y+bounds.Size.Height > 240 {
+		t.Fatalf("custom panel outside resized window: %v", bounds)
+	}
+}
 
 func lightboxPhotos(t *testing.T, app *nsgotest.App) {
 	t.Helper()
@@ -103,7 +160,7 @@ func TestLightboxHoverIntentAndMotion(t *testing.T) {
 	app.Advance(300 * time.Millisecond)
 	app.HoverAt("id:viewport", core.Point{X: 400, Y: 300})
 	app.Advance(500 * time.Millisecond)
-	for _, y := range []core.Points{450, 540, 580} {
+	for _, y := range []core.Points{450, 540, 559} {
 		app.HoverAt("id:viewport", core.Point{X: 400, Y: y})
 		app.Advance(500 * time.Millisecond)
 		if app.Find("id:lightbox-dock").Style.Opacity != 0 || app.Exists("id:filmstrip") {

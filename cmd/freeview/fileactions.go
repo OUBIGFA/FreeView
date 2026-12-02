@@ -206,6 +206,7 @@ func (v *viewer) rename(base string) {
 				v.forget(path)
 				v.cache[next] = pic
 				v.cacheOrder = append(v.cacheOrder, next)
+				v.cacheCount.Set(len(v.cache))
 			}
 			if s := v.img.Get(); s.item.Path == path {
 				s.item = *it

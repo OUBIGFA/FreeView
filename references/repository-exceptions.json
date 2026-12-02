@@ -18,19 +18,19 @@
     },
     {
       "path": "assets/screenshots/FreeView-preferences.png",
-      "source": "FreeView native window on a private Windows desktop, 2026-12-01",
+      "source": "FreeView native Browse settings with the default bottom trigger height, private Windows desktop, 2026-12-02",
       "license": "GPL-3.0-only",
       "reason": "README preview of the Preferences window",
-      "bytes": 44021,
-      "sha256": "59d37861e2e584d9ec994f0f4e6df0704aa3a3856c91ac863fb320316636d8cc"
+      "bytes": 43488,
+      "sha256": "5c7c4973eeeda4022a835147fba38dbf2cbe7e3d608e7cd964db122e0a81c2f4"
     },
     {
       "path": "assets/screenshots/FreeView-lightbox.png",
-      "source": "FreeView native window with a project-created landscape fixture, private Windows desktop, 2026-11-29",
+      "source": "FreeView native window with a project-created landscape fixture, private Windows desktop, 2026-12-02",
       "license": "GPL-3.0-only",
       "reason": "Design reference for on-demand image controls and thumbnail placement",
-      "bytes": 48786,
-      "sha256": "c4106cc67df7cb1788740cb5ff61efe2f038281d9f34eb9a4eec35f499dd91b1"
+      "bytes": 45805,
+      "sha256": "edc9d41976b2ba73785ac4f9413b60db38e0cb2cad730704a38a767e16810a9b"
     },
     {
       "path": "assets/screenshots/FreeView-preferences-dark.png",

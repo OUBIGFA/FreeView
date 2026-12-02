@@ -104,9 +104,10 @@ func TestPrefetchAndNavigationShareOneRead(t *testing.T) {
 		v.cat = cat
 		v.count.Set(2)
 		v.prefetch(0) // loop's left and right neighbor are both b.png
-		v.show(1)     // user requests the same image before read completion
-		if v.stats.reads != 1 {
-			t.Errorf("started %d reads for the same image, want 1", v.stats.reads)
+		job := v.reads[cat.Items[1].Path]
+		v.show(1) // user requests the same image before read completion
+		if job == nil || v.reads[cat.Items[1].Path] != job || job.selection != v.loadSeq {
+			t.Error("navigation must take over the existing prefetch")
 		}
 	})
 	app.Settle()
@@ -273,13 +274,17 @@ func TestBottomTriggerHeightOpensTheStrip(t *testing.T) {
 	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "a.png")))
 	app.Key("i")
 	waitInfo(t, app, "a.png")
-	app.HoverAt("id:viewport", core.Point{X: 400, Y: 540})
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 559})
 	app.Advance(time.Second)
 	if app.Exists("id:filmstrip") {
-		t.Fatal("60 points above the bottom opened the strip with the default 16")
+		t.Fatal("41 points above the bottom opened the strip")
 	}
-	app.Post(func() { v.update(func(c *settings.Config) { c.BottomTrigger = 80 }) })
+	app.HoverAt("id:viewport", core.Point{X: 400, Y: 560})
+	app.WaitFor("id:filmstrip", time.Second)
 	app.HoverAt("id:viewport", core.Point{X: 400, Y: 300})
+	app.Advance(time.Second)
+	app.Post(func() { v.update(func(c *settings.Config) { c.BottomTrigger = 80 }) })
+	app.Settle()
 	app.HoverAt("id:viewport", core.Point{X: 400, Y: 540})
 	app.WaitFor("id:filmstrip", 5*time.Second)
 }

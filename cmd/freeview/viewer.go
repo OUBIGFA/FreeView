@@ -50,22 +50,19 @@ var cacheBytes = func() int {
 	return int(min(max(physicalMemory()/8, 256<<20), 2<<30))
 }()
 
-// cacheStats counts how the read-ahead cache served images, which the
-// information overlay shows to explain a slow step.
-type cacheStats struct{ hits, reads, evictions int }
-
 // launching is whether the command line names a file to open, as nsgo
 // hands to OnOpenFiles: the main window then waits for it to show.
 var launching bool
 
 // shown is the image on screen, or the error loading it.
 type shown struct {
-	cat  *catalog.Catalog // catalog that owns the displayed file, even while a new folder loads
-	seq  uint64           // selection that requested this decode
-	item catalog.Item
-	pic  picture.Picture
-	src  core.ImageSource
-	err  error
+	cat          *catalog.Catalog // catalog that owns the displayed file, even while a new folder loads
+	seq          uint64           // selection that requested this decode
+	item         catalog.Item
+	pic          picture.Picture
+	src          core.ImageSource
+	err          error
+	fileCacheHit bool // the file was resident when this selection was made
 }
 
 // viewer owns FreeView's state. Its fields are used on the engine's
@@ -129,26 +126,27 @@ type viewer struct {
 	menuOpen     *core.Signal[bool]
 	menuAt       *core.Signal[core.Point]
 
-	pointer    core.Point // last pointer position in the viewport
-	downAt     core.Point // where the left button last went down
-	panStart   core.Point
-	movingWin  bool // the current drag moves the window, not the image
-	panning    bool // the current drag moves the image
-	touchpad   core.Points
-	loadSeq    uint64
-	openSeq    uint64
-	reads      map[string]*pictureRead
-	readSlots  chan struct{}
-	ready      [imageViews]bool
-	messageSeq uint64
-	hoverSeq   uint64
-	slideSeq   uint64
-	trimSeq    uint64
-	revealed   bool
-	cache      map[string]picture.Picture
-	cacheOrder []string
-	stats      cacheStats
-	extras     extras // the features off the fast path (extras.go)
+	pointer     core.Point // last pointer position in the viewport
+	downAt      core.Point // where the left button last went down
+	panStart    core.Point
+	movingWin   bool // the current drag moves the window, not the image
+	panning     bool // the current drag moves the image
+	touchpad    core.Points
+	loadSeq     uint64
+	openSeq     uint64
+	reads       map[string]*pictureRead
+	readSlots   chan struct{}
+	ready       [imageViews]bool
+	messageSeq  uint64
+	hoverSeq    uint64
+	slideSeq    uint64
+	trimSeq     uint64
+	revealed    bool
+	cache       map[string]picture.Picture
+	cacheOrder  []string
+	cacheCount  *core.Signal[int]
+	loadingName *core.Signal[string] // selected file while the previous picture stays on screen
+	extras      extras               // the features off the fast path (extras.go)
 }
 
 func newViewer(cx *core.Scope) *viewer {
@@ -177,6 +175,8 @@ func newViewer(cx *core.Scope) *viewer {
 	v.shellState = core.NewSignalFunc(cx, shellSnapshot{}, never[shellSnapshot])
 	v.index = core.NewSignal(cx, -1)
 	v.count = core.NewSignal(cx, 0)
+	v.cacheCount = core.NewSignal(cx, 0)
+	v.loadingName = core.NewSignal(cx, "")
 	v.img = core.NewSignalFunc(cx, shown{}, never[shown])
 	for k := range v.slots {
 		v.slots[k] = core.NewSignalFunc(cx, core.ImageSource{}, never[core.ImageSource])
@@ -477,7 +477,9 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 				},
 			},
 			core.Show{
-				When: func() bool { return !v.extras.renaming.Get() && v.info.Get() && v.img.Get().item.Name != "" },
+				When: func() bool {
+					return !v.extras.renaming.Get() && v.info.Get() && (v.loadingName.Get() != "" || v.img.Get().item.Name != "")
+				},
 				Then: v.infoPanel,
 			},
 			core.Show{

@@ -499,6 +499,11 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 		{Value: settings.TitleCenter, Label: locales.PrefsTitlePlaceCenter(cx)}, {Value: settings.TitleRight, Label: locales.PrefsTitlePlaceRight(cx)}}
 	sorts := []ui.Option[settings.Sort]{{Value: settings.SortName, Label: locales.PrefsSortName(cx)},
 		{Value: settings.SortModified, Label: locales.PrefsSortModified(cx)}, {Value: settings.SortSize, Label: locales.PrefsSortSize(cx)}}
+	infoPlaces := []ui.Option[string]{
+		{Value: settings.InfoTopLeft, Label: locales.InfoTopLeft(cx)}, {Value: settings.InfoTopRight, Label: locales.InfoTopRight(cx)},
+		{Value: settings.InfoBottomLeft, Label: locales.InfoBottomLeft(cx)}, {Value: settings.InfoBottomRight, Label: locales.InfoBottomRight(cx)},
+		{Value: settings.InfoCustom, Label: locales.InfoCustom(cx)},
+	}
 	return []ui.SettingsCategory{
 		{ID: "general", Title: locales.PrefsGeneral(cx), Description: locales.PrefsGeneralHint(cx), Icon: solar.Settings, Groups: []ui.SettingsGroup{
 			{ID: "window", Title: locales.PrefsGeneralGroup(cx), Items: []ui.SettingsItem{
@@ -522,6 +527,8 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 			}},
 			{ID: "overlays", Title: locales.PrefsOverlays(cx), Items: []ui.SettingsItem{
 				{ID: "show-info", Title: locales.PrefsShowInfo(cx), Control: toggle(func(c settings.Config) bool { return c.ShowInfo }, func(c *settings.Config, on bool) { c.ShowInfo = on }, v, "show-info")},
+				{ID: "info-place", Title: locales.PrefsInfoPlace(cx), Control: withTip(locales.PrefsInfoPlaceHint(cx),
+					choice(infoPlaces, func(c settings.Config) string { return c.InfoPosition.Anchor }, func(c *settings.Config, x string) { c.InfoPosition.Anchor = x }, v, "info-place"))},
 				{ID: "navigator", Title: locales.PrefsNavigator(cx), Control: withTip(locales.PrefsNavigatorHint(cx), toggle(func(c settings.Config) bool { return c.Navigator }, func(c *settings.Config, on bool) { c.Navigator = on }, v, "navigator"))},
 			}},
 		}},

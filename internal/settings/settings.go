@@ -120,6 +120,22 @@ const (
 	TitleRight  TitlePlace = "right"
 )
 
+// InfoPosition keeps the last freely dragged position when a corner is selected.
+// X and Y are fractions of the space in which the whole panel can move.
+type InfoPosition struct {
+	Anchor string  `yaml:"anchor"`
+	X      float32 `yaml:"x"`
+	Y      float32 `yaml:"y"`
+}
+
+const (
+	InfoTopLeft     = "top-left"
+	InfoTopRight    = "top-right"
+	InfoBottomLeft  = "bottom-left"
+	InfoBottomRight = "bottom-right"
+	InfoCustom      = "custom"
+)
+
 // MinBottomTrigger and MaxBottomTrigger bound BottomTrigger, in points:
 // a narrow zone opens the bottom panels late, a tall one early.
 const (
@@ -140,6 +156,7 @@ type Config struct {
 	SlideshowSeconds float64             `yaml:"slideshow_seconds"`
 	ZoomStep         float64             `yaml:"zoom_step"` // multiplier per zoom step, such as 1.25
 	ShowInfo         bool                `yaml:"show_info"`
+	InfoPosition     InfoPosition        `yaml:"info_position"`
 	ConfirmDelete    bool                `yaml:"confirm_delete"`
 	AlwaysOnTop      bool                `yaml:"always_on_top"`
 	ShowTitleBar     bool                `yaml:"show_title_bar"`    // false: Honeyview's borderless window
@@ -174,7 +191,8 @@ func Default() Config {
 		// The overview, thumbnails and bottom toolbar are opt-in,
 		// keeping the window as bare as qView's.
 		Navigator: false, Filmstrip: false, BottomToolbar: false, SmoothZoom: true, ColorManagement: true, AnimationSpeed: 1,
-		BottomTrigger: 16,
+		BottomTrigger: 40,
+		InfoPosition:  InfoPosition{Anchor: InfoTopRight, X: 0.5, Y: 0.5},
 		Mouse: map[Gesture]Action{
 			WheelUp: Previous, WheelDown: Next, CtrlWheelUp: ZoomIn, CtrlWheelDown: ZoomOut,
 			ShiftWheelUp: RotateLeft, ShiftWheelDown: RotateRight, AltWheelUp: First, AltWheelDown: Last,
@@ -277,6 +295,12 @@ func (c Config) normalized() Config {
 	}
 	if !slices.Contains([]TitlePlace{TitleLeft, TitleCenter, TitleRight}, c.HoverTitlePlace) {
 		c.HoverTitlePlace = d.HoverTitlePlace
+	}
+	if !slices.Contains([]string{InfoTopLeft, InfoTopRight, InfoBottomLeft, InfoBottomRight, InfoCustom}, c.InfoPosition.Anchor) {
+		c.InfoPosition.Anchor = d.InfoPosition.Anchor
+	}
+	if !(c.InfoPosition.X >= 0 && c.InfoPosition.X <= 1 && c.InfoPosition.Y >= 0 && c.InfoPosition.Y <= 1) {
+		c.InfoPosition.X, c.InfoPosition.Y = d.InfoPosition.X, d.InfoPosition.Y
 	}
 	// Timers use nanosecond durations; non-finite or overflowing values
 	// otherwise become immediate timers and can spin through the folder.

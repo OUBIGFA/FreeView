@@ -14,7 +14,6 @@ import (
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/designpreview"
-	"github.com/OUBIGFA/FreeView/internal/picture"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -61,8 +60,7 @@ func (v *viewer) reloadDesignCatalog() {
 	v.cancelReads()
 	v.loadSeq++
 	v.openSeq++
-	v.cache = map[string]picture.Picture{}
-	v.cacheOrder = nil
+	v.resetFileCache()
 	v.next = shown{}
 	v.extras.thumbCancel()
 	v.extras.thumbWork, v.extras.thumbCancel = context.WithCancel(context.Background())

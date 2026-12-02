@@ -11,6 +11,7 @@ import (
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
 	"github.com/OUBIGFA/FreeView/internal/livephoto"
 	"github.com/OUBIGFA/FreeView/internal/meta"
+	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
 // wantDetails reads the shown image's details once the information
@@ -54,11 +55,17 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		return label
 	}
 	filename := heading("info-filename", "")
-	filename.ContentFunc = func() string { return v.img.Get().item.Name }
+	filename.ContentFunc = func() string {
+		if name := v.img.Get().item.Name; name != "" {
+			return name
+		}
+		return v.loadingName.Get()
+	}
 	facts := ui.Textf(func() string {
 		pic := v.img.Get().pic
 		return v.positionText() + "   " + strconv.Itoa(pic.Width) + " × " + strconv.Itoa(pic.Height) + "   " + v.zoomText()
 	}, textBody, ui.Regular, colors.Text)
+	facts.TestID = "info-facts"
 	format := ui.Textf(func() string {
 		shown := v.img.Get()
 		label := strings.ToUpper(shown.pic.Format) + "  ·  " + formatBytes(shown.item.Size)
@@ -68,23 +75,83 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		return label
 	}, textSmall, ui.Regular, colors.Muted)
 	diagnostics := ui.Textf(func() string {
-		v.img.Get()
-		stats := v.stats
-		return locales.InfoCache(cx, strconv.Itoa(stats.hits), strconv.Itoa(stats.reads), strconv.Itoa(stats.evictions))
+		var state string
+		switch {
+		case v.loadingName.Get() != "":
+			state = locales.CacheLoading(cx)
+			if v.img.Get().item.Name != "" {
+				state = locales.CacheLoadingFile(cx, v.loadingName.Get())
+			}
+		case v.img.Get().err != nil:
+			state = locales.CacheFailed(cx)
+		case v.img.Get().fileCacheHit:
+			state = locales.CacheHit(cx)
+		default:
+			state = locales.CacheLoaded(cx)
+		}
+		return locales.InfoCache(cx, state, strconv.Itoa(v.cacheCount.Get()))
 	}, textSmall, ui.Regular, colors.Muted)
 	diagnostics.TestID = "info-diagnostics"
-	return core.Scroll{TestID: "info-panel", StyleFunc: func() core.Style {
-		size := v.viewport.Get()
-		top := pick[core.Points](v.compactPanels(), 36, 48)
-		return core.Style{Position: core.Absolute, Right: core.Pt(16), Top: core.Pt(top), Width: core.Pt(min(344, max(0, size.Width-32))),
-			MaxHeight: core.Pt(max(0, min(size.Height*0.68, size.Height-top-v.bottomOverlayInset()-8))), CornerRadius: radiusPanel}
+	height := core.NewSignal(cx, core.Points(0))
+	drag := core.NewSignal(cx, settings.InfoPosition{})
+	panel := &core.Ref{}
+	var start core.Point
+	handle := core.View{TestID: "info-handle", Style: core.Style{Cursor: core.CursorGrab}, Children: []core.Node{filename},
+		OnPan: func(e core.PanEvent) {
+			switch e.Phase {
+			case core.GestureCancelled:
+				drag.Set(settings.InfoPosition{})
+				return
+			case core.GestureBegan:
+				b, _ := panel.Bounds()
+				start = b.Origin
+			}
+			left := start.X + e.Translation.X
+			_, dx := v.infoPanelWidth()
+			top, dy, _ := v.infoPanelVertical(left, height.Get())
+			current := v.cfg.Get().InfoPosition
+			current.Anchor = settings.InfoCustom
+			if dx > 0 {
+				current.X = float32(min(1, max(0, (left-16)/dx)))
+			}
+			if dy > 0 {
+				current.Y = float32(min(1, max(0, (start.Y+e.Translation.Y-top)/dy)))
+			}
+			if e.Phase == core.GestureEnded {
+				v.update(func(c *settings.Config) { c.InfoPosition = current })
+				drag.Set(settings.InfoPosition{})
+			} else {
+				drag.Set(current)
+			}
+		}}
+	return core.Scroll{TestID: "info-panel", Ref: panel, OnLayout: func(b core.Bounds) { height.Set(b.Size.Height) }, StyleFunc: func() core.Style {
+		pos := drag.Get()
+		if pos.Anchor == "" {
+			pos = v.cfg.Get().InfoPosition
+		}
+		x, y := core.Points(pos.X), core.Points(pos.Y)
+		if pos.Anchor != settings.InfoCustom {
+			x = pick[core.Points](pos.Anchor == settings.InfoTopRight || pos.Anchor == settings.InfoBottomRight, 1, 0)
+			y = pick[core.Points](pos.Anchor == settings.InfoBottomLeft || pos.Anchor == settings.InfoBottomRight, 1, 0)
+		}
+		width, dx := v.infoPanelWidth()
+		left := 16 + x*dx
+		top, dy, maxHeight := v.infoPanelVertical(left, height.Get())
+		return core.Style{Position: core.Absolute, Left: core.Pt(left), Top: core.Pt(top + y*dy),
+			Width: core.Pt(width), MaxHeight: core.Pt(maxHeight), CornerRadius: radiusPanel}
 	}, Children: []core.Node{core.View{TestID: "info", StyleFunc: func() core.Style {
 		space := pick[core.Points](v.compactPanels(), 8, 16)
 		return panelStyle().Merge(core.Style{Padding: core.All(space), Gap: space})
 	}, Children: []core.Node{
-		core.View{Style: core.Style{Gap: 4}, Children: []core.Node{filename, facts, format}},
+		core.View{Style: core.Style{Gap: 4}, Children: []core.Node{handle, core.Show{
+			// While a selection loads, the previous image still owns these details.
+			When: func() bool { return v.loadingName.Get() == "" && v.img.Get().err == nil },
+			Then: func(*core.Scope) core.Node { return core.Group{facts, format} },
+		}}},
 		core.Dynamic(func(cx *core.Scope) core.Node {
-			v.img.Get()
+			if v.loadingName.Get() != "" || v.img.Get().err != nil {
+				return core.Group{}
+			}
 			detail := v.extras.meta.Get()
 			if detail.seq != v.extras.seq {
 				return core.Group{}
@@ -113,6 +180,32 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 			return sections
 		}), diagnostics,
 	}}}}
+}
+
+func (v *viewer) infoPanelWidth() (width, travel core.Points) {
+	available := max(0, v.viewport.Get().Width-32)
+	width = min(344, available)
+	return width, available - width
+}
+
+// Leave room for the bottom controls, and for the navigator only when the
+// panel crosses its horizontal range. Recompute after metadata or window changes.
+func (v *viewer) infoPanelVertical(left, height core.Points) (top, travel, maxHeight core.Points) {
+	size := v.viewport.Get()
+	top = pick[core.Points](v.compactPanels(), 36, 48)
+	bottom := v.bottomOverlayInset() + 8
+	if v.navShown() {
+		width, _ := v.infoPanelWidth()
+		nw, nh, _, _, _, _, _ := v.navGeometry()
+		// On a short window both panels may not fit. Keep the filename
+		// reachable so the user can still drag the information panel away.
+		if left+width+8 > size.Width-16-core.Points(nw) && size.Height-top-bottom-core.Points(nh) >= 72 {
+			bottom += core.Points(nh)
+		}
+	}
+	available := max(0, size.Height-top-bottom)
+	maxHeight = min(size.Height*0.68, available)
+	return top, available - min(height, maxHeight), maxHeight
 }
 
 func detailLabel(cx *core.Scope, key string) string {

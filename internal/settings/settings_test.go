@@ -153,6 +153,7 @@ func TestSaveThenLoadRoundTrips(t *testing.T) {
 	c.Loop = false
 	c.HoverTitle = false
 	c.HoverTitlePlace = TitleLeft
+	c.BottomTrigger = 16
 	if err := Save(p, c); err != nil {
 		t.Fatal(err)
 	}
@@ -162,6 +163,9 @@ func TestSaveThenLoadRoundTrips(t *testing.T) {
 	}
 	if got.Mouse[MiddleClick] != Minimize || got.Keys[Delete][0] != "shift+delete" || got.Loop || got.HoverTitle || got.HoverTitlePlace != TitleLeft {
 		t.Errorf("round trip = %+v", got)
+	}
+	if got.BottomTrigger != 16 {
+		t.Errorf("saved bottom trigger height changed to %d", got.BottomTrigger)
 	}
 }
 

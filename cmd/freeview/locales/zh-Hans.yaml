@@ -83,6 +83,13 @@ prefsFitOriginal: 原始大小
 prefsFitHint: 只缩小大图：大图缩小到窗口内，小图保持原始大小
 prefsZoomStep: 缩放步长
 prefsShowInfo: 显示图片信息
+prefsInfoPlace: 图片信息位置
+prefsInfoPlaceHint: 可选择窗口四角，也可在看图时拖动面板顶部的文件名，松开后保存位置
+infoTopLeft: 左上角
+infoTopRight: 右上角
+infoBottomLeft: 左下角
+infoBottomRight: 右下角
+infoCustom: 自定义位置
 prefsAlwaysOnTop: 窗口置顶
 prefsShowTitleBar: 显示标题栏
 prefsHoverTitle: 鼠标移到顶部时显示完整标题
@@ -204,7 +211,12 @@ infoPrompt: AI 提示词
 copyPrompt: 复制完整提示词
 promptCopied: 已复制完整提示词
 infoLive: 实况照片，可导出视频
-infoCache: "文件缓存：命中 {hits}，读取 {reads}，淘汰 {evictions}"
+infoCache: "文件缓存：{state} · 已缓存 {count} 张"
+cacheLoading: 载入中
+cacheLoadingFile: "载入中（{name}）"
+cacheLoaded: 已载入
+cacheHit: 缓存命中
+cacheFailed: 载入失败
 prefsEnhanceGroup: 增强
 prefsNavigator: 鸟瞰图
 prefsNavigatorHint: 图片超出窗口时在右下角显示整张图和当前区域，可点击或拖动定位

@@ -6,12 +6,54 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/picture"
 )
+
+func TestInfoReportsLiveFileCache(t *testing.T) {
+	dir := folder(t, map[string][2]int{"a.png": {40, 30}, "b.png": {50, 40}, "c.png": {60, 50}})
+	cat, _, err := catalog.Open(context.Background(), dir, catalog.Order{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, v := inspectViewer(t)
+	// Hold both readers so the first selection and a superseding selection
+	// can be inspected before any file reaches the cache.
+	v.readSlots <- struct{}{}
+	v.readSlots <- struct{}{}
+	app.Post(func() {
+		v.info.Set(true)
+		v.setCatalog(cat, 0)
+		v.show(1)
+	})
+	app.Settle()
+	if !app.Exists("id:info-diagnostics") {
+		t.Error("no file cache status while the first image is loading")
+	} else if got := infoContents(app); !strings.Contains(got, "b.png\nFile cache: Loading · 0 cached") {
+		t.Errorf("pending selection = %q", got)
+	}
+	<-v.readSlots
+	<-v.readSlots
+	waitInfo(t, app, "File cache: Loaded · 3 cached")
+	app.Key("right")
+	waitInfo(t, app, "File cache: Cache hit · 3 cached")
+	// Removing a neighbor changes the total without changing the shown image.
+	app.Post(func() { v.dropItem(cat.Items[0].Path) })
+	app.Settle()
+	if got := infoContents(app); !strings.Contains(got, "c.png") || !strings.Contains(got, "Cache hit · 2 cached") {
+		t.Errorf("after removal = %q", got)
+	}
+	other := t.TempDir()
+	if err := os.WriteFile(filepath.Join(other, "broken.png"), []byte("invalid"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app.DropFiles("id:viewport", fileURI(other))
+	waitInfo(t, app, "File cache: Load failed · 0 cached")
+}
 
 // File bytes remaining in the cache must not disguise a second decode when
 // returning to a recently shown picture beyond the two adjacent pictures.

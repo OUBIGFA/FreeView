@@ -89,7 +89,7 @@ func waitInfo(t *testing.T, app *nsgotest.App, want string) string {
 	var got string
 	app.WaitUntil(5*time.Second, func() bool {
 		loadImages(app)
-		if !app.Exists("id:info") {
+		if !app.Exists("id:info") || !app.Exists("id:info-facts") && !app.Exists("id:error") {
 			return false
 		}
 		got = infoContents(app)
@@ -168,8 +168,8 @@ func TestKeepsTheImageUntilTheNextDecodes(t *testing.T) {
 		v.show(1)
 	})
 	app.Settle()
-	if got := infoContents(app); !strings.Contains(got, "b1.png") {
-		t.Errorf("info = %q before b2.png decoded, want b1.png still shown", got)
+	if got := infoContents(app); !strings.HasPrefix(got, "b1.png\n") || !strings.Contains(got, "Loading b2.png") {
+		t.Errorf("info = %q before b2.png decoded, want b1.png shown and b2.png loading", got)
 	}
 	<-v.rasterSlots
 	<-v.rasterSlots
