@@ -123,11 +123,11 @@ func openDir(dir string, order Order) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Catalog{Dir: dir}
+	entries = slices.DeleteFunc(entries, func(entry os.DirEntry) bool {
+		return entry.IsDir() || !order.accepts(entry.Name())
+	})
+	c := &Catalog{Dir: dir, Items: make([]Item, 0, len(entries))}
 	for _, e := range entries {
-		if e.IsDir() || !order.accepts(e.Name()) {
-			continue
-		}
 		info, err := e.Info()
 		if err != nil {
 			continue // removed while listing
@@ -177,7 +177,11 @@ func (c *Catalog) sort(order Order) {
 			r = cmpInt(a.Size, b.Size)
 		}
 		if r == 0 {
-			r = compareNames(a.Path, b.Path)
+			if c.Archive == "" {
+				r = logical(a.Name, b.Name)
+			} else {
+				r = compareNames(a.Path, b.Path)
+			}
 		}
 		if order.Descending {
 			r = -r

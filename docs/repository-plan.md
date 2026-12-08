@@ -24,7 +24,7 @@
 | [qView](https://github.com/jurplel/qView) | `b8b993a5e0433ba7fa066e68d2346cc7dd1a7a8c` | 功能和交互参考 | GPL-3.0 |
 | [nsgo](https://github.com/nsgo-dev/nsgo) | 正式版 v0.3.4（`go.mod`） | 原生界面引擎 | Apache-2.0 |
 
-Go 和 nsgo 跟随官方最新稳定版。2026-11-30 核对：Go 1.27.4 为最新稳定版；nsgo 最新正式版为 v0.4.0，其 `internal/platform/windows/damage.go` 在绘制区域为空时仍直接读取 `p.areas[0]`（即已记录的键盘设置页崩溃），所以继续使用 v0.3.4。升级到 v0.4.0 后应用测试虽全部通过，但该崩溃只在真实窗口出现，不能据此升级。
+2026-12-08 核对时，Go 最新稳定版为 1.27.4。nsgo [v0.5.0](https://github.com/nsgo-dev/nsgo/releases/tag/v0.5.0) 已修复此前的 Windows 空绘制区域崩溃，但改了布局接口。用独立模块文件试编 FreeView 时，`details.go`、`preferences.go` 等处的数值不能赋给新的 `core.FlexShrink` 类型，编译失败。当前保留 v0.3.4，升级时需迁移布局设置并复验真实窗口。
 
 ## 跟踪边界
 

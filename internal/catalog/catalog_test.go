@@ -91,6 +91,47 @@ func TestOrderByModifiedAndDescending(t *testing.T) {
 	}
 }
 
+func TestReopeningImageUsesTheCurrentFolderOrder(t *testing.T) {
+	dir := t.TempDir()
+	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	write := func(name string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("image"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("图2.png")
+	write("图10.png")
+	target := filepath.Join(dir, "图2.png")
+	check := func(order Order, next string) {
+		t.Helper()
+		cat, index, err := Open(context.Background(), target, order)
+		if err != nil {
+			t.Fatal(err)
+		}
+		step := 1
+		if order.Descending {
+			step = -1
+		}
+		if len(cat.Items) != 2 || cat.Items[index].Path != target || cat.Items[cat.Step(index, step, false)].Name != next {
+			t.Fatalf("%+v: opened index %d in %v, want 图2.png next to %s", order, index, names(cat), next)
+		}
+	}
+	check(Order{}, "图10.png")
+	if err := os.Rename(filepath.Join(dir, "图10.png"), filepath.Join(dir, "notes.txt")); err != nil {
+		t.Fatal(err)
+	}
+	write("图3.png")
+	for _, by := range []string{"name", "size", "modified"} {
+		check(Order{By: by}, "图3.png")
+		check(Order{By: by, Descending: true}, "图3.png")
+	}
+}
+
 func TestArchiveListsItsImagesInOrder(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "comic.cbz")

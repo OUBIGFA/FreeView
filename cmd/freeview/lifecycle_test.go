@@ -79,14 +79,19 @@ func TestCopyDecodedImagePreservesPixels(t *testing.T) {
 
 func TestEmptyCatalogDiscardsPendingDecode(t *testing.T) {
 	dir := folder(t, map[string][2]int{"a.png": {40, 30}})
+	empty := &catalog.Catalog{Dir: t.TempDir()}
 	app, v := inspectViewer(t)
+	v.rasterSlots <- struct{}{}
+	v.rasterSlots <- struct{}{}
+	defer func() { <-v.rasterSlots; <-v.rasterSlots }()
 	app.DropFiles("id:viewport", fileURI(filepath.Join(dir, "a.png")))
 	app.WaitUntil(time.Second, func() bool { return !v.next.src.Empty() })
-	app.Post(func() { v.setCatalog(&catalog.Catalog{Dir: t.TempDir()}, 0) })
-	app.Settle()
-	loadImages(app)
 	app.Post(func() {
-		if !v.img.Get().src.Empty() {
+		slot := v.nextSlot
+		seq := v.rasters[slot].seq
+		v.setCatalog(empty, 0)
+		v.finishRaster(slot, seq, image.NewRGBA(image.Rect(0, 0, 40, 30)), nil)
+		if !v.img.Get().src.Empty() || !v.slots[slot].Get().Empty() {
 			t.Error("the old decode reappeared in an empty folder")
 		}
 	})
