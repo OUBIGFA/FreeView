@@ -78,7 +78,7 @@ JPEG、PNG、BMP、TIFF、静态 GIF/WebP、ICO、DDS、JPEG XR、HEIF/HEIC、AV
 
 固定 v1.0.2（`f8a074e990093799ecb3434e7cc5c563f2771957`），MIT，Copyright (c) 2026 VitomDev。复用 C++ 菜单、WIC/libwebp 转换引擎和原有测试，保留原始文件摘要、[许可与修改清单](iris-image/README.md)。libwebp v1.6.0 采用 BSD-3-Clause 及上游专利授权；两项许可同时随主安装包和独立 MSIX 分发。上游品牌图标没有移植。
 
-`tools/prepare_image_conversion.py` 只构建独立 MSIX，不在开发机注册；用户在设置中启用后，Windows 管理组件本体及卸载。转换独立于看图进程，默认关闭，最多两个低优先级线程。当前测试包未签名，正式分发前需提供可信签名。
+`tools/prepare_image_conversion.py` 只构建独立 MSIX，不在开发机注册；用户在设置中启用后，Windows 管理组件本体及卸载。转换独立于看图进程，默认关闭，最多两个低优先级线程。当前组件未签名，启用需要管理员确认。
 
 ### ai-psd-thumbnails
 
