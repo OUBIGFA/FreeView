@@ -149,8 +149,8 @@ func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 	}
 	refresh := ui.Button{TestID: "design-shell-refresh", Text: locales.DesignRefresh(cx), Variant: ui.ButtonGhost, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(),
 		Disabled: v.designBusy.Get, OnPress: v.refreshShellState}
-	// In-app previews, the separately managed Explorer component, its
-	// effective providers and the per-format icons are separate decisions.
+	// In-app previews, the separately managed Explorer component, the
+	// per-format icons and its effective providers are separate decisions.
 	return []ui.SettingsGroup{
 		{ID: "design", Title: locales.DesignComponents(cx), Items: []ui.SettingsItem{
 			{ID: "design-previews", Title: locales.DesignEnable(cx),
@@ -161,11 +161,11 @@ func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 			p.conversionItem(cx),
 			{ID: "design-shell", Title: locales.DesignShell(cx), Control: withValue(locales.DesignShellHint(cx), shellState, shellControls)},
 		}},
-		{ID: "providers", Title: locales.DesignProviders(cx), Actions: []core.Node{headingTip{infoTip(cx, "tip-design-providers", locales.DesignProvidersHint(cx))}, refresh}, Items: []ui.SettingsItem{
-			{ID: "design-providers", Title: locales.DesignProviders(cx), Keywords: []string{locales.DesignProvidersHint(cx)}, Content: p.shellProviders(cx)},
-		}},
 		{ID: "overlays", Title: locales.DesignOverlays(cx), Actions: []core.Node{headingTip{infoTip(cx, "tip-design-overlays", locales.DesignOverlaysHint(cx))}}, Items: []ui.SettingsItem{
 			{ID: "design-overlays", Title: locales.DesignOverlays(cx), Keywords: []string{locales.DesignOverlaysHint(cx), "PSD", "PSB", "SVG"}, Content: p.shellOverlays(cx)},
+		}},
+		{ID: "providers", Title: locales.DesignProviders(cx), Actions: []core.Node{headingTip{infoTip(cx, "tip-design-providers", locales.DesignProvidersHint(cx))}, refresh}, Items: []ui.SettingsItem{
+			{ID: "design-providers", Title: locales.DesignProviders(cx), Keywords: []string{locales.DesignProvidersHint(cx)}, Content: p.shellProviders(cx)},
 		}},
 	}
 }
