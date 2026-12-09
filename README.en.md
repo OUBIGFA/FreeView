@@ -21,10 +21,14 @@
 [![The default FreeView window](assets/screenshots/FreeView-main.png)](assets/screenshots/FreeView-main.png)
 
 <p align="center">
+  <a href="assets/screenshots/FreeView-filmstrip.png"><img src="assets/screenshots/FreeView-filmstrip.png" width="80%" alt="The FreeView bottom filmstrip"></a>
+</p>
+
+<p align="center">
   <a href="assets/screenshots/FreeView-preferences.png"><img src="assets/screenshots/FreeView-preferences.png" width="80%" alt="The FreeView Preferences window"></a>
 </p>
 
-[Main window](assets/screenshots/FreeView-main.png) · [Preferences window](assets/screenshots/FreeView-preferences.png)
+[Main window](assets/screenshots/FreeView-main.png) · [Filmstrip](assets/screenshots/FreeView-filmstrip.png) · [Preferences window](assets/screenshots/FreeView-preferences.png)
 
 ## About FreeView
 

@@ -55,6 +55,14 @@
       "reason": "Design reference for keyboard shortcut chips in grouped settings panels",
       "bytes": 45908,
       "sha256": "e275166ff56639f02f664753a2533c78edcb74b3fa9ea3288b85508b8ba831f3"
+    },
+    {
+      "path": "assets/screenshots/FreeView-filmstrip.png",
+      "source": "FreeView window with the bottom filmstrip, captured by the maintainer on 2026-12-02, scaled from 1473 x 922 to 1200 x 751 for the repository size limit",
+      "license": "GPL-3.0-only",
+      "reason": "README preview of the bottom filmstrip with PSD thumbnails",
+      "bytes": 1026919,
+      "sha256": "0d008995977aabb83da97a985e49edfb83234f8eb9c87ad226a6941d7658cda0"
     }
   ]
 }

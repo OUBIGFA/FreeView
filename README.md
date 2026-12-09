@@ -21,10 +21,14 @@
 [![FreeView 的默认窗口](assets/screenshots/FreeView-main.png)](assets/screenshots/FreeView-main.png)
 
 <p align="center">
+  <a href="assets/screenshots/FreeView-filmstrip.png"><img src="assets/screenshots/FreeView-filmstrip.png" width="80%" alt="FreeView 的底部缩略图带"></a>
+</p>
+
+<p align="center">
   <a href="assets/screenshots/FreeView-preferences.png"><img src="assets/screenshots/FreeView-preferences.png" width="80%" alt="FreeView 的设置窗口"></a>
 </p>
 
-[主窗口原图](assets/screenshots/FreeView-main.png) · [设置窗口原图](assets/screenshots/FreeView-preferences.png)
+[主窗口原图](assets/screenshots/FreeView-main.png) · [缩略图带原图](assets/screenshots/FreeView-filmstrip.png) · [设置窗口原图](assets/screenshots/FreeView-preferences.png)
 
 ## 项目说明
 
