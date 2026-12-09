@@ -22,9 +22,9 @@
 | 来源 | 固定依据 | 用途 | 许可 |
 | --- | --- | --- | --- |
 | [qView](https://github.com/jurplel/qView) | `b8b993a5e0433ba7fa066e68d2346cc7dd1a7a8c` | 功能和交互参考 | GPL-3.0 |
-| [nsgo](https://github.com/nsgo-dev/nsgo) | 正式版 v0.3.4（`go.mod`） | 原生界面引擎 | Apache-2.0 |
+| [nsgo](https://github.com/nsgo-dev/nsgo) | 正式版 v0.5.0（`go.mod`） | 原生界面引擎 | Apache-2.0 |
 
-2026-12-08 核对时，Go 最新稳定版为 1.27.4。nsgo [v0.5.0](https://github.com/nsgo-dev/nsgo/releases/tag/v0.5.0) 已修复此前的 Windows 空绘制区域崩溃，但改了布局接口。用独立模块文件试编 FreeView 时，`details.go`、`preferences.go` 等处的数值不能赋给新的 `core.FlexShrink` 类型，编译失败。当前保留 v0.3.4，升级时需迁移布局设置并复验真实窗口。
+2026-12-09 核对 Go 最新稳定版为 1.27.5，nsgo 最新正式版为 [v0.5.0](https://github.com/nsgo-dev/nsgo/releases/tag/v0.5.0)，两者均已升级。v0.5.0 修复了 v0.4.0 的 Windows 空绘制区域崩溃，并把 `Style.FlexShrink` 改为 `core.FlexShrink` 类型；FreeView 已改用 `core.Shrink(1)` 和 `core.NoShrink`。私有桌面中，升级前后的空窗口、右键菜单和七个设置页截图逐像素一致，只有异步系统状态尚未返回时的开关过渡帧不同。
 
 ## 跟踪边界
 

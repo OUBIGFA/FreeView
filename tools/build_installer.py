@@ -1,6 +1,6 @@
 """Build and verify dist/releases/FreeView-<version>.exe with nsgo.
 
-nsgo v0.3.4 builds a native Go installer, including its uninstaller and
+nsgo (since v0.3.4) builds a native Go installer, including its uninstaller and
 linked-module notices. Put FreeView's GPL and the embedded WASM code's
 additional notices in its standard resources before that build; never
 patch an installer or depend on a generated NSIS script.

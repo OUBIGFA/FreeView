@@ -83,7 +83,7 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 	drag := core.NewSignal(cx, settings.InfoPosition{})
 	panel := &core.Ref{}
 	var start core.Point
-	handle := core.View{TestID: "info-handle", Style: core.Style{Cursor: core.CursorGrab, FlexShrink: 1, MinWidth: core.Pt(0)},
+	handle := core.View{TestID: "info-handle", Style: core.Style{Cursor: core.CursorGrab, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 		Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
 			title := filename
 			if v.compactPanels() {
@@ -144,7 +144,7 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			compact := v.compactPanels()
 			state := ui.Textf(func() string { return v.imageLoadState(cx) }, textBody, ui.Semibold, colors.Text)
-			state.Style.FlexShrink = 0
+			state.Style.FlexShrink = core.NoShrink
 			row := core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignCenter, Gap: 8}
 			title := heading("info-current", locales.InfoCurrentImage(cx))
 			imageRows := []core.Node{core.View{Style: row, Children: []core.Node{title, state}}, handle, fileFacts}

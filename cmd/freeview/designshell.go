@@ -67,7 +67,7 @@ func (p preferences) shellProviders(cx *core.Scope) core.Node {
 			if header {
 				size, color = textSmall, colors.Muted
 			}
-			style := core.Style{FontSize: size, LineHeight: 20, MinWidth: core.Pt(0), FlexShrink: 1}
+			style := core.Style{FontSize: size, LineHeight: 20, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}
 			if grow > 0 {
 				style.FlexGrow, style.FlexBasis = grow, core.Pt(0)
 			} else {

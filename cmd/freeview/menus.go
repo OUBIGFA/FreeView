@@ -103,7 +103,7 @@ func menuNodes(items []desktop.MenuItem) []core.Node {
 }
 
 // menuChoice applies the app's readable menu density and forwards check state.
-// In v0.3.4 ui.MenuItem draws Checked but omits it from base.MenuItem,
+// Through v0.5.0 ui.MenuItem draws Checked but omits it from base.MenuItem,
 // so without this bridge assistive technology sees a plain menu choice.
 func menuChoice(node ui.MenuItem, intent *menuIntent) core.Node {
 	return core.Func(func(cx *core.Scope) core.Node {

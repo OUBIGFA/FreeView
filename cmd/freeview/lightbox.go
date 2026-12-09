@@ -110,7 +110,7 @@ func (v *viewer) lightboxDock(cx *core.Scope) core.Node {
 	fit.TextFunc, fit.Style.Width, fit.TextStyle.FontSize = v.zoomText, core.Pt(60), textBody
 	position := ui.Textf(v.positionText, textSmall, ui.Regular, colors.Muted)
 	position.MaxLines = 1
-	position.Style = position.Style.Merge(core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), TextAlign: core.TextAlignCenter})
+	position.Style = position.Style.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), TextAlign: core.TextAlignCenter})
 	cx.Cleanup(func() { v.dockRefs = nil; v.dockFocus.Set(false) })
 	return core.View{TestID: "lightbox-dock", Role: core.RoleToolbar, Label: locales.ViewTools(cx),
 		OnFocusIn: func() { v.dockFocus.Set(true) }, OnFocusOut: func() { v.dockFocus.Set(false) },

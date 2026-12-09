@@ -49,10 +49,10 @@
 
 - 右键图片格式转换已作为默认关闭的独立组件接入，支持 PNG、JPG、WebP、BMP、GIF、TIFF、ICO。32 项原生测试、实际包注册/命令激活及设置关闭移除已验证；尚未截取资源管理器新式菜单实窗。当前组件未签名，仅用于本地测试安装器，正式分发需可信签名；动图与多页 TIFF 只转换首帧/页。见[功能与验证记录](image-conversion.md)
 
-- **nsgo v0.2.0 在 Windows 窗口线程同步打开网页（当前 nsgo v0.3.4，尚未重新评估）。** 默认浏览器交接如果阻塞，会冻结所有窗口。“关于”页通过 `cmd/freeview/browser_windows.go` 在后台调用系统的 `ShellExecuteExW`，并用 `Scope.Post` 返回失败提示；不修改依赖缓存。nsgo 正式版修复后可重新评估这个临时方案。
-- **nsgo v0.2.0 在 Windows 上不把中键和侧键交给应用（当前 nsgo v0.3.4，尚未重新评估）。** `internal/winmouse` 子类化主窗口作为临时方案。nsgo 支持后删除这个包。
+- **nsgo v0.2.0 在 Windows 窗口线程同步打开网页（当前 nsgo v0.5.0，尚未重新评估）。** 默认浏览器交接如果阻塞，会冻结所有窗口。“关于”页通过 `cmd/freeview/browser_windows.go` 在后台调用系统的 `ShellExecuteExW`，并用 `Scope.Post` 返回失败提示；不修改依赖缓存。nsgo 正式版修复后可重新评估这个临时方案。
+- **nsgo v0.2.0 在 Windows 上不把中键和侧键交给应用（当前 nsgo v0.5.0，尚未重新评估）。** `internal/winmouse` 子类化主窗口作为临时方案。nsgo 支持后删除这个包。
 - **在 App 模式下 `CloseWindow` 只隐藏主窗口，进程不退出。** 因此“关闭”动作直接调用 `Scope.Quit`。点击窗口的关闭按钮可以正常退出。
-- **nsgo v0.3.4 的 `ui.MenuItem.Checked` 只画勾选标记，未传给 `base.MenuItem`。** `menus.go` 复用控件的渲染结果并补传该状态，使读屏软件也能识别开关；升级 nsgo 后应复查此兼容代码
+- **nsgo v0.3.4 至 v0.5.0 的 `ui.MenuItem.Checked` 只画勾选标记，未传给 `base.MenuItem`。** `menus.go` 复用控件的渲染结果并补传该状态，使读屏软件也能识别开关；2026-12-09 已在 v0.5.0 源码复查，升级 nsgo 后继续复查此兼容代码
 - **放大显示的质量**：放大时仍是 Direct2D 线性插值，没有做 Lanczos 或 Catmull-Rom。
 - **超出解码缓存仍需要解码。** 已看过的图片在数量或字节预算内直接复用；大图、动图、远距离跳转或连续翻页快于解码速度时仍可能等待，不保证所有格式和设备都能实时切图。
 - 动态 AVIF/HEIC/JPEG XL 只显示第一帧。

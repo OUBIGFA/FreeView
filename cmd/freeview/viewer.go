@@ -421,7 +421,7 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 	return core.View{
 		TestID: "viewport", NoFocus: true,
 		StyleFunc: func() core.Style {
-			return core.Style{FlexGrow: 1, FlexShrink: 1, Overflow: core.Hidden, Background: core.RGB(viewportColor)}
+			return core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Overflow: core.Hidden, Background: core.RGB(viewportColor)}
 		},
 		OnLayout:      func(b core.Bounds) { v.viewport.Set(b.Size) },
 		OnMouseMove:   func(e core.MouseEvent) { v.pointer = e.Position; v.updateHand(); v.hoverBottom(e.Position) },

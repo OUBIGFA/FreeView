@@ -185,7 +185,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	headingText.Role, headingText.MaxLines = core.RoleHeader, 1
 	headingText.Style.LineHeight = 36
 	heading := prefsColumn(core.View{Style: core.Style{Padding: core.Edges{Top: 32, Bottom: 24}}, Children: []core.Node{headingText}})
-	heading.Style.FlexShrink = 0
+	heading.Style.FlexShrink = core.NoShrink
 	page := core.Dynamic(func(cx *core.Scope) core.Node {
 		resets.Get()
 		id, q := category.Get(), strings.TrimSpace(query.Get())
@@ -209,9 +209,9 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 		scroll.ScrollTo(core.Point{}, false)
 	})
 	return core.View{StyleFunc: func() core.Style {
-		return core.Style{FlexGrow: 1, FlexShrink: 1, Direction: core.Row, Background: cx.Palette().Background, Color: colors.Text()}
+		return core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, Background: cx.Palette().Background, Color: colors.Text()}
 	}, Children: []core.Node{
-		core.View{TestID: "settings-sidebar", Style: core.Style{Width: core.Pt(prefsSidebarWidth), FlexShrink: 0},
+		core.View{TestID: "settings-sidebar", Style: core.Style{Width: core.Pt(prefsSidebarWidth), FlexShrink: core.NoShrink},
 			StyleFunc: func() core.Style { return core.Style{Background: cx.Palette().Colors["sidebar"]} }, Children: []core.Node{
 				core.View{Style: core.Style{Padding: core.Edges{Top: 24, Right: 12, Bottom: 24, Left: 12}}, Children: []core.Node{searchField(cx, query)}},
 				core.View{Style: ui.FillRest, Children: []core.Node{ui.Sidebar{Sections: []ui.SidebarSection{{Items: nav}}, Selected: category.Get,
@@ -279,7 +279,7 @@ type headingTip struct{ core.Node }
 func groupHeading(cx *core.Scope, title string, actions ...core.Node) core.Node {
 	colors := ui.ColorsOf(cx)
 	children := []core.Node{core.Text{Content: title, Role: core.RoleHeader,
-		Style: core.Style{FontSize: textTitle, LineHeight: 24, FontWeight: ui.Semibold, FlexShrink: 1, MinWidth: core.Pt(0)}, StyleFunc: ui.Colored(colors.Text)}}
+		Style: core.Style{FontSize: textTitle, LineHeight: 24, FontWeight: ui.Semibold, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, StyleFunc: ui.Colored(colors.Text)}}
 	var end []core.Node
 	for _, action := range actions {
 		if tip, ok := action.(headingTip); ok {
@@ -325,7 +325,7 @@ func settingRow(cx *core.Scope, id string, item ui.SettingsItem) core.Node {
 	}
 	item.Control = namedSettingControl(item.Control, item.Title)
 	title := ui.Text(item.Title, textBody, ui.Regular, colors.Text)
-	title.Style.LineHeight, title.Style.FlexShrink, title.Style.MinWidth = 20, 1, core.Pt(0)
+	title.Style.LineHeight, title.Style.FlexShrink, title.Style.MinWidth = 20, core.Shrink(1), core.Pt(0)
 	if item.Leading != nil {
 		title.Style.FontSize, title.Style.FontWeight, title.Style.LineHeight = textHeading, ui.Semibold, 36
 	}
@@ -347,9 +347,9 @@ func settingRow(cx *core.Scope, id string, item ui.SettingsItem) core.Node {
 	if item.Leading != nil {
 		children = append(children, item.Leading)
 	}
-	children = append(children, core.View{Style: core.Style{MinWidth: core.Pt(0), FlexGrow: 1, FlexShrink: 1}, Children: labels})
+	children = append(children, core.View{Style: core.Style{MinWidth: core.Pt(0), FlexGrow: 1, FlexShrink: core.Shrink(1)}, Children: labels})
 	if item.Control != nil && !item.Stacked {
-		children = append(children, core.View{Style: core.Style{FlexShrink: 0, MaxWidth: core.Pct(70)}, Children: []core.Node{item.Control}})
+		children = append(children, core.View{Style: core.Style{FlexShrink: core.NoShrink, MaxWidth: core.Pct(70)}, Children: []core.Node{item.Control}})
 	}
 	row := core.View{TestID: id, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter,
 		Gap: 24, MinHeight: core.Pt(prefsRowHeight), Padding: core.Symmetric(12, 0)}, Children: children}
@@ -430,7 +430,7 @@ func searchField(cx *core.Scope, query *core.Signal[string]) core.Node {
 	}, Children: []core.Node{
 		ui.Icon(solar.Magnifier, 16, colors.Muted),
 		base.Input{Value: query.Get, OnChange: query.Set, Placeholder: locales.PrefsSearch(cx), Label: locales.PrefsSearch(cx), TestID: "settings-search",
-			Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), FontSize: textBody},
+			Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontSize: textBody},
 			StyleFunc: func() core.Style {
 				return core.Style{Color: colors.Text(), PlaceholderColor: colors.Muted(), SelectionColor: cx.Palette().Selection}
 			}},
@@ -469,7 +469,7 @@ func bottomTrigger(cx *core.Scope, v *viewer) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
 		ui.Slider{TestID: "bottom-trigger", Label: locales.PrefsBottomTrigger(cx), Min: settings.MinBottomTrigger, Max: settings.MaxBottomTrigger, Step: 4,
 			Value: value, OnChange: func(x float64) { v.update(func(c *settings.Config) { c.BottomTrigger = int(x) }) },
-			Style: core.Style{Width: core.Pt(180), FlexShrink: 1}},
+			Style: core.Style{Width: core.Pt(180), FlexShrink: core.Shrink(1)}},
 		core.Text{ContentFunc: func() string { return strconv.Itoa(int(value())) },
 			Style: core.Style{FontSize: textBody, LineHeight: 20, MinWidth: core.Pt(28), TextAlign: core.TextAlignRight}, StyleFunc: ui.Colored(ui.ColorsOf(cx).Muted)},
 	}}
@@ -727,5 +727,5 @@ func (f shortcutField) Render(cx *core.Scope) core.Node {
 			return locales.PrefsRecord(cx)
 		}, OnPress: func() { recording.Set(true); recorder.Focus() }}}}
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, MinWidth: core.Pt(0)}, Children: []core.Node{
-		core.View{Style: core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}, Children: []core.Node{chips}}, record}}
+		core.View{Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{chips}}, record}}
 }
