@@ -40,7 +40,8 @@ func TestUpdateAlertsFollowPreferencesWindow(t *testing.T) {
 		for _, surface := range tree.Surfaces() {
 			if batch := surface.Commit(); batch != nil {
 				for _, item := range batch.Items {
-					if item.Alert != nil {
+					// nsgo v0.6.0 reads the alert payload through a method.
+					if item.Alert() != nil {
 						windows = append(windows, surface.ID())
 					}
 				}

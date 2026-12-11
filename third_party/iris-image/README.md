@@ -8,17 +8,20 @@
 
 ## FreeView 修改
 
-保留 `src/core` 的 WIC/libwebp 转换、临时输出与重名保护，保留菜单枚举、选择文件列表与启动子进程、通知实现及上游全部 32 项行为测试。
+保留 `src/core` 的 WIC/libwebp 转换、临时输出与重名保护，保留菜单枚举、选择文件列表与启动子进程、通知实现及上游行为测试。
 
 - 使用 FreeView 自有图标、产品名和独立 COM CLSID；不使用上游品牌素材
 - 菜单标题与通知根据 Windows 显示语言提供简体中文或英文；文案不使用句末句号
 - 转换进程名改为 `FreeViewConvert.exe`，菜单 DLL 改为 `FreeViewConvertShell.dll`，最多两个低优先级转换线程
+- 转换时压缩：JPG 用 mozjpeg（PSNR 调校，质量 80，渐进式），WebP 用 libwebp method 6、质量 88，PNG 用 libimagequant 调色板（质量下限 70）加 oxipng；16 位 PNG 与 ICO 图层只做无损重编码。Rust 代码在 `png/`，C 接口见 `src/core/png_compress.h`
+- PNG、JPG、WebP 选同格式时菜单显示“压缩 PNG”等，生成更小的新文件；结果不比原图小时不写文件并通知；BMP、GIF、TIFF、ICO 同格式仍隐藏/跳过
+- 调色板带透明的 PNG/GIF 按透明图处理（上游按不透明处理）
 - 自包含 MSIX 拥有组件二进制，避免主程序升级时锁定 DLL；不注册传统菜单、不修改开发者模式、不导入证书
 - 测试更新产品标识、语言断言与相对夹具路径；由私有桌面运行，真实调用 DLL 和转换进程
 - `src/version.h` 保留上游组件版本；FreeView 应用版本仍只由 `cmd/freeview/nsgo.yaml` 管理
 
 构建与测试：根目录运行 `python tools/prepare_image_conversion.py --test`。本地编译器路径缓存于忽略的 `.local/image-conversion/toolchain.json`；源码、锁定依赖归档、产物与测试日志分别管理，不提交生成二进制。
 
-32 项测试覆盖转换、损坏输入、透明度、方向、长路径、并发重名、批量继续、菜单枚举与执行。它们不证明 Windows 已完成包注册或资源管理器实际显示了首层菜单；后两项需要系统安装验收。
+36 项测试覆盖转换、压缩、损坏输入、透明度、16 位无损、方向、长路径、并发重名、批量继续、菜单枚举与执行。它们不证明 Windows 已完成包注册或资源管理器实际显示了首层菜单；后两项需要系统安装验收。
 
 详见[功能边界与验证](../../docs/image-conversion.md)。

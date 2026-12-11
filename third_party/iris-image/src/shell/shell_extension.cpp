@@ -146,7 +146,13 @@ class FormatCommand final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, I
 public:
     explicit FormatCommand(iris::Format format) : format_(format) {}
 
-    IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* title) override {
+    IFACEMETHODIMP GetTitle(IShellItemArray* items, LPWSTR* title) override {
+        // A selection already in PNG, JPG or WebP gets a compress entry for its own format.
+        if (iris::SupportsCompression(format_) && AllItemsInFormat(items, format_)) {
+            const bool zh = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+            const std::wstring text = (zh ? L"压缩 " : L"Compress ") + std::wstring(iris::FormatLabel(format_));
+            return ReturnString(text.c_str(), title);
+        }
         return ReturnString(iris::FormatLabel(format_), title);
     }
     IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* icon) override {
@@ -162,10 +168,10 @@ public:
         return E_NOTIMPL;
     }
     IFACEMETHODIMP GetState(IShellItemArray* items, BOOL, EXPCMDSTATE* state) override {
-        // Converting a file to its own format would only recompress it. Hide that
-        // entry when the whole selection already uses the format; for mixed
-        // selections Iris.exe skips those files instead.
-        *state = AllItemsInFormat(items, format_) ? ECS_HIDDEN : ECS_ENABLED;
+        // PNG, JPG and WebP also compress files already in that format. The other
+        // entries are hidden when the whole selection already uses the format; for
+        // mixed selections FreeViewConvert.exe skips those files instead.
+        *state = !iris::SupportsCompression(format_) && AllItemsInFormat(items, format_) ? ECS_HIDDEN : ECS_ENABLED;
         return S_OK;
     }
     IFACEMETHODIMP Invoke(IShellItemArray* items, IBindCtx*) override try {

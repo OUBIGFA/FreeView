@@ -1,0 +1,24 @@
+# FreeView's PNG compression, linked statically into FreeViewConvert.exe.
+# Thread pools stay off: the worker already limits itself to two
+# low-priority threads, and oxipng/libimagequant must not add more.
+[package]
+name = "freeview-png"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+rust-version = "1.88"
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+imagequant = { version = "=4.4.1", default-features = false }
+oxipng = { version = "=10.2.1", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

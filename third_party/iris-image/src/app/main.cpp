@@ -62,11 +62,13 @@ void ReportResults(const std::vector<std::wstring>& paths, const std::vector<iri
                    iris::Format target) {
     size_t converted = 0;
     size_t alreadyInFormat = 0;
+    size_t notSmaller = 0;
     std::vector<size_t> failures;
     for (size_t i = 0; i < results.size(); ++i) {
         switch (results[i].outcome) {
             case iris::Outcome::Converted: ++converted; break;
             case iris::Outcome::AlreadyInFormat: ++alreadyInFormat; break;
+            case iris::Outcome::NotSmaller: ++notSmaller; break;
             case iris::Outcome::Failed: failures.push_back(i); break;
         }
     }
@@ -75,7 +77,12 @@ void ReportResults(const std::vector<std::wstring>& paths, const std::vector<iri
     const std::wstring label = iris::FormatLabel(target);
     if (failures.empty()) {
         // Success is visible in Explorer itself. Only explain why nothing happened.
-        if (converted > 0 || alreadyInFormat == 0) return;
+        if (converted > 0 || alreadyInFormat + notSmaller == 0) return;
+        if (notSmaller > 0) {
+            iris::ShowNotification(zh ? L"无需压缩" : L"Nothing to compress",
+                                   zh ? L"所选图片已无法进一步缩小" : L"The selected images cannot get any smaller");
+            return;
+        }
         const std::wstring message = zh
             ? L"所选图片已是 " + label + L" 格式"
             : L"Selected images are already " + label;

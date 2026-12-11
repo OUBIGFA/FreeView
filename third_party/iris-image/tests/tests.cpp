@@ -184,7 +184,8 @@ ComPtr<IWICBitmap> Quadrants(UINT width, UINT height, bool transparentCorner = f
     });
 }
 
-void SaveWithWic(IWICBitmapSource* source, const GUID& container, const std::wstring& path, UINT orientation = 0) {
+void SaveWithWic(IWICBitmapSource* source, const GUID& container, const std::wstring& path, UINT orientation = 0,
+                 REFWICPixelFormatGUID pixelFormat = GUID_WICPixelFormat32bppBGRA) {
     ComPtr<IWICImagingFactory> factory = Factory();
     ComPtr<IStream> stream;
     ComPtr<IWICBitmapEncoder> encoder;
@@ -199,7 +200,7 @@ void SaveWithWic(IWICBitmapSource* source, const GUID& container, const std::wst
     CHECK_HR(encoder->CreateNewFrame(&frame, &options));
     CHECK_HR(frame->Initialize(options.Get()));
     CHECK_HR(frame->SetSize(width, height));
-    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
+    WICPixelFormatGUID format = pixelFormat;
     CHECK_HR(frame->SetPixelFormat(&format));
     if (orientation) {
         ComPtr<IWICMetadataQueryWriter> writer;
@@ -278,13 +279,22 @@ iris::FileResult Convert(const std::wstring& path, Format format) {
     return iris::ConvertFile(path, format);
 }
 
+void CheckPixel(const Pixels& p, UINT x, UINT y, Bgra expected, int tolerance) {
+    const Bgra actual = p.At(x, y);
+    if (Near(actual, expected, tolerance)) return;
+    throw Failure{"pixel (" + std::to_string(x) + ", " + std::to_string(y) + ") is BGRA " +
+                  std::to_string(actual.b) + "," + std::to_string(actual.g) + "," + std::to_string(actual.r) + "," +
+                  std::to_string(actual.a) + ", expected " + std::to_string(expected.b) + "," +
+                  std::to_string(expected.g) + "," + std::to_string(expected.r) + "," + std::to_string(expected.a)};
+}
+
 void CheckQuadrants(const Pixels& p, Bgra topLeft, Bgra topRight, Bgra bottomLeft, Bgra bottomRight,
                     int tolerance = 12) {
     const UINT x0 = p.width / 4, x1 = p.width * 3 / 4, y0 = p.height / 4, y1 = p.height * 3 / 4;
-    CHECK(Near(p.At(x0, y0), topLeft, tolerance));
-    CHECK(Near(p.At(x1, y0), topRight, tolerance));
-    CHECK(Near(p.At(x0, y1), bottomLeft, tolerance));
-    CHECK(Near(p.At(x1, y1), bottomRight, tolerance));
+    CheckPixel(p, x0, y0, topLeft, tolerance);
+    CheckPixel(p, x1, y0, topRight, tolerance);
+    CheckPixel(p, x0, y1, bottomLeft, tolerance);
+    CheckPixel(p, x1, y1, bottomRight, tolerance);
 }
 
 // Converts a quadrant image saved as `from` into `to` and checks the result.
@@ -540,12 +550,81 @@ TEST(UnsupportedFileFails) {
     CHECK(dir.Files().size() == 2);
 }
 
-TEST(SameFormatIsSkipped) {
+TEST(SameFormatIsSkippedWithoutCompression) {
+    TempDir dir;
+    const std::wstring source = dir / L"photo.bmp";
+    SaveImage(Quadrants(8, 8).Get(), Format::Bmp, source);
+    CHECK(Convert(source, Format::Bmp).outcome == Outcome::AlreadyInFormat);
+    CHECK(dir.Files().size() == 1);
+}
+
+TEST(SamePngIsCompressedOnce) {
+    TempDir dir;
+    const std::wstring source = dir / L"flat.png";
+    SaveWithWic(Quadrants(256, 256).Get(), GUID_ContainerFormatPng, source);
+    const iris::FileResult result = Convert(source, Format::Png);
+    CHECK(result.outcome == Outcome::Converted);
+    CHECK(result.outputPath == dir / L"flat (1).png");
+    CHECK(ReadBytes(result.outputPath).size() < ReadBytes(source).size());
+    CheckQuadrants(Load(result.outputPath), kRed, kGreen, kBlue, kYellow, 0);
+    // Compressing the result again cannot make it smaller, so nothing is written.
+    CHECK(Convert(result.outputPath, Format::Png).outcome == Outcome::NotSmaller);
+    CHECK(dir.Files().size() == 2);
+}
+
+TEST(CompressedPngKeepsTransparency) {
+    TempDir dir;
+    const Pixels p = RoundTrip(dir, Format::Bmp, Format::Png, true);
+    CHECK(p.At(48, 36).a == 0);
+    CHECK(Near(p.At(16, 12), kRed, 0));
+    CHECK(Near(p.At(48, 12), kGreen, 0));
+}
+
+TEST(JpegUsesProgressiveMozjpegScans) {
     TempDir dir;
     const std::wstring source = dir / L"photo.png";
-    SaveImage(Quadrants(8, 8).Get(), Format::Png, source);
-    CHECK(Convert(source, Format::Png).outcome == Outcome::AlreadyInFormat);
-    CHECK(dir.Files().size() == 1);
+    SaveImage(Quadrants(64, 64).Get(), Format::Png, source);
+    const iris::FileResult result = Convert(source, Format::Jpeg);
+    CHECK(result.outcome == Outcome::Converted);
+    const std::vector<BYTE> bytes = ReadBytes(result.outputPath);
+    bool progressive = false;  // SOF2 marker; the WIC encoder only writes baseline SOF0.
+    for (size_t i = 0; i + 1 < bytes.size(); ++i) progressive = progressive || (bytes[i] == 0xFF && bytes[i + 1] == 0xC2);
+    CHECK(progressive);
+}
+
+TEST(SixteenBitImageStaysLosslessInPng) {
+    TempDir dir;
+    constexpr UINT kSize = 8;
+    std::vector<USHORT> data(kSize * kSize * 4);
+    for (size_t i = 0; i < data.size(); i += 4) {
+        data[i] = 0x1234;
+        data[i + 1] = 0x5678;
+        data[i + 2] = 0x9ABC;
+        data[i + 3] = 0xFFFF;
+    }
+    ComPtr<IWICBitmap> bitmap;
+    CHECK_HR(Factory()->CreateBitmapFromMemory(kSize, kSize, GUID_WICPixelFormat64bppRGBA, kSize * 8,
+                                               static_cast<UINT>(data.size() * 2),
+                                               reinterpret_cast<BYTE*>(data.data()), &bitmap));
+    const std::wstring source = dir / L"deep.tiff";
+    SaveWithWic(bitmap.Get(), GUID_ContainerFormatTiff, source, 0, GUID_WICPixelFormat64bppRGBA);
+    const iris::FileResult result = Convert(source, Format::Png);
+    CHECK(result.outcome == Outcome::Converted);
+
+    ComPtr<IWICImagingFactory> factory = Factory();
+    ComPtr<IWICBitmapDecoder> decoder;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    ComPtr<IWICFormatConverter> converter;
+    CHECK_HR(factory->CreateDecoderFromFilename(result.outputPath.c_str(), nullptr, GENERIC_READ,
+                                                WICDecodeMetadataCacheOnDemand, &decoder));
+    CHECK_HR(decoder->GetFrame(0, &frame));
+    CHECK_HR(factory->CreateFormatConverter(&converter));
+    CHECK_HR(converter->Initialize(frame.Get(), GUID_WICPixelFormat64bppRGBA, WICBitmapDitherTypeNone, nullptr, 0,
+                                   WICBitmapPaletteTypeCustom));
+    USHORT pixel[4] = {};
+    const WICRect first{0, 0, 1, 1};
+    CHECK_HR(converter->CopyPixels(&first, 8, sizeof(pixel), reinterpret_cast<BYTE*>(pixel)));
+    CHECK(pixel[0] == 0x1234 && pixel[1] == 0x5678 && pixel[2] == 0x9ABC && pixel[3] == 0xFFFF);
 }
 
 TEST(OversizedWebPFailsWithoutLeftovers) {
@@ -812,21 +891,37 @@ TEST(ShellMenuStructure) {
     for (size_t i = 0; i < commands.size(); ++i) CHECK(Title(commands[i].Get()) == expected[i]);
 }
 
-TEST(ShellHidesFormatOfWholeSelection) {
+std::wstring TitleFor(IExplorerCommand* command, IShellItemArray* items) {
+    LPWSTR text = nullptr;
+    CHECK_HR(command->GetTitle(items, &text));
+    const std::wstring title = text;
+    CoTaskMemFree(text);
+    return title;
+}
+
+TEST(ShellOffersCompressionForOwnFormat) {
     if (g_worker.empty()) return;
     TempDir dir;
-    for (const wchar_t* name : {L"a.png", L"b.PNG", L"c.jpeg"}) {
-        SaveImage(Quadrants(8, 8).Get(), name[2] == L'j' ? Format::Jpeg : Format::Png, dir / name);
+    for (const wchar_t* name : {L"a.png", L"b.PNG", L"c.jpeg", L"d.bmp"}) {
+        const Format format = name[2] == L'j' ? Format::Jpeg : name[2] == L'b' ? Format::Bmp : Format::Png;
+        SaveImage(Quadrants(8, 8).Get(), format, dir / name);
     }
     const std::vector<ComPtr<IExplorerCommand>> commands = SubCommands(LoadRootCommand().Get());
     const ComPtr<IShellItemArray> pngs = ItemArray({dir / L"a.png", dir / L"b.PNG"});
     const ComPtr<IShellItemArray> mixed = ItemArray({dir / L"a.png", dir / L"c.jpeg"});
     const ComPtr<IShellItemArray> jpeg = ItemArray({dir / L"c.jpeg"});
-    CHECK(State(commands[0].Get(), pngs.Get()) == ECS_HIDDEN);   // PNG
+    const ComPtr<IShellItemArray> bmp = ItemArray({dir / L"d.bmp"});
+    const bool zh = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+    CHECK(State(commands[0].Get(), pngs.Get()) == ECS_ENABLED);  // PNG: compress
+    CHECK(TitleFor(commands[0].Get(), pngs.Get()) == (zh ? L"压缩 PNG" : L"Compress PNG"));
     CHECK(State(commands[1].Get(), pngs.Get()) == ECS_ENABLED);  // JPG
+    CHECK(TitleFor(commands[1].Get(), pngs.Get()) == L"JPG");
     CHECK(State(commands[0].Get(), mixed.Get()) == ECS_ENABLED);
+    CHECK(TitleFor(commands[0].Get(), mixed.Get()) == L"PNG");
     CHECK(State(commands[1].Get(), mixed.Get()) == ECS_ENABLED);
-    CHECK(State(commands[1].Get(), jpeg.Get()) == ECS_HIDDEN);   // .jpeg counts as JPG
+    CHECK(State(commands[1].Get(), jpeg.Get()) == ECS_ENABLED);  // .jpeg counts as JPG
+    CHECK(TitleFor(commands[1].Get(), jpeg.Get()) == (zh ? L"压缩 JPG" : L"Compress JPG"));
+    CHECK(State(commands[3].Get(), bmp.Get()) == ECS_HIDDEN);    // BMP is never recompressed
 }
 
 TEST(ShellMenuIsFastForLargeSelections) {

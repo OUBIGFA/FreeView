@@ -1,23 +1,41 @@
-// Encoding: WIC for PNG, JPEG, BMP, GIF and TIFF; libwebp for WebP (WIC has no
-// WebP encoder); ICO is written here as a multi-size icon with PNG entries.
+// Encoding: mozjpeg for JPEG; libimagequant + oxipng (Rust, png_compress.h) for
+// PNG; libwebp for WebP (WIC has no WebP encoder); WIC for BMP, GIF and TIFF.
+// ICO is written here as a multi-size icon with oxipng-optimized PNG entries.
 
 #include <shlwapi.h>
 #include <webp/encode.h>
 #include <webp/mux.h>
 
 #include <algorithm>
+#include <cmath>
+#include <csetjmp>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+
+// jpeglib.h needs FILE and size_t declared first.
+#include <jpeglib.h>
+#include <jerror.h>
 
 #include "errors.h"
 #include "image.h"
+#include "png_compress.h"
 
 using Microsoft::WRL::ComPtr;
 
 namespace iris {
 namespace {
 
-constexpr float kJpegQuality = 0.90f;
-constexpr float kWebPQuality = 90.0f;
+// Lossy quality 0-100 (both were 90 with plainer encoder settings before).
+// Measured on photos, line art and UI screenshots: mozjpeg tuned for PSNR at
+// 80 and libwebp method 6 at 88 keep the old PSNR within about 1 dB while
+// most files get 5-45% smaller.
+constexpr int kJpegQuality = 80;
+constexpr float kWebPQuality = 88.0f;
+// libwebp effort 0-6: 6 tries the most encoding choices for the smallest file.
+constexpr int kWebPMethod = 6;
+// mozjpeg reads the image in strips of this many rows.
+constexpr UINT kJpegStripRows = 16;
 constexpr int kWebPMaxDimension = 16383;
 constexpr UINT kIconSizes[] = {16, 24, 32, 48, 64, 128, 256};
 
@@ -153,14 +171,117 @@ HRESULT LockPixels(IWICBitmap* bitmap, ComPtr<IWICBitmapLock>& lock, UINT& strid
     return hr;
 }
 
-HRESULT EncodeJpeg(IWICImagingFactory* factory, const Image& image, IStream* output) {
-    FrameSettings settings{GUID_ContainerFormatJpeg, GUID_WICPixelFormat24bppBGR};
-    settings.optionName = L"ImageQuality";
-    settings.optionValue.vt = VT_R4;
-    settings.optionValue.fltVal = kJpegQuality;
-    settings.embedProfile = true;
-    if (!image.hasAlpha) return WriteFrame(factory, image.pixels.Get(), image, settings, output);
+HRESULT WriteAll(IStream* output, const void* data, size_t size);
 
+// --- JPEG (mozjpeg) ----------------------------------------------------------
+
+// libjpeg hands these back to the callbacks as their first member.
+struct JpegErrors {
+    jpeg_error_mgr base;
+    std::jmp_buf* jump;
+};
+
+// Growable output buffer, freed with std::free by its owner.
+struct JpegOutput {
+    jpeg_destination_mgr base;
+    JOCTET* data;
+    size_t capacity;
+};
+
+void JpegFail(j_common_ptr cinfo) { std::longjmp(*reinterpret_cast<JpegErrors*>(cinfo->err)->jump, 1); }
+
+void JpegIgnoreMessage(j_common_ptr) {}
+
+void JpegStartOutput(j_compress_ptr cinfo) {
+    JpegOutput* out = reinterpret_cast<JpegOutput*>(cinfo->dest);
+    out->capacity = 1 << 16;
+    out->data = static_cast<JOCTET*>(std::malloc(out->capacity));
+    if (!out->data) ERREXIT(cinfo, JERR_OUT_OF_MEMORY);
+    out->base.next_output_byte = out->data;
+    out->base.free_in_buffer = out->capacity;
+}
+
+// libjpeg calls this only when the whole buffer is full: double it.
+boolean JpegGrowOutput(j_compress_ptr cinfo) {
+    JpegOutput* out = reinterpret_cast<JpegOutput*>(cinfo->dest);
+    JOCTET* larger = static_cast<JOCTET*>(std::realloc(out->data, out->capacity * 2));
+    if (!larger) ERREXIT(cinfo, JERR_OUT_OF_MEMORY);
+    out->data = larger;
+    out->base.next_output_byte = larger + out->capacity;
+    out->base.free_in_buffer = out->capacity;
+    out->capacity *= 2;
+    return TRUE;
+}
+
+void JpegEndOutput(j_compress_ptr) {}
+
+UINT16 DensityValue(double dpi) { return static_cast<UINT16>(std::clamp(std::lround(dpi), 1L, 65535L)); }
+
+// Every libjpeg call that can fail runs here. Nothing in this frame has a
+// destructor, so the longjmp out of an error never skips C++ cleanup.
+#pragma warning(push)
+#pragma warning(disable : 4611)
+HRESULT CompressJpeg(IWICBitmapSource* bgr, UINT width, UINT height, const Image& image, BYTE* strip,
+                     JpegOutput* output) {
+    jpeg_compress_struct cinfo;
+    JpegErrors errors;
+    std::jmp_buf jump;
+    std::memset(&cinfo, 0, sizeof(cinfo));
+    cinfo.err = jpeg_std_error(&errors.base);
+    errors.base.error_exit = JpegFail;
+    errors.base.output_message = JpegIgnoreMessage;
+    errors.jump = &jump;
+    if (setjmp(jump)) {
+        jpeg_destroy_compress(&cinfo);
+        return errors.base.msg_code == JERR_OUT_OF_MEMORY ? E_OUTOFMEMORY : E_FAIL;
+    }
+    jpeg_create_compress(&cinfo);
+    output->base.init_destination = JpegStartOutput;
+    output->base.empty_output_buffer = JpegGrowOutput;
+    output->base.term_destination = JpegEndOutput;
+    cinfo.dest = &output->base;
+    cinfo.image_width = width;
+    cinfo.image_height = height;
+    cinfo.input_components = 3;
+    cinfo.in_color_space = JCS_EXT_BGR;
+    // mozjpeg's defaults: progressive scans, trellis quantization, optimized Huffman tables.
+    jpeg_set_defaults(&cinfo);
+    // cjpeg -tune-psnr: the default PSNR-HVS tuning blurred sharp edges in line
+    // art and screenshots (up to 11 dB lower PSNR than the old WIC output).
+    jpeg_c_set_int_param(&cinfo, JINT_BASE_QUANT_TBL_IDX, 1);
+    jpeg_c_set_float_param(&cinfo, JFLOAT_LAMBDA_LOG_SCALE1, 9.0f);
+    jpeg_c_set_float_param(&cinfo, JFLOAT_LAMBDA_LOG_SCALE2, 0.0f);
+    jpeg_c_set_bool_param(&cinfo, JBOOLEAN_USE_LAMBDA_WEIGHT_TBL, FALSE);
+    jpeg_set_quality(&cinfo, kJpegQuality, TRUE);
+    cinfo.density_unit = 1;  // Dots per inch.
+    cinfo.X_density = DensityValue(image.dpiX);
+    cinfo.Y_density = DensityValue(image.dpiY);
+    jpeg_start_compress(&cinfo, TRUE);
+    if (!image.rgbProfile.empty()) {
+        jpeg_write_icc_profile(&cinfo, image.rgbProfile.data(), static_cast<unsigned int>(image.rgbProfile.size()));
+    }
+    const UINT stride = width * 3;
+    JSAMPROW rows[kJpegStripRows];
+    while (cinfo.next_scanline < height) {
+        const UINT first = cinfo.next_scanline;
+        const UINT count = std::min(kJpegStripRows, height - first);
+        const WICRect rect{0, static_cast<INT>(first), static_cast<INT>(width), static_cast<INT>(count)};
+        const HRESULT hr = bgr->CopyPixels(&rect, stride, stride * count, strip);
+        if (FAILED(hr)) {
+            jpeg_destroy_compress(&cinfo);
+            return hr;
+        }
+        for (UINT i = 0; i < count; ++i) rows[i] = strip + static_cast<size_t>(i) * stride;
+        UINT written = 0;
+        while (written < count) written += jpeg_write_scanlines(&cinfo, rows + written, count - written);
+    }
+    jpeg_finish_compress(&cinfo);
+    jpeg_destroy_compress(&cinfo);
+    return S_OK;
+}
+#pragma warning(pop)
+
+HRESULT FlattenOnWhite(IWICImagingFactory* factory, const Image& image, ComPtr<IWICBitmapSource>& result) {
     // JPEG has no transparency: composite onto white. With premultiplied alpha
     // that is simply color + (255 - alpha) per channel.
     ComPtr<IWICBitmap> bitmap;
@@ -186,7 +307,25 @@ HRESULT EncodeJpeg(IWICImagingFactory* factory, const Image& image, IStream* out
             }
         }
     }
-    return WriteFrame(factory, bitmap.Get(), image, settings, output);
+    result = bitmap;
+    return S_OK;
+}
+
+HRESULT EncodeJpeg(IWICImagingFactory* factory, const Image& image, IStream* output) {
+    ComPtr<IWICBitmapSource> source = image.pixels;
+    HRESULT hr = image.hasAlpha ? FlattenOnWhite(factory, image, source) : S_OK;
+    ComPtr<IWICBitmapSource> bgr;
+    UINT width = 0;
+    UINT height = 0;
+    if (SUCCEEDED(hr)) hr = ConvertPixels(factory, source.Get(), GUID_WICPixelFormat24bppBGR, bgr);
+    if (SUCCEEDED(hr)) hr = bgr->GetSize(&width, &height);
+    if (FAILED(hr)) return hr;
+    std::vector<BYTE> strip(static_cast<size_t>(width) * 3 * kJpegStripRows);
+    JpegOutput compressed{};
+    hr = CompressJpeg(bgr.Get(), width, height, image, strip.data(), &compressed);
+    if (SUCCEEDED(hr)) hr = WriteAll(output, compressed.data, compressed.capacity - compressed.base.free_in_buffer);
+    std::free(compressed.data);
+    return hr;
 }
 
 HRESULT EncodeGif(IWICImagingFactory* factory, const Image& image, IStream* output) {
@@ -249,6 +388,8 @@ HRESULT EncodeWebP(IWICImagingFactory* factory, const Image& image, IStream* out
     if (!WebPConfigPreset(&config, WEBP_PRESET_DEFAULT, kWebPQuality) || !WebPPictureInit(&picture)) {
         return E_UNEXPECTED;
     }
+    config.method = kWebPMethod;
+    if (!WebPValidateConfig(&config)) return E_UNEXPECTED;
     picture.width = static_cast<int>(width);
     picture.height = static_cast<int>(height);
 
@@ -317,6 +458,90 @@ HRESULT StreamBytes(IStream* stream, std::vector<BYTE>& bytes) {
     return hr;
 }
 
+// Owns a buffer returned by the Rust PNG library.
+struct RustPng {
+    std::uint8_t* data = nullptr;
+    size_t size = 0;
+    RustPng() = default;
+    RustPng(const RustPng&) = delete;
+    RustPng& operator=(const RustPng&) = delete;
+    ~RustPng() { freeview_png_free(data, size); }
+};
+
+HRESULT PngResult(int code) {
+    if (code == kPngOk) return S_OK;
+    return code == kPngInvalid ? E_INVALIDARG : E_FAIL;
+}
+
+HRESULT WritePngWithWic(IWICImagingFactory* factory, IWICBitmapSource* source, const Image& image,
+                        const FrameSettings& settings, std::vector<BYTE>& png) {
+    ComPtr<IStream> stream;
+    stream.Attach(SHCreateMemStream(nullptr, 0));
+    if (!stream) return E_OUTOFMEMORY;
+    HRESULT hr = WriteFrame(factory, source, image, settings, stream.Get());
+    if (SUCCEEDED(hr)) hr = StreamBytes(stream.Get(), png);
+    return hr;
+}
+
+// Re-encodes a PNG losslessly with oxipng.
+HRESULT OptimizePng(std::vector<BYTE>& png, bool keepRgba) {
+    RustPng optimized;
+    const HRESULT hr = PngResult(
+        freeview_png_optimize(png.data(), png.size(), keepRgba ? 1 : 0, &optimized.data, &optimized.size));
+    if (SUCCEEDED(hr)) png.assign(optimized.data, optimized.data + optimized.size);
+    return hr;
+}
+
+// More than 8 bits per channel (16-bit, float) cannot go through the 8-bit palette.
+bool HasHighBitDepth(IWICImagingFactory* factory, REFWICPixelFormatGUID format) {
+    ComPtr<IWICComponentInfo> info;
+    ComPtr<IWICPixelFormatInfo> pixelInfo;
+    UINT bits = 0;
+    UINT channels = 0;
+    if (FAILED(factory->CreateComponentInfo(format, &info)) || FAILED(info.As(&pixelInfo)) ||
+        FAILED(pixelInfo->GetBitsPerPixel(&bits)) || FAILED(pixelInfo->GetChannelCount(&channels))) {
+        return false;
+    }
+    // 32-bit BGR has 3 channels and padding, so only gray formats count at 9-32 bits.
+    return bits > 32 || (channels == 1 && bits > 8);
+}
+
+UINT PixelsPerMeter(double dpi) { return static_cast<UINT>(std::lround(dpi / 0.0254)); }
+
+HRESULT EncodePng(IWICImagingFactory* factory, const Image& image, IStream* output) {
+    WICPixelFormatGUID native{};
+    HRESULT hr = image.pixels->GetPixelFormat(&native);
+    if (FAILED(hr)) return hr;
+    if (HasHighBitDepth(factory, native)) {
+        // High bit depth is kept: WIC writes the PNG and oxipng only
+        // recompresses it losslessly.
+        FrameSettings settings{GUID_ContainerFormatPng, PreferredPixelFormat(factory, image, true)};
+        settings.embedProfile = true;
+        std::vector<BYTE> png;
+        hr = WritePngWithWic(factory, image.pixels.Get(), image, settings, png);
+        if (SUCCEEDED(hr)) hr = OptimizePng(png, false);
+        if (SUCCEEDED(hr)) hr = WriteAll(output, png.data(), png.size());
+        return hr;
+    }
+
+    UINT width = 0;
+    UINT height = 0;
+    ComPtr<IWICBitmapSource> rgba;
+    hr = image.pixels->GetSize(&width, &height);
+    if (SUCCEEDED(hr)) hr = ConvertPixels(factory, image.pixels.Get(), GUID_WICPixelFormat32bppRGBA, rgba);
+    if (FAILED(hr)) return hr;
+    std::vector<BYTE> pixels(static_cast<size_t>(width) * height * 4);
+    hr = rgba->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data());
+    if (FAILED(hr)) return hr;
+    rgba.Reset();
+    RustPng png;
+    hr = PngResult(freeview_png_compress(pixels.data(), width, height, 1, image.rgbProfile.data(),
+                                         image.rgbProfile.size(), PixelsPerMeter(image.dpiX),
+                                         PixelsPerMeter(image.dpiY), &png.data, &png.size));
+    if (SUCCEEDED(hr)) hr = WriteAll(output, png.data, png.size);
+    return hr;
+}
+
 // Renders one square icon entry: the image scaled to fit, centered on transparency.
 HRESULT RenderIconEntry(IWICImagingFactory* factory, IWICBitmap* source, UINT size, std::vector<BYTE>& png) {
     UINT width = 0;
@@ -341,22 +566,18 @@ HRESULT RenderIconEntry(IWICImagingFactory* factory, IWICBitmap* source, UINT si
     }
 
     ComPtr<IWICBitmap> entry;
-    ComPtr<IStream> stream;
     if (SUCCEEDED(hr)) {
         hr = factory->CreateBitmapFromMemory(size, size, GUID_WICPixelFormat32bppBGRA, stride,
                                              static_cast<UINT>(square.size()), square.data(), &entry);
     }
     if (SUCCEEDED(hr)) {
-        stream.Attach(SHCreateMemStream(nullptr, 0));
-        if (!stream) hr = E_OUTOFMEMORY;
-    }
-    if (SUCCEEDED(hr)) {
         Image entryImage;
         entryImage.dpiX = entryImage.dpiY = 96.0;
-        hr = WriteFrame(factory, entry.Get(), entryImage,
-                        FrameSettings{GUID_ContainerFormatPng, GUID_WICPixelFormat32bppBGRA}, stream.Get());
+        hr = WritePngWithWic(factory, entry.Get(), entryImage,
+                             FrameSettings{GUID_ContainerFormatPng, GUID_WICPixelFormat32bppBGRA}, png);
     }
-    if (SUCCEEDED(hr)) hr = StreamBytes(stream.Get(), png);
+    // Icon entries stay lossless 32-bit RGBA; only their PNG encoding is optimized.
+    if (SUCCEEDED(hr)) hr = OptimizePng(png, true);
     return hr;
 }
 
@@ -421,11 +642,7 @@ HRESULT EncodeIco(IWICImagingFactory* factory, const Image& image, IStream* outp
 
 HRESULT EncodeImage(IWICImagingFactory* factory, const Image& image, Format format, IStream* output) {
     switch (format) {
-        case Format::Png: {
-            FrameSettings settings{GUID_ContainerFormatPng, PreferredPixelFormat(factory, image, true)};
-            settings.embedProfile = true;
-            return WriteFrame(factory, image.pixels.Get(), image, settings, output);
-        }
+        case Format::Png: return EncodePng(factory, image, output);
         case Format::Tiff: {
             FrameSettings settings{GUID_ContainerFormatTiff, PreferredPixelFormat(factory, image, true)};
             settings.optionName = L"TiffCompressionMethod";

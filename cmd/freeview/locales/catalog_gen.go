@@ -33,6 +33,8 @@ func In(locale string) Messages { return Messages{lang: Catalog.Match(locale)} }
 // For returns the messages in the language the app shows under cx
 // (i18n.Language), their times as the user reads them; a binding that
 // says them follows both as they change.
+//
+//go:noinline
 func For(cx *core.Scope) Messages {
 	msgs := In(i18n.Language(cx))
 	msgs.hc = cx.Env().LocaleSettings().HourCycle
@@ -40,8 +42,8 @@ func For(cx *core.Scope) Messages {
 }
 
 // Parameters names the parameters of each message that has some, by
-// its method, for the TSX declarations of the messages
-// (tsx.RegisterMessages).
+// its method, for code that calls the messages by name, such as a
+// binding that declares them to another language.
 var Parameters = map[string][]string{
 	"LoadFailed":              {"name", "error_"},
 	"FolderEmpty":             {"name"},
@@ -716,1145 +718,49 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts(""+
-	"FreeView"+
-	"Image controls"+
-	"Capture details"+
-	"Drop an image, folder or archive here"+
-	"Or press Ctrl+O to open one, or P for preferences"+
-	"Open…"+
-	"Move to Recycle Bin?"+
-	"Delete"+
-	"Cancel"+
-	"Images inside an archive cannot be deleted"+
-	"Path copied"+
-	"Image copied"+
-	"Slideshow started"+
-	"Slideshow stopped"+
-	"Images and archives"+
-	"Do nothing"+
-	"Next image"+
-	"Previous image"+
-	"First image"+
-	"Last image"+
-	"Zoom in"+
-	"Zoom out"+
-	"Fit to window"+
-	"Original size"+
-	"Rotate left"+
-	"Rotate right"+
-	"Flip horizontally"+
-	"Flip vertically"+
-	"Full screen"+
-	"Leave full screen or close"+
-	"Close FreeView"+
-	"Minimize"+
-	"Open…"+
-	"Show in Explorer"+
-	"Delete"+
-	"Copy path"+
-	"Copy image"+
-	"Slideshow"+
-	"Show information"+
-	"Always on top"+
-	"Show title bar"+
-	"Show menu"+
-	"Preferences…"+
-	"Wheel up"+
-	"Wheel down"+
-	"Ctrl + wheel up"+
-	"Ctrl + wheel down"+
-	"Shift + wheel up"+
-	"Shift + wheel down"+
-	"Alt + wheel up"+
-	"Alt + wheel down"+
-	"Middle button"+
-	"Back side button"+
-	"Forward side button"+
-	"Left double-click"+
-	"Right click"+
-	"Preferences"+
-	"Search preferences"+
-	"Results"+
-	"Nothing matches"+
-	"Mouse"+
-	"Mouse buttons and wheel"+
-	"Keyboard"+
-	"Shortcuts"+
-	"Add"+
-	"Press a key…"+
-	"Viewing"+
-	"Display"+
-	"Browsing"+
-	"Fit"+
-	"Shrink large images"+
-	"Fit to window"+
-	"Original size"+
-	"Shrink large images: large images fit the window, small ones stay at original size"+
-	"Zoom step"+
-	"Show image information"+
-	"Image information position"+
-	"Choose a corner or drag the file name in the panel to save a custom position"+
-	"Top left"+
-	"Top right"+
-	"Bottom left"+
-	"Bottom right"+
-	"Custom"+
-	"Keep the window on top"+
-	"Show the title bar"+
-	"Show the full title when the mouse is at the top"+
-	"Works while the title bar is hidden"+
-	"Top title position"+
-	"Left"+
-	"Center"+
-	"Right"+
-	"Open at the last window size and position"+
-	"Sort by"+
-	"Name"+
-	"Date modified"+
-	"Size"+
-	"Descending order"+
-	"Loop at the first and last image"+
-	"Slideshow interval (seconds)"+
-	"Ask before deleting"+
-	"Restore defaults"+
-	"File"+
-	"View"+
-	"Go"+
-	"Image"+
-	"Animation"+
-	"Display"+
-	"Zoom"+
-	"Rotate and flip"+
-	"Back"+
-	"Maximize the window when it opens"+
-	"Allow several images open at once"+
-	"On: each image you open gets a new window; off: it shows in the open window"+
-	"About"+
-	"Development build, does not check for updates"+
-	"A lightweight image viewer for Windows with custom mouse and keyboard actions, archive browsing and animations"+
-	"Open repository"+
-	"Feedback"+
-	"Report a problem or make a suggestion on GitHub"+
-	"Report an issue"+
-	"Updates"+
-	"Automatic updates"+
-	"Off by default; when enabled, checks after startup at most once a day and asks before installing"+
-	"Check for updates"+
-	"Check now even when automatic updates are off; asks before downloading and installing"+
-	"Check now"+
-	"Release notes"+
-	"See what changed in each version and download it on GitHub"+
-	"Open"+
-	"Sources and licenses"+
-	"License"+
-	"Third-party software"+
-	"The open-source software FreeView uses and its licenses; THIRD_PARTY_NOTICES.txt is also in the install folder"+
-	"Icons"+
-	"Solar Icons by 480 Design, licensed under CC BY 4.0"+
-	"View"+
-	"Cannot open the link"+
-	"Install AV1 Video Extension from the Microsoft Store"+
-	"Install Raw Image Extension from the Microsoft Store"+
-	"Information"+
-	"Download and install it now? FreeView closes during the install and opens again when it is done"+
-	"Download and install"+
-	"Later"+
-	"FreeView is up to date"+
-	"Update failed"+
-	"OK"+
-	"Overview"+
-	"Thumbnail strip"+
-	"Rename"+
-	"Copy to folder"+
-	"Move to folder"+
-	"Open in external editor"+
-	"File properties"+
-	"Export live photo video"+
-	"Pause or play animation"+
-	"Previous animation frame"+
-	"Next animation frame"+
-	"Faster animation"+
-	"Slower animation"+
-	"Animation paused"+
-	"Animation playing"+
-	"The animation is too large to control frame by frame"+
-	"This image is not an animation"+
-	"Images inside an archive cannot be renamed or moved"+
-	"The name is empty"+
-	"The name cannot contain \\ / : * ? \" < > | and similar characters"+
-	"Windows reserves this name"+
-	"A file with this name exists"+
-	"Choose the external editor"+
-	"Choose the target folder"+
-	"This image has no live photo video"+
-	"The file does not exist or was moved"+
-	"This format is not supported"+
-	"Camera"+
-	"Lens"+
-	"Exposure"+
-	"Taken"+
-	"Location"+
-	"Software"+
-	"Comment"+
-	"AI prompt"+
-	"Copy full prompt"+
-	"Full prompt copied"+
-	"Live photo, its video can be exported"+
-	"Current image"+
-	"Live cache"+
-	"Image details"+
-	"Window totals"+
-	"Images cached"+
-	"Queued"+
-	"Reading"+
-	"Not cached"+
-	"Ready"+
-	"Preparing"+
-	"File cached"+
-	"Loading"+
-	"Loaded"+
-	"Cache hit"+
-	"Load failed"+
-	"Enhancements"+
-	"Overview"+
-	"When the image overflows the window, show all of it and the visible part at the bottom right; click or drag to move there"+
-	"Thumbnail strip"+
-	"Bottom toolbar"+
-	"Show navigation and zoom controls when the pointer pauses at the bottom edge"+
-	"Show the folder's thumbnails when the mouse is at the bottom of the window"+
-	"Bottom trigger height"+
-	"How close to the bottom edge the mouse shows the thumbnail strip and bottom toolbar; a larger value shows them sooner"+
-	"Smooth when shrinking"+
-	"Resample shrunk images once the view is still, so fine lines do not alias"+
-	"Color management"+
-	"Show images with Adobe RGB, Display P3 and other color profiles in the monitor's colors"+
-	"Click the window edges to move"+
-	"A click on the left or right side shows the previous or next image; on the top left or right corner it rotates"+
-	"Animation speed"+
-	"File commands"+
-	"External editor"+
-	"The program Open in external editor runs; asked for the first time when not set"+
-	"Folder to copy and move to"+
-	"Asked for each time when not set"+
-	"Not set"+
-	"Choose…"+
-	"Clear"+
-	"General"+
-	"Window behavior and startup options"+
-	"Display"+
-	"Zoom, image quality and information"+
-	"Browse"+
-	"Image order, navigation and playback"+
-	"Files"+
-	"Version, updates and open-source licenses"+
-	"Startup and window restoration"+
-	"Information and navigation"+
-	"Programs and folders"+
-	"Find settings and shortcuts across all categories"+
-	"Deletion confirmation, external editor and target folder"+
-	"Customize mouse buttons and wheel gestures"+
-	"Find and customize shortcuts by function"+
-	"Window"+
-	"Image display"+
-	"Mouse buttons"+
-	"Wheel"+
-	"Modifier keys and wheel"+
-	"Image navigation"+
-	"Zoom and transforms"+
-	"Window and interface"+
-	"File actions"+
-	"Animation and slideshow"+
-	"Restore all default settings?"+
-	"Custom mouse actions, shortcuts and other settings will be reset, window positions are kept"+
-	"Design files"+
-	"Preview design files in FreeView"+
-	"Preview AI, EPS, SVG and the first page of PDF; use embedded previews when PSD or PSB cannot be decoded"+
-	"Enable design file previews in Settings → Files to open this file"+
-	"Preview, dimensions refer to this preview"+
-	"Thumbnail and preview component"+
-	"Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView"+
-	"ai-psd-thumbnails is not installed"+
-	"Checking installed components…"+
-	"Applying changes or waiting for the installer…"+
-	"Install or choose formats…"+
-	"Uninstall…"+
-	"Current providers"+
-	"Windows may choose another installed provider; these registrations do not confirm that every file can be rendered"+
-	"File Explorer"+
-	"Format"+
-	"Thumbnail"+
-	"Preview pane"+
-	"Not registered"+
-	"Refresh status"+
-	"Thumbnail file icons"+
-	"Use the associated file icon for PSD, PSB and SVG only; Restore returns each format to its setting before FreeView changed it"+
-	"Enable “Display file icon on thumbnails” in Windows Folder Options first"+
-	"Restore"+
-	"Not installed"+
-	"Installed"+
-	"Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately; restart Explorer preview hosts if they cached its absence"+
-	"Install Ghostscript…"+
-	"Image format conversion"+
-	"Enabled · JPG, PNG, WebP, BMP, GIF, TIFF, ICO"+
-	"Off"+
-	"Registration needs repair, turn off and enable again"+
-	"Adds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed apps",
+var textsEn = i18n.NewTexts("FreeViewImage controlsCapture detailsDrop an image, folder or archive hereOr press Ctrl+O to open one, or P for preferencesOpen…Move to Recycle Bin?DeleteCancelImages inside an archive cannot be deletedPath copiedImage copiedSlideshow startedSlideshow stoppedImages and archivesDo nothingNext imagePrevious imageFirst imageLast imageZoom inZoom outFit to windowOriginal sizeRotate leftRotate rightFlip horizontallyFlip verticallyFull screenLeave full screen or closeClose FreeViewMinimizeOpen…Show in ExplorerDeleteCopy pathCopy imageSlideshowShow informationAlways on topShow title barShow menuPreferences…Wheel upWheel downCtrl + wheel upCtrl + wheel downShift + wheel upShift + wheel downAlt + wheel upAlt + wheel downMiddle buttonBack side buttonForward side buttonLeft double-clickRight clickPreferencesSearch preferencesResultsNothing matchesMouseMouse buttons and wheelKeyboardShortcutsAddPress a key…ViewingDisplayBrowsingFitShrink large imagesFit to windowOriginal sizeShrink large images: large images fit the window, small ones stay at original sizeZoom stepShow image informationImage information positionChoose a corner or drag the file name in the panel to save a custom positionTop leftTop rightBottom leftBottom rightCustomKeep the window on topShow the title barShow the full title when the mouse is at the topWorks while the title bar is hiddenTop title positionLeftCenterRightOpen at the last window size and positionSort byNameDate modifiedSizeDescending orderLoop at the first and last imageSlideshow interval (seconds)Ask before deletingRestore defaultsFileViewGoImageAnimationDisplayZoomRotate and flipBackMaximize the window when it opensAllow several images open at onceOn: each image you open gets a new window; off: it shows in the open windowAboutDevelopment build, does not check for updatesA lightweight image viewer for Windows with custom mouse and keyboard actions, archive browsing and animationsOpen repositoryFeedbackReport a problem or make a suggestion on GitHubReport an issueUpdatesAutomatic updatesOff by default; when enabled, checks after startup at most once a day and asks before installingCheck for updatesCheck now even when automatic updates are off; asks before downloading and installingCheck nowRelease notesSee what changed in each version and download it on GitHubOpenSources and licensesLicenseThird-party softwareThe open-source software FreeView uses and its licenses; THIRD_PARTY_NOTICES.txt is also in the install folderIconsSolar Icons by 480 Design, licensed under CC BY 4.0ViewCannot open the linkInstall AV1 Video Extension from the Microsoft StoreInstall Raw Image Extension from the Microsoft StoreInformationDownload and install it now? FreeView closes during the install and opens again when it is doneDownload and installLaterFreeView is up to dateUpdate failedOKOverviewThumbnail stripRenameCopy to folderMove to folderOpen in external editorFile propertiesExport live photo videoPause or play animationPrevious animation frameNext animation frameFaster animationSlower animationAnimation pausedAnimation playingThe animation is too large to control frame by frameThis image is not an animationImages inside an archive cannot be renamed or movedThe name is emptyThe name cannot contain \\ / : * ? \" < > | and similar charactersWindows reserves this nameA file with this name existsChoose the external editorChoose the target folderThis image has no live photo videoThe file does not exist or was movedThis format is not supportedCameraLensExposureTakenLocationSoftwareCommentAI promptCopy full promptFull prompt copiedLive photo, its video can be exportedCurrent imageLive cacheImage detailsWindow totalsImages cachedQueuedReadingNot cachedReadyPreparingFile cachedLoadingLoadedCache hitLoad failedEnhancementsOverviewWhen the image overflows the window, show all of it and the visible part at the bottom right; click or drag to move thereThumbnail stripBottom toolbarShow navigation and zoom controls when the pointer pauses at the bottom edgeShow the folder's thumbnails when the mouse is at the bottom of the windowBottom trigger heightHow close to the bottom edge the mouse shows the thumbnail strip and bottom toolbar; a larger value shows them soonerSmooth when shrinkingResample shrunk images once the view is still, so fine lines do not aliasColor managementShow images with Adobe RGB, Display P3 and other color profiles in the monitor's colorsClick the window edges to moveA click on the left or right side shows the previous or next image; on the top left or right corner it rotatesAnimation speedFile commandsExternal editorThe program Open in external editor runs; asked for the first time when not setFolder to copy and move toAsked for each time when not setNot setChoose…ClearGeneralWindow behavior and startup optionsDisplayZoom, image quality and informationBrowseImage order, navigation and playbackFilesVersion, updates and open-source licensesStartup and window restorationInformation and navigationPrograms and foldersFind settings and shortcuts across all categoriesDeletion confirmation, external editor and target folderCustomize mouse buttons and wheel gesturesFind and customize shortcuts by functionWindowImage displayMouse buttonsWheelModifier keys and wheelImage navigationZoom and transformsWindow and interfaceFile actionsAnimation and slideshowRestore all default settings?Custom mouse actions, shortcuts and other settings will be reset, window positions are keptDesign filesPreview design files in FreeViewPreview AI, EPS, SVG and the first page of PDF; use embedded previews when PSD or PSB cannot be decodedEnable design file previews in Settings → Files to open this filePreview, dimensions refer to this previewThumbnail and preview componentOptional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeViewai-psd-thumbnails is not installedChecking installed components…Applying changes or waiting for the installer…Install or choose formats…Uninstall…Current providersWindows may choose another installed provider; these registrations do not confirm that every file can be renderedFile ExplorerFormatThumbnailPreview paneNot registeredRefresh statusThumbnail file iconsUse the associated file icon for PSD, PSB and SVG only; Restore returns each format to its setting before FreeView changed itEnable “Display file icon on thumbnails” in Windows Folder Options firstRestoreNot installedInstalledOptional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately; restart Explorer preview hosts if they cached its absenceInstall Ghostscript…Image format conversionEnabled · JPG, PNG, WebP, BMP, GIF, TIFF, ICOOffRegistration needs repair, turn off and enable againAdds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed apps",
 	[]uint16{
-		8,
-		14,
-		15,
-		37,
-		49,
-		7,
-		20,
-		6,
-		6,
-		42,
-		11,
-		12,
-		17,
-		17,
-		19,
-		10,
-		10,
-		14,
-		11,
-		10,
-		7,
-		8,
-		13,
-		13,
-		11,
-		12,
-		17,
-		15,
-		11,
-		26,
-		14,
-		8,
-		7,
-		16,
-		6,
-		9,
-		10,
-		9,
-		16,
-		13,
-		14,
-		9,
-		14,
-		8,
-		10,
-		15,
-		17,
-		16,
-		18,
-		14,
-		16,
-		13,
-		16,
-		19,
-		17,
-		11,
-		11,
-		18,
-		7,
-		15,
-		5,
-		23,
-		8,
-		9,
-		3,
-		14,
-		7,
-		7,
-		8,
-		3,
-		19,
-		13,
-		13,
-		82,
-		9,
-		22,
-		26,
-		76,
-		8,
-		9,
-		11,
-		12,
-		6,
-		22,
-		18,
-		48,
-		35,
-		18,
-		4,
-		6,
-		5,
-		41,
-		7,
-		4,
-		13,
-		4,
-		16,
-		32,
-		28,
-		19,
-		16,
-		4,
-		4,
-		2,
-		5,
-		9,
-		7,
-		4,
-		15,
-		4,
-		33,
-		33,
-		75,
-		5,
-		45,
-		110,
-		15,
-		8,
-		47,
-		15,
-		7,
-		17,
-		96,
-		17,
-		85,
-		9,
-		13,
-		58,
-		4,
-		20,
-		7,
-		20,
-		110,
-		5,
-		51,
-		4,
-		20,
-		52,
-		52,
-		11,
-		95,
-		20,
-		5,
-		22,
-		13,
-		2,
-		8,
-		15,
-		6,
-		14,
-		14,
-		23,
-		15,
-		23,
-		23,
-		24,
-		20,
-		16,
-		16,
-		16,
-		17,
-		52,
-		30,
-		51,
-		17,
-		64,
-		26,
-		28,
-		26,
-		24,
-		34,
-		36,
-		28,
-		6,
-		4,
-		8,
-		5,
-		8,
-		8,
-		7,
-		9,
-		16,
-		18,
-		37,
-		13,
-		10,
-		13,
-		13,
-		13,
-		6,
-		7,
-		10,
-		5,
-		9,
-		11,
-		7,
-		6,
-		9,
-		11,
-		12,
-		8,
-		121,
-		15,
-		14,
-		76,
-		74,
-		21,
-		117,
-		21,
-		73,
-		16,
-		87,
-		30,
-		110,
-		15,
-		13,
-		15,
-		79,
-		26,
-		32,
-		7,
-		9,
-		5,
-		7,
-		35,
-		7,
-		35,
-		6,
-		36,
-		5,
-		41,
-		30,
-		26,
-		20,
-		49,
-		56,
-		42,
-		40,
-		6,
-		13,
-		13,
-		5,
-		23,
-		16,
-		19,
-		20,
-		12,
-		23,
-		29,
-		91,
-		12,
-		32,
-		103,
-		67,
-		41,
-		31,
-		283,
-		34,
-		32,
-		48,
-		28,
-		12,
-		17,
-		113,
-		13,
-		6,
-		9,
-		12,
-		14,
-		14,
-		20,
-		125,
-		76,
-		7,
-		13,
-		9,
-		207,
-		22,
-		23,
-		46,
-		3,
-		52,
-		349,
+		8, 14, 15, 37, 49, 7, 20, 6, 6, 42, 11, 12, 17, 17, 19, 10,
+		10, 14, 11, 10, 7, 8, 13, 13, 11, 12, 17, 15, 11, 26, 14, 8,
+		7, 16, 6, 9, 10, 9, 16, 13, 14, 9, 14, 8, 10, 15, 17, 16,
+		18, 14, 16, 13, 16, 19, 17, 11, 11, 18, 7, 15, 5, 23, 8, 9,
+		3, 14, 7, 7, 8, 3, 19, 13, 13, 82, 9, 22, 26, 76, 8, 9,
+		11, 12, 6, 22, 18, 48, 35, 18, 4, 6, 5, 41, 7, 4, 13, 4,
+		16, 32, 28, 19, 16, 4, 4, 2, 5, 9, 7, 4, 15, 4, 33, 33,
+		75, 5, 45, 110, 15, 8, 47, 15, 7, 17, 96, 17, 85, 9, 13, 58,
+		4, 20, 7, 20, 110, 5, 51, 4, 20, 52, 52, 11, 95, 20, 5, 22,
+		13, 2, 8, 15, 6, 14, 14, 23, 15, 23, 23, 24, 20, 16, 16, 16,
+		17, 52, 30, 51, 17, 64, 26, 28, 26, 24, 34, 36, 28, 6, 4, 8,
+		5, 8, 8, 7, 9, 16, 18, 37, 13, 10, 13, 13, 13, 6, 7, 10,
+		5, 9, 11, 7, 6, 9, 11, 12, 8, 121, 15, 14, 76, 74, 21, 117,
+		21, 73, 16, 87, 30, 110, 15, 13, 15, 79, 26, 32, 7, 9, 5, 7,
+		35, 7, 35, 6, 36, 5, 41, 30, 26, 20, 49, 56, 42, 40, 6, 13,
+		13, 5, 23, 16, 19, 20, 12, 23, 29, 91, 12, 32, 103, 67, 41, 31,
+		283, 34, 32, 48, 28, 12, 17, 113, 13, 6, 9, 12, 14, 14, 20, 125,
+		76, 7, 13, 9, 207, 22, 23, 46, 3, 52, 349,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts(""+
-	"FreeView"+
-	"看图操作"+
-	"拍摄信息"+
-	"将图片、文件夹或压缩包拖到这里"+
-	"也可以按 Ctrl+O 打开，按 P 打开设置"+
-	"打开…"+
-	"移到回收站？"+
-	"删除"+
-	"取消"+
-	"压缩包内的图片不能删除"+
-	"已复制路径"+
-	"已复制图片"+
-	"已开始幻灯片"+
-	"已停止幻灯片"+
-	"图片和压缩包"+
-	"无操作"+
-	"下一张"+
-	"上一张"+
-	"第一张"+
-	"最后一张"+
-	"放大"+
-	"缩小"+
-	"适应窗口"+
-	"原始大小"+
-	"向左旋转"+
-	"向右旋转"+
-	"水平翻转"+
-	"垂直翻转"+
-	"全屏"+
-	"退出全屏或关闭"+
-	"关闭 FreeView"+
-	"最小化"+
-	"打开…"+
-	"在资源管理器中显示"+
-	"删除"+
-	"复制路径"+
-	"复制图片"+
-	"幻灯片"+
-	"显示图片信息"+
-	"窗口置顶"+
-	"显示标题栏"+
-	"显示菜单"+
-	"设置…"+
-	"滚轮向上"+
-	"滚轮向下"+
-	"Ctrl + 滚轮向上"+
-	"Ctrl + 滚轮向下"+
-	"Shift + 滚轮向上"+
-	"Shift + 滚轮向下"+
-	"Alt + 滚轮向上"+
-	"Alt + 滚轮向下"+
-	"中键单击"+
-	"侧键（后退）"+
-	"侧键（前进）"+
-	"左键双击"+
-	"右键单击"+
-	"设置"+
-	"搜索设置"+
-	"搜索结果"+
-	"没有匹配项"+
-	"鼠标"+
-	"鼠标按键与滚轮"+
-	"键盘"+
-	"快捷键"+
-	"添加"+
-	"请按键…"+
-	"查看"+
-	"显示"+
-	"浏览"+
-	"缩放方式"+
-	"只缩小大图"+
-	"适应窗口"+
-	"原始大小"+
-	"只缩小大图：大图缩小到窗口内，小图保持原始大小"+
-	"缩放步长"+
-	"显示图片信息"+
-	"图片信息位置"+
-	"可选择窗口四角，也可在看图时拖动面板顶部的文件名，松开后保存位置"+
-	"左上角"+
-	"右上角"+
-	"左下角"+
-	"右下角"+
-	"自定义位置"+
-	"窗口置顶"+
-	"显示标题栏"+
-	"鼠标移到顶部时显示完整标题"+
-	"隐藏标题栏时生效"+
-	"顶部标题位置"+
-	"左侧"+
-	"居中"+
-	"右侧"+
-	"打开时恢复上次的窗口大小和位置"+
-	"排序方式"+
-	"名称"+
-	"修改日期"+
-	"大小"+
-	"降序"+
-	"在首张和末张之间循环"+
-	"幻灯片间隔（秒）"+
-	"删除前确认"+
-	"恢复默认"+
-	"文件"+
-	"查看"+
-	"浏览"+
-	"图像"+
-	"动图"+
-	"显示"+
-	"缩放"+
-	"旋转和翻转"+
-	"返回"+
-	"打开时最大化窗口"+
-	"允许同时打开多张图片"+
-	"开启后每次打开图片都使用新窗口；关闭时在已打开的窗口中显示"+
-	"关于"+
-	"开发版，不检查更新"+
-	"轻量的 Windows 看图软件，鼠标和键盘操作都能自定义，也能直接浏览压缩包和播放动图"+
-	"打开仓库"+
-	"问题反馈"+
-	"在 GitHub 上报告问题或提出建议"+
-	"反馈问题"+
-	"软件更新"+
-	"自动更新"+
-	"默认关闭，开启后在启动时检查，每天最多一次；安装前会询问"+
-	"检查更新"+
-	"关闭自动更新时也可立即检查；下载安装前会询问"+
-	"立即检查"+
-	"更新日志"+
-	"在 GitHub 上查看各版本的变化和下载"+
-	"打开"+
-	"来源与许可"+
-	"许可"+
-	"第三方组件"+
-	"使用的开源组件及其许可；安装目录中也有 THIRD_PARTY_NOTICES.txt"+
-	"图标"+
-	"Solar Icons，作者 480 Design，按 CC BY 4.0 许可使用"+
-	"查看"+
-	"无法打开链接"+
-	"需要从 Microsoft Store 安装“AV1 视频扩展”"+
-	"需要从 Microsoft Store 安装“Raw 图像扩展”"+
-	"基本信息"+
-	"现在下载并安装吗？安装时 FreeView 会关闭，装好后自动重新打开"+
-	"下载并安装"+
-	"以后再说"+
-	"已是最新版本"+
-	"更新失败"+
-	"确定"+
-	"鸟瞰图"+
-	"底部缩略图带"+
-	"重命名"+
-	"复制到文件夹"+
-	"移动到文件夹"+
-	"用外部编辑器打开"+
-	"文件属性"+
-	"导出实况照片视频"+
-	"动图暂停或播放"+
-	"动图上一帧"+
-	"动图下一帧"+
-	"动图加速"+
-	"动图减速"+
-	"动图已暂停"+
-	"动图继续播放"+
-	"动图太大，无法逐帧控制"+
-	"当前图片不是动图"+
-	"压缩包内的图片不能改名或移动"+
-	"文件名不能为空"+
-	"文件名不能包含 \\ / : * ? \" < > | 等字符"+
-	"这是 Windows 保留的名称"+
-	"已有同名文件"+
-	"选择外部编辑器"+
-	"选择目标文件夹"+
-	"这张图片没有实况视频"+
-	"文件不存在或已被移走"+
-	"不支持这种格式"+
-	"相机"+
-	"镜头"+
-	"拍摄参数"+
-	"拍摄时间"+
-	"位置"+
-	"软件"+
-	"注释"+
-	"AI 提示词"+
-	"复制完整提示词"+
-	"已复制完整提示词"+
-	"实况照片，可导出视频"+
-	"当前图片"+
-	"实时缓存"+
-	"图片属性"+
-	"窗口累计"+
-	"已缓存"+
-	"排队中"+
-	"读取中"+
-	"未缓存"+
-	"已就绪"+
-	"解码中"+
-	"文件已缓存"+
-	"载入中"+
-	"已载入"+
-	"缓存命中"+
-	"载入失败"+
-	"增强"+
-	"鸟瞰图"+
-	"图片超出窗口时在右下角显示整张图和当前区域，可点击或拖动定位"+
-	"底部缩略图带"+
-	"底部工具条"+
-	"鼠标在窗口底边停留时显示翻页和缩放按钮"+
-	"鼠标移到窗口底部时显示同一文件夹的缩略图"+
-	"底部触发高度"+
-	"鼠标离窗口底边多近时显示缩略图带和底部工具条，数值越大越早出现"+
-	"缩小时平滑显示"+
-	"缩小显示的图片停稳后重新采样，细线不起锯齿"+
-	"色彩管理"+
-	"带有 Adobe RGB、Display P3 等色彩配置的图片按显示器颜色显示"+
-	"点击窗口边缘切换图片"+
-	"单击左右两侧切换上一张和下一张，单击左上角和右上角旋转"+
-	"动图播放速度"+
-	"文件操作"+
-	"外部编辑器"+
-	"“用外部编辑器打开”使用的程序；未设置时第一次使用会询问"+
-	"复制和移动的目标文件夹"+
-	"未设置时每次都询问"+
-	"未设置"+
-	"选择…"+
-	"清除"+
-	"常规"+
-	"窗口行为与启动选项"+
-	"显示"+
-	"缩放、画质与图片信息"+
-	"浏览"+
-	"图片顺序、翻页与播放"+
-	"文件"+
-	"版本、更新与开源许可"+
-	"启动与窗口恢复"+
-	"图片信息与定位"+
-	"程序与文件夹"+
-	"在所有分类中查找设置和快捷键"+
-	"删除确认、外部编辑器与目标文件夹"+
-	"自定义鼠标按键与滚轮操作"+
-	"按功能查找和自定义快捷键"+
-	"窗口"+
-	"图片显示"+
-	"鼠标按键"+
-	"普通滚轮"+
-	"组合键与滚轮"+
-	"图片导航"+
-	"缩放与图像"+
-	"窗口与界面"+
-	"文件操作"+
-	"动图与幻灯片"+
-	"恢复所有默认设置？"+
-	"自定义的鼠标操作、快捷键和其他设置都将恢复默认，窗口位置不受影响"+
-	"设计文件"+
-	"在 FreeView 中预览设计文件"+
-	"预览 AI、EPS、SVG 和 PDF 首页；PSD 或 PSB 无法解码时尝试内嵌预览"+
-	"请在设置 → 文件中开启设计文件预览后打开此文件"+
-	"预览，尺寸为预览图尺寸"+
-	"缩略图与预览组件"+
-	"可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理"+
-	"尚未安装 ai-psd-thumbnails"+
-	"正在检查已安装组件…"+
-	"正在应用更改或等待安装器完成…"+
-	"安装或选择格式…"+
-	"卸载…"+
-	"当前提供程序"+
-	"Windows 可能使用其他已安装程序；这里显示当前关联，不代表每个文件都能正常显示"+
-	"资源管理器"+
-	"格式"+
-	"缩略图"+
-	"预览窗格"+
-	"未注册"+
-	"刷新状态"+
-	"缩略图角标"+
-	"仅为 PSD、PSB、SVG 使用关联的文件图标；恢复按钮还原 FreeView 修改前的设置"+
-	"请先在 Windows 文件夹选项中开启“在缩略图上显示文件图标”"+
-	"恢复"+
-	"未安装"+
-	"已安装"+
-	"用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载；安装后资源管理器若仍不显示，需要重新打开预览进程"+
-	"安装 Ghostscript…"+
-	"图片格式转换"+
-	"已启用 · JPG、PNG、WebP、BMP、GIF、TIFF、ICO"+
-	"已关闭"+
-	"注册异常，请关闭后重新启用"+
-	"在 Windows 11 右键菜单添加 FreeView 格式转换，转换结果保存在原目录，不覆盖已有文件；动图只取首帧，多页 TIFF 只取第一页；启用此测试组件需要管理员确认，卸载 FreeView 不会移除此独立组件，请关闭开关或在 Windows 已安装的应用中卸载",
+var textsZhHans = i18n.NewTexts("FreeView看图操作拍摄信息将图片、文件夹或压缩包拖到这里也可以按 Ctrl+O 打开，按 P 打开设置打开…移到回收站？删除取消压缩包内的图片不能删除已复制路径已复制图片已开始幻灯片已停止幻灯片图片和压缩包无操作下一张上一张第一张最后一张放大缩小适应窗口原始大小向左旋转向右旋转水平翻转垂直翻转全屏退出全屏或关闭关闭 FreeView最小化打开…在资源管理器中显示删除复制路径复制图片幻灯片显示图片信息窗口置顶显示标题栏显示菜单设置…滚轮向上滚轮向下Ctrl + 滚轮向上Ctrl + 滚轮向下Shift + 滚轮向上Shift + 滚轮向下Alt + 滚轮向上Alt + 滚轮向下中键单击侧键（后退）侧键（前进）左键双击右键单击设置搜索设置搜索结果没有匹配项鼠标鼠标按键与滚轮键盘快捷键添加请按键…查看显示浏览缩放方式只缩小大图适应窗口原始大小只缩小大图：大图缩小到窗口内，小图保持原始大小缩放步长显示图片信息图片信息位置可选择窗口四角，也可在看图时拖动面板顶部的文件名，松开后保存位置左上角右上角左下角右下角自定义位置窗口置顶显示标题栏鼠标移到顶部时显示完整标题隐藏标题栏时生效顶部标题位置左侧居中右侧打开时恢复上次的窗口大小和位置排序方式名称修改日期大小降序在首张和末张之间循环幻灯片间隔（秒）删除前确认恢复默认文件查看浏览图像动图显示缩放旋转和翻转返回打开时最大化窗口允许同时打开多张图片开启后每次打开图片都使用新窗口；关闭时在已打开的窗口中显示关于开发版，不检查更新轻量的 Windows 看图软件，鼠标和键盘操作都能自定义，也能直接浏览压缩包和播放动图打开仓库问题反馈在 GitHub 上报告问题或提出建议反馈问题软件更新自动更新默认关闭，开启后在启动时检查，每天最多一次；安装前会询问检查更新关闭自动更新时也可立即检查；下载安装前会询问立即检查更新日志在 GitHub 上查看各版本的变化和下载打开来源与许可许可第三方组件使用的开源组件及其许可；安装目录中也有 THIRD_PARTY_NOTICES.txt图标Solar Icons，作者 480 Design，按 CC BY 4.0 许可使用查看无法打开链接需要从 Microsoft Store 安装“AV1 视频扩展”需要从 Microsoft Store 安装“Raw 图像扩展”基本信息现在下载并安装吗？安装时 FreeView 会关闭，装好后自动重新打开下载并安装以后再说已是最新版本更新失败确定鸟瞰图底部缩略图带重命名复制到文件夹移动到文件夹用外部编辑器打开文件属性导出实况照片视频动图暂停或播放动图上一帧动图下一帧动图加速动图减速动图已暂停动图继续播放动图太大，无法逐帧控制当前图片不是动图压缩包内的图片不能改名或移动文件名不能为空文件名不能包含 \\ / : * ? \" < > | 等字符这是 Windows 保留的名称已有同名文件选择外部编辑器选择目标文件夹这张图片没有实况视频文件不存在或已被移走不支持这种格式相机镜头拍摄参数拍摄时间位置软件注释AI 提示词复制完整提示词已复制完整提示词实况照片，可导出视频当前图片实时缓存图片属性窗口累计已缓存排队中读取中未缓存已就绪解码中文件已缓存载入中已载入缓存命中载入失败增强鸟瞰图图片超出窗口时在右下角显示整张图和当前区域，可点击或拖动定位底部缩略图带底部工具条鼠标在窗口底边停留时显示翻页和缩放按钮鼠标移到窗口底部时显示同一文件夹的缩略图底部触发高度鼠标离窗口底边多近时显示缩略图带和底部工具条，数值越大越早出现缩小时平滑显示缩小显示的图片停稳后重新采样，细线不起锯齿色彩管理带有 Adobe RGB、Display P3 等色彩配置的图片按显示器颜色显示点击窗口边缘切换图片单击左右两侧切换上一张和下一张，单击左上角和右上角旋转动图播放速度文件操作外部编辑器“用外部编辑器打开”使用的程序；未设置时第一次使用会询问复制和移动的目标文件夹未设置时每次都询问未设置选择…清除常规窗口行为与启动选项显示缩放、画质与图片信息浏览图片顺序、翻页与播放文件版本、更新与开源许可启动与窗口恢复图片信息与定位程序与文件夹在所有分类中查找设置和快捷键删除确认、外部编辑器与目标文件夹自定义鼠标按键与滚轮操作按功能查找和自定义快捷键窗口图片显示鼠标按键普通滚轮组合键与滚轮图片导航缩放与图像窗口与界面文件操作动图与幻灯片恢复所有默认设置？自定义的鼠标操作、快捷键和其他设置都将恢复默认，窗口位置不受影响设计文件在 FreeView 中预览设计文件预览 AI、EPS、SVG 和 PDF 首页；PSD 或 PSB 无法解码时尝试内嵌预览请在设置 → 文件中开启设计文件预览后打开此文件预览，尺寸为预览图尺寸缩略图与预览组件可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理尚未安装 ai-psd-thumbnails正在检查已安装组件…正在应用更改或等待安装器完成…安装或选择格式…卸载…当前提供程序Windows 可能使用其他已安装程序；这里显示当前关联，不代表每个文件都能正常显示资源管理器格式缩略图预览窗格未注册刷新状态缩略图角标仅为 PSD、PSB、SVG 使用关联的文件图标；恢复按钮还原 FreeView 修改前的设置请先在 Windows 文件夹选项中开启“在缩略图上显示文件图标”恢复未安装已安装用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载；安装后资源管理器若仍不显示，需要重新打开预览进程安装 Ghostscript…图片格式转换已启用 · JPG、PNG、WebP、BMP、GIF、TIFF、ICO已关闭注册异常，请关闭后重新启用在 Windows 11 右键菜单添加 FreeView 格式转换，转换结果保存在原目录，不覆盖已有文件；动图只取首帧，多页 TIFF 只取第一页；启用此测试组件需要管理员确认，卸载 FreeView 不会移除此独立组件，请关闭开关或在 Windows 已安装的应用中卸载",
 	[]uint16{
-		8,
-		12,
-		12,
-		45,
-		47,
-		9,
-		18,
-		6,
-		6,
-		33,
-		15,
-		15,
-		18,
-		18,
-		18,
-		9,
-		9,
-		9,
-		9,
-		12,
-		6,
-		6,
-		12,
-		12,
-		12,
-		12,
-		12,
-		12,
-		6,
-		21,
-		15,
-		9,
-		9,
-		27,
-		6,
-		12,
-		12,
-		9,
-		18,
-		12,
-		15,
-		12,
-		9,
-		12,
-		12,
-		19,
-		19,
-		20,
-		20,
-		18,
-		18,
-		12,
-		18,
-		18,
-		12,
-		12,
-		6,
-		12,
-		12,
-		15,
-		6,
-		21,
-		6,
-		9,
-		6,
-		12,
-		6,
-		6,
-		6,
-		12,
-		15,
-		12,
-		12,
-		69,
-		12,
-		18,
-		18,
-		96,
-		9,
-		9,
-		9,
-		9,
-		15,
-		12,
-		15,
-		39,
-		24,
-		18,
-		6,
-		6,
-		6,
-		45,
-		12,
-		6,
-		12,
-		6,
-		6,
-		30,
-		24,
-		15,
-		12,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		15,
-		6,
-		24,
-		30,
-		87,
-		6,
-		27,
-		114,
-		12,
-		12,
-		41,
-		12,
-		12,
-		12,
-		84,
-		12,
-		66,
-		12,
-		12,
-		47,
-		6,
-		15,
-		6,
-		15,
-		81,
-		6,
-		60,
-		6,
-		18,
-		54,
-		54,
-		12,
-		85,
-		15,
-		12,
-		18,
-		12,
-		6,
-		9,
-		18,
-		9,
-		18,
-		18,
-		24,
-		12,
-		24,
-		21,
-		15,
-		15,
-		12,
-		12,
-		15,
-		18,
-		33,
-		24,
-		42,
-		21,
-		49,
-		30,
-		18,
-		21,
-		21,
-		30,
-		30,
-		21,
-		6,
-		6,
-		12,
-		12,
-		6,
-		6,
-		6,
-		12,
-		21,
-		24,
-		30,
-		12,
-		12,
-		12,
-		12,
-		9,
-		9,
-		9,
-		9,
-		9,
-		9,
-		15,
-		9,
-		9,
-		12,
-		12,
-		6,
-		9,
-		90,
-		18,
-		15,
-		57,
-		60,
-		18,
-		93,
-		21,
-		63,
-		12,
-		78,
-		30,
-		81,
-		18,
-		12,
-		15,
-		84,
-		33,
-		27,
-		9,
-		9,
-		6,
-		6,
-		27,
-		6,
-		30,
-		6,
-		30,
-		6,
-		30,
-		21,
-		21,
-		18,
-		42,
-		48,
-		36,
-		36,
-		6,
-		12,
-		12,
-		12,
-		18,
-		12,
-		15,
-		15,
-		12,
-		18,
-		27,
-		96,
-		12,
-		34,
-		84,
-		68,
-		33,
-		24,
-		241,
-		30,
-		30,
-		45,
-		24,
-		9,
-		18,
-		110,
-		15,
-		6,
-		9,
-		12,
-		9,
-		12,
-		15,
-		99,
-		81,
-		6,
-		9,
-		9,
-		182,
-		21,
-		18,
-		54,
-		9,
-		39,
-		314,
+		8, 12, 12, 45, 47, 9, 18, 6, 6, 33, 15, 15, 18, 18, 18, 9,
+		9, 9, 9, 12, 6, 6, 12, 12, 12, 12, 12, 12, 6, 21, 15, 9,
+		9, 27, 6, 12, 12, 9, 18, 12, 15, 12, 9, 12, 12, 19, 19, 20,
+		20, 18, 18, 12, 18, 18, 12, 12, 6, 12, 12, 15, 6, 21, 6, 9,
+		6, 12, 6, 6, 6, 12, 15, 12, 12, 69, 12, 18, 18, 96, 9, 9,
+		9, 9, 15, 12, 15, 39, 24, 18, 6, 6, 6, 45, 12, 6, 12, 6,
+		6, 30, 24, 15, 12, 6, 6, 6, 6, 6, 6, 6, 15, 6, 24, 30,
+		87, 6, 27, 114, 12, 12, 41, 12, 12, 12, 84, 12, 66, 12, 12, 47,
+		6, 15, 6, 15, 81, 6, 60, 6, 18, 54, 54, 12, 85, 15, 12, 18,
+		12, 6, 9, 18, 9, 18, 18, 24, 12, 24, 21, 15, 15, 12, 12, 15,
+		18, 33, 24, 42, 21, 49, 30, 18, 21, 21, 30, 30, 21, 6, 6, 12,
+		12, 6, 6, 6, 12, 21, 24, 30, 12, 12, 12, 12, 9, 9, 9, 9,
+		9, 9, 15, 9, 9, 12, 12, 6, 9, 90, 18, 15, 57, 60, 18, 93,
+		21, 63, 12, 78, 30, 81, 18, 12, 15, 84, 33, 27, 9, 9, 6, 6,
+		27, 6, 30, 6, 30, 6, 30, 21, 21, 18, 42, 48, 36, 36, 6, 12,
+		12, 12, 18, 12, 15, 15, 12, 18, 27, 96, 12, 34, 84, 68, 33, 24,
+		241, 30, 30, 45, 24, 9, 18, 110, 15, 6, 9, 12, 9, 12, 15, 99,
+		81, 6, 9, 9, 182, 21, 18, 54, 9, 39, 314,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1875,6 +781,8 @@ var suppliedTexts = map[string]*[numTexts]string{}
 
 // text says the message without arguments at i in the language of msgs,
 // else of the languages it falls back to, else of the source.
+//
+//go:noinline
 func (msgs Messages) text(i int) string {
 	if i18n.IsPseudo(msgs.lang) {
 		return i18n.Pseudo(msgs.lang, textsEn.At(i))
@@ -1892,6 +800,14 @@ func (msgs Messages) text(i int) string {
 			}
 		}
 	}
+}
+
+// textFor says the message without arguments at i in the language the app
+// shows under cx.
+//
+//go:noinline
+func textFor(cx *core.Scope, i int) string {
+	return In(i18n.Language(cx)).text(i)
 }
 
 // Supply adds the messages t has in lang to the catalog, over its own.
@@ -2052,42 +968,42 @@ func (msgs Messages) arg(s string) string {
 
 // AppName says "FreeView"
 // in the language the app shows under cx.
-func AppName(cx *core.Scope) string { return For(cx).AppName() }
+func AppName(cx *core.Scope) string { return textFor(cx, textAppName) }
 
 // AppName is the package's AppName in the language of msgs.
 func (msgs Messages) AppName() string { return msgs.text(textAppName) }
 
 // ViewTools says "Image controls"
 // in the language the app shows under cx.
-func ViewTools(cx *core.Scope) string { return For(cx).ViewTools() }
+func ViewTools(cx *core.Scope) string { return textFor(cx, textViewTools) }
 
 // ViewTools is the package's ViewTools in the language of msgs.
 func (msgs Messages) ViewTools() string { return msgs.text(textViewTools) }
 
 // InfoCapture says "Capture details"
 // in the language the app shows under cx.
-func InfoCapture(cx *core.Scope) string { return For(cx).InfoCapture() }
+func InfoCapture(cx *core.Scope) string { return textFor(cx, textInfoCapture) }
 
 // InfoCapture is the package's InfoCapture in the language of msgs.
 func (msgs Messages) InfoCapture() string { return msgs.text(textInfoCapture) }
 
 // EmptyTitle says "Drop an image, folder or archive here"
 // in the language the app shows under cx.
-func EmptyTitle(cx *core.Scope) string { return For(cx).EmptyTitle() }
+func EmptyTitle(cx *core.Scope) string { return textFor(cx, textEmptyTitle) }
 
 // EmptyTitle is the package's EmptyTitle in the language of msgs.
 func (msgs Messages) EmptyTitle() string { return msgs.text(textEmptyTitle) }
 
 // EmptyHint says "Or press Ctrl+O to open one, or P for preferences"
 // in the language the app shows under cx.
-func EmptyHint(cx *core.Scope) string { return For(cx).EmptyHint() }
+func EmptyHint(cx *core.Scope) string { return textFor(cx, textEmptyHint) }
 
 // EmptyHint is the package's EmptyHint in the language of msgs.
 func (msgs Messages) EmptyHint() string { return msgs.text(textEmptyHint) }
 
 // OpenButton says "Open…"
 // in the language the app shows under cx.
-func OpenButton(cx *core.Scope) string { return For(cx).OpenButton() }
+func OpenButton(cx *core.Scope) string { return textFor(cx, textOpenButton) }
 
 // OpenButton is the package's OpenButton in the language of msgs.
 func (msgs Messages) OpenButton() string { return msgs.text(textOpenButton) }
@@ -2164,7 +1080,7 @@ func (msgs Messages) OpenFailed(name string, error_ string) string {
 
 // DeleteTitle says "Move to Recycle Bin?"
 // in the language the app shows under cx.
-func DeleteTitle(cx *core.Scope) string { return For(cx).DeleteTitle() }
+func DeleteTitle(cx *core.Scope) string { return textFor(cx, textDeleteTitle) }
 
 // DeleteTitle is the package's DeleteTitle in the language of msgs.
 func (msgs Messages) DeleteTitle() string { return msgs.text(textDeleteTitle) }
@@ -2193,14 +1109,14 @@ func (msgs Messages) DeleteMessage(name string) string {
 
 // DeleteConfirm says "Delete"
 // in the language the app shows under cx.
-func DeleteConfirm(cx *core.Scope) string { return For(cx).DeleteConfirm() }
+func DeleteConfirm(cx *core.Scope) string { return textFor(cx, textDeleteConfirm) }
 
 // DeleteConfirm is the package's DeleteConfirm in the language of msgs.
 func (msgs Messages) DeleteConfirm() string { return msgs.text(textDeleteConfirm) }
 
 // Cancel says "Cancel"
 // in the language the app shows under cx.
-func Cancel(cx *core.Scope) string { return For(cx).Cancel() }
+func Cancel(cx *core.Scope) string { return textFor(cx, textCancel) }
 
 // Cancel is the package's Cancel in the language of msgs.
 func (msgs Messages) Cancel() string { return msgs.text(textCancel) }
@@ -2231,42 +1147,42 @@ func (msgs Messages) DeleteFailed(name string, error_ string) string {
 
 // ArchiveReadOnly says "Images inside an archive cannot be deleted"
 // in the language the app shows under cx.
-func ArchiveReadOnly(cx *core.Scope) string { return For(cx).ArchiveReadOnly() }
+func ArchiveReadOnly(cx *core.Scope) string { return textFor(cx, textArchiveReadOnly) }
 
 // ArchiveReadOnly is the package's ArchiveReadOnly in the language of msgs.
 func (msgs Messages) ArchiveReadOnly() string { return msgs.text(textArchiveReadOnly) }
 
 // CopiedPath says "Path copied"
 // in the language the app shows under cx.
-func CopiedPath(cx *core.Scope) string { return For(cx).CopiedPath() }
+func CopiedPath(cx *core.Scope) string { return textFor(cx, textCopiedPath) }
 
 // CopiedPath is the package's CopiedPath in the language of msgs.
 func (msgs Messages) CopiedPath() string { return msgs.text(textCopiedPath) }
 
 // CopiedImage says "Image copied"
 // in the language the app shows under cx.
-func CopiedImage(cx *core.Scope) string { return For(cx).CopiedImage() }
+func CopiedImage(cx *core.Scope) string { return textFor(cx, textCopiedImage) }
 
 // CopiedImage is the package's CopiedImage in the language of msgs.
 func (msgs Messages) CopiedImage() string { return msgs.text(textCopiedImage) }
 
 // SlideshowOn says "Slideshow started"
 // in the language the app shows under cx.
-func SlideshowOn(cx *core.Scope) string { return For(cx).SlideshowOn() }
+func SlideshowOn(cx *core.Scope) string { return textFor(cx, textSlideshowOn) }
 
 // SlideshowOn is the package's SlideshowOn in the language of msgs.
 func (msgs Messages) SlideshowOn() string { return msgs.text(textSlideshowOn) }
 
 // SlideshowOff says "Slideshow stopped"
 // in the language the app shows under cx.
-func SlideshowOff(cx *core.Scope) string { return For(cx).SlideshowOff() }
+func SlideshowOff(cx *core.Scope) string { return textFor(cx, textSlideshowOff) }
 
 // SlideshowOff is the package's SlideshowOff in the language of msgs.
 func (msgs Messages) SlideshowOff() string { return msgs.text(textSlideshowOff) }
 
 // PickImages says "Images and archives"
 // in the language the app shows under cx.
-func PickImages(cx *core.Scope) string { return For(cx).PickImages() }
+func PickImages(cx *core.Scope) string { return textFor(cx, textPickImages) }
 
 // PickImages is the package's PickImages in the language of msgs.
 func (msgs Messages) PickImages() string { return msgs.text(textPickImages) }
@@ -2341,350 +1257,350 @@ func (msgs Messages) Title(name string, position string) string {
 
 // ActionNone says "Do nothing"
 // in the language the app shows under cx.
-func ActionNone(cx *core.Scope) string { return For(cx).ActionNone() }
+func ActionNone(cx *core.Scope) string { return textFor(cx, textActionNone) }
 
 // ActionNone is the package's ActionNone in the language of msgs.
 func (msgs Messages) ActionNone() string { return msgs.text(textActionNone) }
 
 // ActionNext says "Next image"
 // in the language the app shows under cx.
-func ActionNext(cx *core.Scope) string { return For(cx).ActionNext() }
+func ActionNext(cx *core.Scope) string { return textFor(cx, textActionNext) }
 
 // ActionNext is the package's ActionNext in the language of msgs.
 func (msgs Messages) ActionNext() string { return msgs.text(textActionNext) }
 
 // ActionPrevious says "Previous image"
 // in the language the app shows under cx.
-func ActionPrevious(cx *core.Scope) string { return For(cx).ActionPrevious() }
+func ActionPrevious(cx *core.Scope) string { return textFor(cx, textActionPrevious) }
 
 // ActionPrevious is the package's ActionPrevious in the language of msgs.
 func (msgs Messages) ActionPrevious() string { return msgs.text(textActionPrevious) }
 
 // ActionFirst says "First image"
 // in the language the app shows under cx.
-func ActionFirst(cx *core.Scope) string { return For(cx).ActionFirst() }
+func ActionFirst(cx *core.Scope) string { return textFor(cx, textActionFirst) }
 
 // ActionFirst is the package's ActionFirst in the language of msgs.
 func (msgs Messages) ActionFirst() string { return msgs.text(textActionFirst) }
 
 // ActionLast says "Last image"
 // in the language the app shows under cx.
-func ActionLast(cx *core.Scope) string { return For(cx).ActionLast() }
+func ActionLast(cx *core.Scope) string { return textFor(cx, textActionLast) }
 
 // ActionLast is the package's ActionLast in the language of msgs.
 func (msgs Messages) ActionLast() string { return msgs.text(textActionLast) }
 
 // ActionZoomIn says "Zoom in"
 // in the language the app shows under cx.
-func ActionZoomIn(cx *core.Scope) string { return For(cx).ActionZoomIn() }
+func ActionZoomIn(cx *core.Scope) string { return textFor(cx, textActionZoomIn) }
 
 // ActionZoomIn is the package's ActionZoomIn in the language of msgs.
 func (msgs Messages) ActionZoomIn() string { return msgs.text(textActionZoomIn) }
 
 // ActionZoomOut says "Zoom out"
 // in the language the app shows under cx.
-func ActionZoomOut(cx *core.Scope) string { return For(cx).ActionZoomOut() }
+func ActionZoomOut(cx *core.Scope) string { return textFor(cx, textActionZoomOut) }
 
 // ActionZoomOut is the package's ActionZoomOut in the language of msgs.
 func (msgs Messages) ActionZoomOut() string { return msgs.text(textActionZoomOut) }
 
 // ActionZoomFit says "Fit to window"
 // in the language the app shows under cx.
-func ActionZoomFit(cx *core.Scope) string { return For(cx).ActionZoomFit() }
+func ActionZoomFit(cx *core.Scope) string { return textFor(cx, textActionZoomFit) }
 
 // ActionZoomFit is the package's ActionZoomFit in the language of msgs.
 func (msgs Messages) ActionZoomFit() string { return msgs.text(textActionZoomFit) }
 
 // ActionZoomOriginal says "Original size"
 // in the language the app shows under cx.
-func ActionZoomOriginal(cx *core.Scope) string { return For(cx).ActionZoomOriginal() }
+func ActionZoomOriginal(cx *core.Scope) string { return textFor(cx, textActionZoomOriginal) }
 
 // ActionZoomOriginal is the package's ActionZoomOriginal in the language of msgs.
 func (msgs Messages) ActionZoomOriginal() string { return msgs.text(textActionZoomOriginal) }
 
 // ActionRotateLeft says "Rotate left"
 // in the language the app shows under cx.
-func ActionRotateLeft(cx *core.Scope) string { return For(cx).ActionRotateLeft() }
+func ActionRotateLeft(cx *core.Scope) string { return textFor(cx, textActionRotateLeft) }
 
 // ActionRotateLeft is the package's ActionRotateLeft in the language of msgs.
 func (msgs Messages) ActionRotateLeft() string { return msgs.text(textActionRotateLeft) }
 
 // ActionRotateRight says "Rotate right"
 // in the language the app shows under cx.
-func ActionRotateRight(cx *core.Scope) string { return For(cx).ActionRotateRight() }
+func ActionRotateRight(cx *core.Scope) string { return textFor(cx, textActionRotateRight) }
 
 // ActionRotateRight is the package's ActionRotateRight in the language of msgs.
 func (msgs Messages) ActionRotateRight() string { return msgs.text(textActionRotateRight) }
 
 // ActionFlipH says "Flip horizontally"
 // in the language the app shows under cx.
-func ActionFlipH(cx *core.Scope) string { return For(cx).ActionFlipH() }
+func ActionFlipH(cx *core.Scope) string { return textFor(cx, textActionFlipH) }
 
 // ActionFlipH is the package's ActionFlipH in the language of msgs.
 func (msgs Messages) ActionFlipH() string { return msgs.text(textActionFlipH) }
 
 // ActionFlipV says "Flip vertically"
 // in the language the app shows under cx.
-func ActionFlipV(cx *core.Scope) string { return For(cx).ActionFlipV() }
+func ActionFlipV(cx *core.Scope) string { return textFor(cx, textActionFlipV) }
 
 // ActionFlipV is the package's ActionFlipV in the language of msgs.
 func (msgs Messages) ActionFlipV() string { return msgs.text(textActionFlipV) }
 
 // ActionFullScreen says "Full screen"
 // in the language the app shows under cx.
-func ActionFullScreen(cx *core.Scope) string { return For(cx).ActionFullScreen() }
+func ActionFullScreen(cx *core.Scope) string { return textFor(cx, textActionFullScreen) }
 
 // ActionFullScreen is the package's ActionFullScreen in the language of msgs.
 func (msgs Messages) ActionFullScreen() string { return msgs.text(textActionFullScreen) }
 
 // ActionEscape says "Leave full screen or close"
 // in the language the app shows under cx.
-func ActionEscape(cx *core.Scope) string { return For(cx).ActionEscape() }
+func ActionEscape(cx *core.Scope) string { return textFor(cx, textActionEscape) }
 
 // ActionEscape is the package's ActionEscape in the language of msgs.
 func (msgs Messages) ActionEscape() string { return msgs.text(textActionEscape) }
 
 // ActionClose says "Close FreeView"
 // in the language the app shows under cx.
-func ActionClose(cx *core.Scope) string { return For(cx).ActionClose() }
+func ActionClose(cx *core.Scope) string { return textFor(cx, textActionClose) }
 
 // ActionClose is the package's ActionClose in the language of msgs.
 func (msgs Messages) ActionClose() string { return msgs.text(textActionClose) }
 
 // ActionMinimize says "Minimize"
 // in the language the app shows under cx.
-func ActionMinimize(cx *core.Scope) string { return For(cx).ActionMinimize() }
+func ActionMinimize(cx *core.Scope) string { return textFor(cx, textActionMinimize) }
 
 // ActionMinimize is the package's ActionMinimize in the language of msgs.
 func (msgs Messages) ActionMinimize() string { return msgs.text(textActionMinimize) }
 
 // ActionOpen says "Open…"
 // in the language the app shows under cx.
-func ActionOpen(cx *core.Scope) string { return For(cx).ActionOpen() }
+func ActionOpen(cx *core.Scope) string { return textFor(cx, textActionOpen) }
 
 // ActionOpen is the package's ActionOpen in the language of msgs.
 func (msgs Messages) ActionOpen() string { return msgs.text(textActionOpen) }
 
 // ActionReveal says "Show in Explorer"
 // in the language the app shows under cx.
-func ActionReveal(cx *core.Scope) string { return For(cx).ActionReveal() }
+func ActionReveal(cx *core.Scope) string { return textFor(cx, textActionReveal) }
 
 // ActionReveal is the package's ActionReveal in the language of msgs.
 func (msgs Messages) ActionReveal() string { return msgs.text(textActionReveal) }
 
 // ActionDelete says "Delete"
 // in the language the app shows under cx.
-func ActionDelete(cx *core.Scope) string { return For(cx).ActionDelete() }
+func ActionDelete(cx *core.Scope) string { return textFor(cx, textActionDelete) }
 
 // ActionDelete is the package's ActionDelete in the language of msgs.
 func (msgs Messages) ActionDelete() string { return msgs.text(textActionDelete) }
 
 // ActionCopyPath says "Copy path"
 // in the language the app shows under cx.
-func ActionCopyPath(cx *core.Scope) string { return For(cx).ActionCopyPath() }
+func ActionCopyPath(cx *core.Scope) string { return textFor(cx, textActionCopyPath) }
 
 // ActionCopyPath is the package's ActionCopyPath in the language of msgs.
 func (msgs Messages) ActionCopyPath() string { return msgs.text(textActionCopyPath) }
 
 // ActionCopyImage says "Copy image"
 // in the language the app shows under cx.
-func ActionCopyImage(cx *core.Scope) string { return For(cx).ActionCopyImage() }
+func ActionCopyImage(cx *core.Scope) string { return textFor(cx, textActionCopyImage) }
 
 // ActionCopyImage is the package's ActionCopyImage in the language of msgs.
 func (msgs Messages) ActionCopyImage() string { return msgs.text(textActionCopyImage) }
 
 // ActionSlideshow says "Slideshow"
 // in the language the app shows under cx.
-func ActionSlideshow(cx *core.Scope) string { return For(cx).ActionSlideshow() }
+func ActionSlideshow(cx *core.Scope) string { return textFor(cx, textActionSlideshow) }
 
 // ActionSlideshow is the package's ActionSlideshow in the language of msgs.
 func (msgs Messages) ActionSlideshow() string { return msgs.text(textActionSlideshow) }
 
 // ActionInfo says "Show information"
 // in the language the app shows under cx.
-func ActionInfo(cx *core.Scope) string { return For(cx).ActionInfo() }
+func ActionInfo(cx *core.Scope) string { return textFor(cx, textActionInfo) }
 
 // ActionInfo is the package's ActionInfo in the language of msgs.
 func (msgs Messages) ActionInfo() string { return msgs.text(textActionInfo) }
 
 // ActionAlwaysOnTop says "Always on top"
 // in the language the app shows under cx.
-func ActionAlwaysOnTop(cx *core.Scope) string { return For(cx).ActionAlwaysOnTop() }
+func ActionAlwaysOnTop(cx *core.Scope) string { return textFor(cx, textActionAlwaysOnTop) }
 
 // ActionAlwaysOnTop is the package's ActionAlwaysOnTop in the language of msgs.
 func (msgs Messages) ActionAlwaysOnTop() string { return msgs.text(textActionAlwaysOnTop) }
 
 // ActionTitleBar says "Show title bar"
 // in the language the app shows under cx.
-func ActionTitleBar(cx *core.Scope) string { return For(cx).ActionTitleBar() }
+func ActionTitleBar(cx *core.Scope) string { return textFor(cx, textActionTitleBar) }
 
 // ActionTitleBar is the package's ActionTitleBar in the language of msgs.
 func (msgs Messages) ActionTitleBar() string { return msgs.text(textActionTitleBar) }
 
 // ActionMenu says "Show menu"
 // in the language the app shows under cx.
-func ActionMenu(cx *core.Scope) string { return For(cx).ActionMenu() }
+func ActionMenu(cx *core.Scope) string { return textFor(cx, textActionMenu) }
 
 // ActionMenu is the package's ActionMenu in the language of msgs.
 func (msgs Messages) ActionMenu() string { return msgs.text(textActionMenu) }
 
 // ActionPreferences says "Preferences…"
 // in the language the app shows under cx.
-func ActionPreferences(cx *core.Scope) string { return For(cx).ActionPreferences() }
+func ActionPreferences(cx *core.Scope) string { return textFor(cx, textActionPreferences) }
 
 // ActionPreferences is the package's ActionPreferences in the language of msgs.
 func (msgs Messages) ActionPreferences() string { return msgs.text(textActionPreferences) }
 
 // GestureWheelUp says "Wheel up"
 // in the language the app shows under cx.
-func GestureWheelUp(cx *core.Scope) string { return For(cx).GestureWheelUp() }
+func GestureWheelUp(cx *core.Scope) string { return textFor(cx, textGestureWheelUp) }
 
 // GestureWheelUp is the package's GestureWheelUp in the language of msgs.
 func (msgs Messages) GestureWheelUp() string { return msgs.text(textGestureWheelUp) }
 
 // GestureWheelDown says "Wheel down"
 // in the language the app shows under cx.
-func GestureWheelDown(cx *core.Scope) string { return For(cx).GestureWheelDown() }
+func GestureWheelDown(cx *core.Scope) string { return textFor(cx, textGestureWheelDown) }
 
 // GestureWheelDown is the package's GestureWheelDown in the language of msgs.
 func (msgs Messages) GestureWheelDown() string { return msgs.text(textGestureWheelDown) }
 
 // GestureCtrlWheelUp says "Ctrl + wheel up"
 // in the language the app shows under cx.
-func GestureCtrlWheelUp(cx *core.Scope) string { return For(cx).GestureCtrlWheelUp() }
+func GestureCtrlWheelUp(cx *core.Scope) string { return textFor(cx, textGestureCtrlWheelUp) }
 
 // GestureCtrlWheelUp is the package's GestureCtrlWheelUp in the language of msgs.
 func (msgs Messages) GestureCtrlWheelUp() string { return msgs.text(textGestureCtrlWheelUp) }
 
 // GestureCtrlWheelDown says "Ctrl + wheel down"
 // in the language the app shows under cx.
-func GestureCtrlWheelDown(cx *core.Scope) string { return For(cx).GestureCtrlWheelDown() }
+func GestureCtrlWheelDown(cx *core.Scope) string { return textFor(cx, textGestureCtrlWheelDown) }
 
 // GestureCtrlWheelDown is the package's GestureCtrlWheelDown in the language of msgs.
 func (msgs Messages) GestureCtrlWheelDown() string { return msgs.text(textGestureCtrlWheelDown) }
 
 // GestureShiftWheelUp says "Shift + wheel up"
 // in the language the app shows under cx.
-func GestureShiftWheelUp(cx *core.Scope) string { return For(cx).GestureShiftWheelUp() }
+func GestureShiftWheelUp(cx *core.Scope) string { return textFor(cx, textGestureShiftWheelUp) }
 
 // GestureShiftWheelUp is the package's GestureShiftWheelUp in the language of msgs.
 func (msgs Messages) GestureShiftWheelUp() string { return msgs.text(textGestureShiftWheelUp) }
 
 // GestureShiftWheelDown says "Shift + wheel down"
 // in the language the app shows under cx.
-func GestureShiftWheelDown(cx *core.Scope) string { return For(cx).GestureShiftWheelDown() }
+func GestureShiftWheelDown(cx *core.Scope) string { return textFor(cx, textGestureShiftWheelDown) }
 
 // GestureShiftWheelDown is the package's GestureShiftWheelDown in the language of msgs.
 func (msgs Messages) GestureShiftWheelDown() string { return msgs.text(textGestureShiftWheelDown) }
 
 // GestureAltWheelUp says "Alt + wheel up"
 // in the language the app shows under cx.
-func GestureAltWheelUp(cx *core.Scope) string { return For(cx).GestureAltWheelUp() }
+func GestureAltWheelUp(cx *core.Scope) string { return textFor(cx, textGestureAltWheelUp) }
 
 // GestureAltWheelUp is the package's GestureAltWheelUp in the language of msgs.
 func (msgs Messages) GestureAltWheelUp() string { return msgs.text(textGestureAltWheelUp) }
 
 // GestureAltWheelDown says "Alt + wheel down"
 // in the language the app shows under cx.
-func GestureAltWheelDown(cx *core.Scope) string { return For(cx).GestureAltWheelDown() }
+func GestureAltWheelDown(cx *core.Scope) string { return textFor(cx, textGestureAltWheelDown) }
 
 // GestureAltWheelDown is the package's GestureAltWheelDown in the language of msgs.
 func (msgs Messages) GestureAltWheelDown() string { return msgs.text(textGestureAltWheelDown) }
 
 // GestureMiddleClick says "Middle button"
 // in the language the app shows under cx.
-func GestureMiddleClick(cx *core.Scope) string { return For(cx).GestureMiddleClick() }
+func GestureMiddleClick(cx *core.Scope) string { return textFor(cx, textGestureMiddleClick) }
 
 // GestureMiddleClick is the package's GestureMiddleClick in the language of msgs.
 func (msgs Messages) GestureMiddleClick() string { return msgs.text(textGestureMiddleClick) }
 
 // GestureBackButton says "Back side button"
 // in the language the app shows under cx.
-func GestureBackButton(cx *core.Scope) string { return For(cx).GestureBackButton() }
+func GestureBackButton(cx *core.Scope) string { return textFor(cx, textGestureBackButton) }
 
 // GestureBackButton is the package's GestureBackButton in the language of msgs.
 func (msgs Messages) GestureBackButton() string { return msgs.text(textGestureBackButton) }
 
 // GestureForwardButton says "Forward side button"
 // in the language the app shows under cx.
-func GestureForwardButton(cx *core.Scope) string { return For(cx).GestureForwardButton() }
+func GestureForwardButton(cx *core.Scope) string { return textFor(cx, textGestureForwardButton) }
 
 // GestureForwardButton is the package's GestureForwardButton in the language of msgs.
 func (msgs Messages) GestureForwardButton() string { return msgs.text(textGestureForwardButton) }
 
 // GestureLeftDoubleClick says "Left double-click"
 // in the language the app shows under cx.
-func GestureLeftDoubleClick(cx *core.Scope) string { return For(cx).GestureLeftDoubleClick() }
+func GestureLeftDoubleClick(cx *core.Scope) string { return textFor(cx, textGestureLeftDoubleClick) }
 
 // GestureLeftDoubleClick is the package's GestureLeftDoubleClick in the language of msgs.
 func (msgs Messages) GestureLeftDoubleClick() string { return msgs.text(textGestureLeftDoubleClick) }
 
 // GestureRightClick says "Right click"
 // in the language the app shows under cx.
-func GestureRightClick(cx *core.Scope) string { return For(cx).GestureRightClick() }
+func GestureRightClick(cx *core.Scope) string { return textFor(cx, textGestureRightClick) }
 
 // GestureRightClick is the package's GestureRightClick in the language of msgs.
 func (msgs Messages) GestureRightClick() string { return msgs.text(textGestureRightClick) }
 
 // PrefsTitle says "Preferences"
 // in the language the app shows under cx.
-func PrefsTitle(cx *core.Scope) string { return For(cx).PrefsTitle() }
+func PrefsTitle(cx *core.Scope) string { return textFor(cx, textPrefsTitle) }
 
 // PrefsTitle is the package's PrefsTitle in the language of msgs.
 func (msgs Messages) PrefsTitle() string { return msgs.text(textPrefsTitle) }
 
 // PrefsSearch says "Search preferences"
 // in the language the app shows under cx.
-func PrefsSearch(cx *core.Scope) string { return For(cx).PrefsSearch() }
+func PrefsSearch(cx *core.Scope) string { return textFor(cx, textPrefsSearch) }
 
 // PrefsSearch is the package's PrefsSearch in the language of msgs.
 func (msgs Messages) PrefsSearch() string { return msgs.text(textPrefsSearch) }
 
 // PrefsResults says "Results"
 // in the language the app shows under cx.
-func PrefsResults(cx *core.Scope) string { return For(cx).PrefsResults() }
+func PrefsResults(cx *core.Scope) string { return textFor(cx, textPrefsResults) }
 
 // PrefsResults is the package's PrefsResults in the language of msgs.
 func (msgs Messages) PrefsResults() string { return msgs.text(textPrefsResults) }
 
 // PrefsEmpty says "Nothing matches"
 // in the language the app shows under cx.
-func PrefsEmpty(cx *core.Scope) string { return For(cx).PrefsEmpty() }
+func PrefsEmpty(cx *core.Scope) string { return textFor(cx, textPrefsEmpty) }
 
 // PrefsEmpty is the package's PrefsEmpty in the language of msgs.
 func (msgs Messages) PrefsEmpty() string { return msgs.text(textPrefsEmpty) }
 
 // PrefsMouse says "Mouse"
 // in the language the app shows under cx.
-func PrefsMouse(cx *core.Scope) string { return For(cx).PrefsMouse() }
+func PrefsMouse(cx *core.Scope) string { return textFor(cx, textPrefsMouse) }
 
 // PrefsMouse is the package's PrefsMouse in the language of msgs.
 func (msgs Messages) PrefsMouse() string { return msgs.text(textPrefsMouse) }
 
 // PrefsMouseGroup says "Mouse buttons and wheel"
 // in the language the app shows under cx.
-func PrefsMouseGroup(cx *core.Scope) string { return For(cx).PrefsMouseGroup() }
+func PrefsMouseGroup(cx *core.Scope) string { return textFor(cx, textPrefsMouseGroup) }
 
 // PrefsMouseGroup is the package's PrefsMouseGroup in the language of msgs.
 func (msgs Messages) PrefsMouseGroup() string { return msgs.text(textPrefsMouseGroup) }
 
 // PrefsKeyboard says "Keyboard"
 // in the language the app shows under cx.
-func PrefsKeyboard(cx *core.Scope) string { return For(cx).PrefsKeyboard() }
+func PrefsKeyboard(cx *core.Scope) string { return textFor(cx, textPrefsKeyboard) }
 
 // PrefsKeyboard is the package's PrefsKeyboard in the language of msgs.
 func (msgs Messages) PrefsKeyboard() string { return msgs.text(textPrefsKeyboard) }
 
 // PrefsKeyboardGroup says "Shortcuts"
 // in the language the app shows under cx.
-func PrefsKeyboardGroup(cx *core.Scope) string { return For(cx).PrefsKeyboardGroup() }
+func PrefsKeyboardGroup(cx *core.Scope) string { return textFor(cx, textPrefsKeyboardGroup) }
 
 // PrefsKeyboardGroup is the package's PrefsKeyboardGroup in the language of msgs.
 func (msgs Messages) PrefsKeyboardGroup() string { return msgs.text(textPrefsKeyboardGroup) }
 
 // PrefsRecord says "Add"
 // in the language the app shows under cx.
-func PrefsRecord(cx *core.Scope) string { return For(cx).PrefsRecord() }
+func PrefsRecord(cx *core.Scope) string { return textFor(cx, textPrefsRecord) }
 
 // PrefsRecord is the package's PrefsRecord in the language of msgs.
 func (msgs Messages) PrefsRecord() string { return msgs.text(textPrefsRecord) }
@@ -2713,252 +1629,252 @@ func (msgs Messages) PrefsRemoveKey(key string) string {
 
 // PrefsRecording says "Press a key…"
 // in the language the app shows under cx.
-func PrefsRecording(cx *core.Scope) string { return For(cx).PrefsRecording() }
+func PrefsRecording(cx *core.Scope) string { return textFor(cx, textPrefsRecording) }
 
 // PrefsRecording is the package's PrefsRecording in the language of msgs.
 func (msgs Messages) PrefsRecording() string { return msgs.text(textPrefsRecording) }
 
 // PrefsView says "Viewing"
 // in the language the app shows under cx.
-func PrefsView(cx *core.Scope) string { return For(cx).PrefsView() }
+func PrefsView(cx *core.Scope) string { return textFor(cx, textPrefsView) }
 
 // PrefsView is the package's PrefsView in the language of msgs.
 func (msgs Messages) PrefsView() string { return msgs.text(textPrefsView) }
 
 // PrefsViewGroup says "Display"
 // in the language the app shows under cx.
-func PrefsViewGroup(cx *core.Scope) string { return For(cx).PrefsViewGroup() }
+func PrefsViewGroup(cx *core.Scope) string { return textFor(cx, textPrefsViewGroup) }
 
 // PrefsViewGroup is the package's PrefsViewGroup in the language of msgs.
 func (msgs Messages) PrefsViewGroup() string { return msgs.text(textPrefsViewGroup) }
 
 // PrefsBrowseGroup says "Browsing"
 // in the language the app shows under cx.
-func PrefsBrowseGroup(cx *core.Scope) string { return For(cx).PrefsBrowseGroup() }
+func PrefsBrowseGroup(cx *core.Scope) string { return textFor(cx, textPrefsBrowseGroup) }
 
 // PrefsBrowseGroup is the package's PrefsBrowseGroup in the language of msgs.
 func (msgs Messages) PrefsBrowseGroup() string { return msgs.text(textPrefsBrowseGroup) }
 
 // PrefsFit says "Fit"
 // in the language the app shows under cx.
-func PrefsFit(cx *core.Scope) string { return For(cx).PrefsFit() }
+func PrefsFit(cx *core.Scope) string { return textFor(cx, textPrefsFit) }
 
 // PrefsFit is the package's PrefsFit in the language of msgs.
 func (msgs Messages) PrefsFit() string { return msgs.text(textPrefsFit) }
 
 // PrefsFitShrink says "Shrink large images"
 // in the language the app shows under cx.
-func PrefsFitShrink(cx *core.Scope) string { return For(cx).PrefsFitShrink() }
+func PrefsFitShrink(cx *core.Scope) string { return textFor(cx, textPrefsFitShrink) }
 
 // PrefsFitShrink is the package's PrefsFitShrink in the language of msgs.
 func (msgs Messages) PrefsFitShrink() string { return msgs.text(textPrefsFitShrink) }
 
 // PrefsFitWindow says "Fit to window"
 // in the language the app shows under cx.
-func PrefsFitWindow(cx *core.Scope) string { return For(cx).PrefsFitWindow() }
+func PrefsFitWindow(cx *core.Scope) string { return textFor(cx, textPrefsFitWindow) }
 
 // PrefsFitWindow is the package's PrefsFitWindow in the language of msgs.
 func (msgs Messages) PrefsFitWindow() string { return msgs.text(textPrefsFitWindow) }
 
 // PrefsFitOriginal says "Original size"
 // in the language the app shows under cx.
-func PrefsFitOriginal(cx *core.Scope) string { return For(cx).PrefsFitOriginal() }
+func PrefsFitOriginal(cx *core.Scope) string { return textFor(cx, textPrefsFitOriginal) }
 
 // PrefsFitOriginal is the package's PrefsFitOriginal in the language of msgs.
 func (msgs Messages) PrefsFitOriginal() string { return msgs.text(textPrefsFitOriginal) }
 
 // PrefsFitHint says "Shrink large images: large images fit the window, small ones stay at original size"
 // in the language the app shows under cx.
-func PrefsFitHint(cx *core.Scope) string { return For(cx).PrefsFitHint() }
+func PrefsFitHint(cx *core.Scope) string { return textFor(cx, textPrefsFitHint) }
 
 // PrefsFitHint is the package's PrefsFitHint in the language of msgs.
 func (msgs Messages) PrefsFitHint() string { return msgs.text(textPrefsFitHint) }
 
 // PrefsZoomStep says "Zoom step"
 // in the language the app shows under cx.
-func PrefsZoomStep(cx *core.Scope) string { return For(cx).PrefsZoomStep() }
+func PrefsZoomStep(cx *core.Scope) string { return textFor(cx, textPrefsZoomStep) }
 
 // PrefsZoomStep is the package's PrefsZoomStep in the language of msgs.
 func (msgs Messages) PrefsZoomStep() string { return msgs.text(textPrefsZoomStep) }
 
 // PrefsShowInfo says "Show image information"
 // in the language the app shows under cx.
-func PrefsShowInfo(cx *core.Scope) string { return For(cx).PrefsShowInfo() }
+func PrefsShowInfo(cx *core.Scope) string { return textFor(cx, textPrefsShowInfo) }
 
 // PrefsShowInfo is the package's PrefsShowInfo in the language of msgs.
 func (msgs Messages) PrefsShowInfo() string { return msgs.text(textPrefsShowInfo) }
 
 // PrefsInfoPlace says "Image information position"
 // in the language the app shows under cx.
-func PrefsInfoPlace(cx *core.Scope) string { return For(cx).PrefsInfoPlace() }
+func PrefsInfoPlace(cx *core.Scope) string { return textFor(cx, textPrefsInfoPlace) }
 
 // PrefsInfoPlace is the package's PrefsInfoPlace in the language of msgs.
 func (msgs Messages) PrefsInfoPlace() string { return msgs.text(textPrefsInfoPlace) }
 
 // PrefsInfoPlaceHint says "Choose a corner or drag the file name in the panel to save a custom position"
 // in the language the app shows under cx.
-func PrefsInfoPlaceHint(cx *core.Scope) string { return For(cx).PrefsInfoPlaceHint() }
+func PrefsInfoPlaceHint(cx *core.Scope) string { return textFor(cx, textPrefsInfoPlaceHint) }
 
 // PrefsInfoPlaceHint is the package's PrefsInfoPlaceHint in the language of msgs.
 func (msgs Messages) PrefsInfoPlaceHint() string { return msgs.text(textPrefsInfoPlaceHint) }
 
 // InfoTopLeft says "Top left"
 // in the language the app shows under cx.
-func InfoTopLeft(cx *core.Scope) string { return For(cx).InfoTopLeft() }
+func InfoTopLeft(cx *core.Scope) string { return textFor(cx, textInfoTopLeft) }
 
 // InfoTopLeft is the package's InfoTopLeft in the language of msgs.
 func (msgs Messages) InfoTopLeft() string { return msgs.text(textInfoTopLeft) }
 
 // InfoTopRight says "Top right"
 // in the language the app shows under cx.
-func InfoTopRight(cx *core.Scope) string { return For(cx).InfoTopRight() }
+func InfoTopRight(cx *core.Scope) string { return textFor(cx, textInfoTopRight) }
 
 // InfoTopRight is the package's InfoTopRight in the language of msgs.
 func (msgs Messages) InfoTopRight() string { return msgs.text(textInfoTopRight) }
 
 // InfoBottomLeft says "Bottom left"
 // in the language the app shows under cx.
-func InfoBottomLeft(cx *core.Scope) string { return For(cx).InfoBottomLeft() }
+func InfoBottomLeft(cx *core.Scope) string { return textFor(cx, textInfoBottomLeft) }
 
 // InfoBottomLeft is the package's InfoBottomLeft in the language of msgs.
 func (msgs Messages) InfoBottomLeft() string { return msgs.text(textInfoBottomLeft) }
 
 // InfoBottomRight says "Bottom right"
 // in the language the app shows under cx.
-func InfoBottomRight(cx *core.Scope) string { return For(cx).InfoBottomRight() }
+func InfoBottomRight(cx *core.Scope) string { return textFor(cx, textInfoBottomRight) }
 
 // InfoBottomRight is the package's InfoBottomRight in the language of msgs.
 func (msgs Messages) InfoBottomRight() string { return msgs.text(textInfoBottomRight) }
 
 // InfoCustom says "Custom"
 // in the language the app shows under cx.
-func InfoCustom(cx *core.Scope) string { return For(cx).InfoCustom() }
+func InfoCustom(cx *core.Scope) string { return textFor(cx, textInfoCustom) }
 
 // InfoCustom is the package's InfoCustom in the language of msgs.
 func (msgs Messages) InfoCustom() string { return msgs.text(textInfoCustom) }
 
 // PrefsAlwaysOnTop says "Keep the window on top"
 // in the language the app shows under cx.
-func PrefsAlwaysOnTop(cx *core.Scope) string { return For(cx).PrefsAlwaysOnTop() }
+func PrefsAlwaysOnTop(cx *core.Scope) string { return textFor(cx, textPrefsAlwaysOnTop) }
 
 // PrefsAlwaysOnTop is the package's PrefsAlwaysOnTop in the language of msgs.
 func (msgs Messages) PrefsAlwaysOnTop() string { return msgs.text(textPrefsAlwaysOnTop) }
 
 // PrefsShowTitleBar says "Show the title bar"
 // in the language the app shows under cx.
-func PrefsShowTitleBar(cx *core.Scope) string { return For(cx).PrefsShowTitleBar() }
+func PrefsShowTitleBar(cx *core.Scope) string { return textFor(cx, textPrefsShowTitleBar) }
 
 // PrefsShowTitleBar is the package's PrefsShowTitleBar in the language of msgs.
 func (msgs Messages) PrefsShowTitleBar() string { return msgs.text(textPrefsShowTitleBar) }
 
 // PrefsHoverTitle says "Show the full title when the mouse is at the top"
 // in the language the app shows under cx.
-func PrefsHoverTitle(cx *core.Scope) string { return For(cx).PrefsHoverTitle() }
+func PrefsHoverTitle(cx *core.Scope) string { return textFor(cx, textPrefsHoverTitle) }
 
 // PrefsHoverTitle is the package's PrefsHoverTitle in the language of msgs.
 func (msgs Messages) PrefsHoverTitle() string { return msgs.text(textPrefsHoverTitle) }
 
 // PrefsHoverTitleHint says "Works while the title bar is hidden"
 // in the language the app shows under cx.
-func PrefsHoverTitleHint(cx *core.Scope) string { return For(cx).PrefsHoverTitleHint() }
+func PrefsHoverTitleHint(cx *core.Scope) string { return textFor(cx, textPrefsHoverTitleHint) }
 
 // PrefsHoverTitleHint is the package's PrefsHoverTitleHint in the language of msgs.
 func (msgs Messages) PrefsHoverTitleHint() string { return msgs.text(textPrefsHoverTitleHint) }
 
 // PrefsHoverTitlePlace says "Top title position"
 // in the language the app shows under cx.
-func PrefsHoverTitlePlace(cx *core.Scope) string { return For(cx).PrefsHoverTitlePlace() }
+func PrefsHoverTitlePlace(cx *core.Scope) string { return textFor(cx, textPrefsHoverTitlePlace) }
 
 // PrefsHoverTitlePlace is the package's PrefsHoverTitlePlace in the language of msgs.
 func (msgs Messages) PrefsHoverTitlePlace() string { return msgs.text(textPrefsHoverTitlePlace) }
 
 // PrefsTitlePlaceLeft says "Left"
 // in the language the app shows under cx.
-func PrefsTitlePlaceLeft(cx *core.Scope) string { return For(cx).PrefsTitlePlaceLeft() }
+func PrefsTitlePlaceLeft(cx *core.Scope) string { return textFor(cx, textPrefsTitlePlaceLeft) }
 
 // PrefsTitlePlaceLeft is the package's PrefsTitlePlaceLeft in the language of msgs.
 func (msgs Messages) PrefsTitlePlaceLeft() string { return msgs.text(textPrefsTitlePlaceLeft) }
 
 // PrefsTitlePlaceCenter says "Center"
 // in the language the app shows under cx.
-func PrefsTitlePlaceCenter(cx *core.Scope) string { return For(cx).PrefsTitlePlaceCenter() }
+func PrefsTitlePlaceCenter(cx *core.Scope) string { return textFor(cx, textPrefsTitlePlaceCenter) }
 
 // PrefsTitlePlaceCenter is the package's PrefsTitlePlaceCenter in the language of msgs.
 func (msgs Messages) PrefsTitlePlaceCenter() string { return msgs.text(textPrefsTitlePlaceCenter) }
 
 // PrefsTitlePlaceRight says "Right"
 // in the language the app shows under cx.
-func PrefsTitlePlaceRight(cx *core.Scope) string { return For(cx).PrefsTitlePlaceRight() }
+func PrefsTitlePlaceRight(cx *core.Scope) string { return textFor(cx, textPrefsTitlePlaceRight) }
 
 // PrefsTitlePlaceRight is the package's PrefsTitlePlaceRight in the language of msgs.
 func (msgs Messages) PrefsTitlePlaceRight() string { return msgs.text(textPrefsTitlePlaceRight) }
 
 // PrefsRememberWindow says "Open at the last window size and position"
 // in the language the app shows under cx.
-func PrefsRememberWindow(cx *core.Scope) string { return For(cx).PrefsRememberWindow() }
+func PrefsRememberWindow(cx *core.Scope) string { return textFor(cx, textPrefsRememberWindow) }
 
 // PrefsRememberWindow is the package's PrefsRememberWindow in the language of msgs.
 func (msgs Messages) PrefsRememberWindow() string { return msgs.text(textPrefsRememberWindow) }
 
 // PrefsSort says "Sort by"
 // in the language the app shows under cx.
-func PrefsSort(cx *core.Scope) string { return For(cx).PrefsSort() }
+func PrefsSort(cx *core.Scope) string { return textFor(cx, textPrefsSort) }
 
 // PrefsSort is the package's PrefsSort in the language of msgs.
 func (msgs Messages) PrefsSort() string { return msgs.text(textPrefsSort) }
 
 // PrefsSortName says "Name"
 // in the language the app shows under cx.
-func PrefsSortName(cx *core.Scope) string { return For(cx).PrefsSortName() }
+func PrefsSortName(cx *core.Scope) string { return textFor(cx, textPrefsSortName) }
 
 // PrefsSortName is the package's PrefsSortName in the language of msgs.
 func (msgs Messages) PrefsSortName() string { return msgs.text(textPrefsSortName) }
 
 // PrefsSortModified says "Date modified"
 // in the language the app shows under cx.
-func PrefsSortModified(cx *core.Scope) string { return For(cx).PrefsSortModified() }
+func PrefsSortModified(cx *core.Scope) string { return textFor(cx, textPrefsSortModified) }
 
 // PrefsSortModified is the package's PrefsSortModified in the language of msgs.
 func (msgs Messages) PrefsSortModified() string { return msgs.text(textPrefsSortModified) }
 
 // PrefsSortSize says "Size"
 // in the language the app shows under cx.
-func PrefsSortSize(cx *core.Scope) string { return For(cx).PrefsSortSize() }
+func PrefsSortSize(cx *core.Scope) string { return textFor(cx, textPrefsSortSize) }
 
 // PrefsSortSize is the package's PrefsSortSize in the language of msgs.
 func (msgs Messages) PrefsSortSize() string { return msgs.text(textPrefsSortSize) }
 
 // PrefsSortDescending says "Descending order"
 // in the language the app shows under cx.
-func PrefsSortDescending(cx *core.Scope) string { return For(cx).PrefsSortDescending() }
+func PrefsSortDescending(cx *core.Scope) string { return textFor(cx, textPrefsSortDescending) }
 
 // PrefsSortDescending is the package's PrefsSortDescending in the language of msgs.
 func (msgs Messages) PrefsSortDescending() string { return msgs.text(textPrefsSortDescending) }
 
 // PrefsLoop says "Loop at the first and last image"
 // in the language the app shows under cx.
-func PrefsLoop(cx *core.Scope) string { return For(cx).PrefsLoop() }
+func PrefsLoop(cx *core.Scope) string { return textFor(cx, textPrefsLoop) }
 
 // PrefsLoop is the package's PrefsLoop in the language of msgs.
 func (msgs Messages) PrefsLoop() string { return msgs.text(textPrefsLoop) }
 
 // PrefsSlideshow says "Slideshow interval (seconds)"
 // in the language the app shows under cx.
-func PrefsSlideshow(cx *core.Scope) string { return For(cx).PrefsSlideshow() }
+func PrefsSlideshow(cx *core.Scope) string { return textFor(cx, textPrefsSlideshow) }
 
 // PrefsSlideshow is the package's PrefsSlideshow in the language of msgs.
 func (msgs Messages) PrefsSlideshow() string { return msgs.text(textPrefsSlideshow) }
 
 // PrefsConfirmDelete says "Ask before deleting"
 // in the language the app shows under cx.
-func PrefsConfirmDelete(cx *core.Scope) string { return For(cx).PrefsConfirmDelete() }
+func PrefsConfirmDelete(cx *core.Scope) string { return textFor(cx, textPrefsConfirmDelete) }
 
 // PrefsConfirmDelete is the package's PrefsConfirmDelete in the language of msgs.
 func (msgs Messages) PrefsConfirmDelete() string { return msgs.text(textPrefsConfirmDelete) }
 
 // PrefsReset says "Restore defaults"
 // in the language the app shows under cx.
-func PrefsReset(cx *core.Scope) string { return For(cx).PrefsReset() }
+func PrefsReset(cx *core.Scope) string { return textFor(cx, textPrefsReset) }
 
 // PrefsReset is the package's PrefsReset in the language of msgs.
 func (msgs Messages) PrefsReset() string { return msgs.text(textPrefsReset) }
@@ -3009,84 +1925,86 @@ func (msgs Messages) PrefsLoadFailed(error_ string) string {
 
 // MenuFile says "File"
 // in the language the app shows under cx.
-func MenuFile(cx *core.Scope) string { return For(cx).MenuFile() }
+func MenuFile(cx *core.Scope) string { return textFor(cx, textMenuFile) }
 
 // MenuFile is the package's MenuFile in the language of msgs.
 func (msgs Messages) MenuFile() string { return msgs.text(textMenuFile) }
 
 // MenuView says "View"
 // in the language the app shows under cx.
-func MenuView(cx *core.Scope) string { return For(cx).MenuView() }
+func MenuView(cx *core.Scope) string { return textFor(cx, textMenuView) }
 
 // MenuView is the package's MenuView in the language of msgs.
 func (msgs Messages) MenuView() string { return msgs.text(textMenuView) }
 
 // MenuGo says "Go"
 // in the language the app shows under cx.
-func MenuGo(cx *core.Scope) string { return For(cx).MenuGo() }
+func MenuGo(cx *core.Scope) string { return textFor(cx, textMenuGo) }
 
 // MenuGo is the package's MenuGo in the language of msgs.
 func (msgs Messages) MenuGo() string { return msgs.text(textMenuGo) }
 
 // MenuImage says "Image"
 // in the language the app shows under cx.
-func MenuImage(cx *core.Scope) string { return For(cx).MenuImage() }
+func MenuImage(cx *core.Scope) string { return textFor(cx, textMenuImage) }
 
 // MenuImage is the package's MenuImage in the language of msgs.
 func (msgs Messages) MenuImage() string { return msgs.text(textMenuImage) }
 
 // MenuAnimation says "Animation"
 // in the language the app shows under cx.
-func MenuAnimation(cx *core.Scope) string { return For(cx).MenuAnimation() }
+func MenuAnimation(cx *core.Scope) string { return textFor(cx, textMenuAnimation) }
 
 // MenuAnimation is the package's MenuAnimation in the language of msgs.
 func (msgs Messages) MenuAnimation() string { return msgs.text(textMenuAnimation) }
 
 // MenuDisplay says "Display"
 // in the language the app shows under cx.
-func MenuDisplay(cx *core.Scope) string { return For(cx).MenuDisplay() }
+func MenuDisplay(cx *core.Scope) string { return textFor(cx, textMenuDisplay) }
 
 // MenuDisplay is the package's MenuDisplay in the language of msgs.
 func (msgs Messages) MenuDisplay() string { return msgs.text(textMenuDisplay) }
 
 // MenuZoom says "Zoom"
 // in the language the app shows under cx.
-func MenuZoom(cx *core.Scope) string { return For(cx).MenuZoom() }
+func MenuZoom(cx *core.Scope) string { return textFor(cx, textMenuZoom) }
 
 // MenuZoom is the package's MenuZoom in the language of msgs.
 func (msgs Messages) MenuZoom() string { return msgs.text(textMenuZoom) }
 
 // MenuTransform says "Rotate and flip"
 // in the language the app shows under cx.
-func MenuTransform(cx *core.Scope) string { return For(cx).MenuTransform() }
+func MenuTransform(cx *core.Scope) string { return textFor(cx, textMenuTransform) }
 
 // MenuTransform is the package's MenuTransform in the language of msgs.
 func (msgs Messages) MenuTransform() string { return msgs.text(textMenuTransform) }
 
 // MenuBack says "Back"
 // in the language the app shows under cx.
-func MenuBack(cx *core.Scope) string { return For(cx).MenuBack() }
+func MenuBack(cx *core.Scope) string { return textFor(cx, textMenuBack) }
 
 // MenuBack is the package's MenuBack in the language of msgs.
 func (msgs Messages) MenuBack() string { return msgs.text(textMenuBack) }
 
 // PrefsOpenMaximized says "Maximize the window when it opens"
 // in the language the app shows under cx.
-func PrefsOpenMaximized(cx *core.Scope) string { return For(cx).PrefsOpenMaximized() }
+func PrefsOpenMaximized(cx *core.Scope) string { return textFor(cx, textPrefsOpenMaximized) }
 
 // PrefsOpenMaximized is the package's PrefsOpenMaximized in the language of msgs.
 func (msgs Messages) PrefsOpenMaximized() string { return msgs.text(textPrefsOpenMaximized) }
 
 // PrefsMultipleWindows says "Allow several images open at once"
 // in the language the app shows under cx.
-func PrefsMultipleWindows(cx *core.Scope) string { return For(cx).PrefsMultipleWindows() }
+func PrefsMultipleWindows(cx *core.Scope) string { return textFor(cx, textPrefsMultipleWindows) }
 
 // PrefsMultipleWindows is the package's PrefsMultipleWindows in the language of msgs.
 func (msgs Messages) PrefsMultipleWindows() string { return msgs.text(textPrefsMultipleWindows) }
 
 // PrefsMultipleWindowsHint says "On: each image you open gets a new window; off: it shows in the open window"
 // in the language the app shows under cx.
-func PrefsMultipleWindowsHint(cx *core.Scope) string { return For(cx).PrefsMultipleWindowsHint() }
+func PrefsMultipleWindowsHint(cx *core.Scope) string {
+	return textFor(cx, textPrefsMultipleWindowsHint)
+}
 
 // PrefsMultipleWindowsHint is the package's PrefsMultipleWindowsHint in the language of msgs.
 func (msgs Messages) PrefsMultipleWindowsHint() string {
@@ -3095,7 +2013,7 @@ func (msgs Messages) PrefsMultipleWindowsHint() string {
 
 // PrefsAbout says "About"
 // in the language the app shows under cx.
-func PrefsAbout(cx *core.Scope) string { return For(cx).PrefsAbout() }
+func PrefsAbout(cx *core.Scope) string { return textFor(cx, textPrefsAbout) }
 
 // PrefsAbout is the package's PrefsAbout in the language of msgs.
 func (msgs Messages) PrefsAbout() string { return msgs.text(textPrefsAbout) }
@@ -3148,182 +2066,182 @@ func (msgs Messages) AboutVersionDevelopment(version string) string {
 
 // AboutDevelopment says "Development build, does not check for updates"
 // in the language the app shows under cx.
-func AboutDevelopment(cx *core.Scope) string { return For(cx).AboutDevelopment() }
+func AboutDevelopment(cx *core.Scope) string { return textFor(cx, textAboutDevelopment) }
 
 // AboutDevelopment is the package's AboutDevelopment in the language of msgs.
 func (msgs Messages) AboutDevelopment() string { return msgs.text(textAboutDevelopment) }
 
 // AboutSummary says "A lightweight image viewer for Windows with custom mouse and keyboard actions, archive browsing and animations"
 // in the language the app shows under cx.
-func AboutSummary(cx *core.Scope) string { return For(cx).AboutSummary() }
+func AboutSummary(cx *core.Scope) string { return textFor(cx, textAboutSummary) }
 
 // AboutSummary is the package's AboutSummary in the language of msgs.
 func (msgs Messages) AboutSummary() string { return msgs.text(textAboutSummary) }
 
 // AboutOpenRepository says "Open repository"
 // in the language the app shows under cx.
-func AboutOpenRepository(cx *core.Scope) string { return For(cx).AboutOpenRepository() }
+func AboutOpenRepository(cx *core.Scope) string { return textFor(cx, textAboutOpenRepository) }
 
 // AboutOpenRepository is the package's AboutOpenRepository in the language of msgs.
 func (msgs Messages) AboutOpenRepository() string { return msgs.text(textAboutOpenRepository) }
 
 // AboutFeedback says "Feedback"
 // in the language the app shows under cx.
-func AboutFeedback(cx *core.Scope) string { return For(cx).AboutFeedback() }
+func AboutFeedback(cx *core.Scope) string { return textFor(cx, textAboutFeedback) }
 
 // AboutFeedback is the package's AboutFeedback in the language of msgs.
 func (msgs Messages) AboutFeedback() string { return msgs.text(textAboutFeedback) }
 
 // AboutFeedbackHint says "Report a problem or make a suggestion on GitHub"
 // in the language the app shows under cx.
-func AboutFeedbackHint(cx *core.Scope) string { return For(cx).AboutFeedbackHint() }
+func AboutFeedbackHint(cx *core.Scope) string { return textFor(cx, textAboutFeedbackHint) }
 
 // AboutFeedbackHint is the package's AboutFeedbackHint in the language of msgs.
 func (msgs Messages) AboutFeedbackHint() string { return msgs.text(textAboutFeedbackHint) }
 
 // AboutFeedbackButton says "Report an issue"
 // in the language the app shows under cx.
-func AboutFeedbackButton(cx *core.Scope) string { return For(cx).AboutFeedbackButton() }
+func AboutFeedbackButton(cx *core.Scope) string { return textFor(cx, textAboutFeedbackButton) }
 
 // AboutFeedbackButton is the package's AboutFeedbackButton in the language of msgs.
 func (msgs Messages) AboutFeedbackButton() string { return msgs.text(textAboutFeedbackButton) }
 
 // AboutUpdates says "Updates"
 // in the language the app shows under cx.
-func AboutUpdates(cx *core.Scope) string { return For(cx).AboutUpdates() }
+func AboutUpdates(cx *core.Scope) string { return textFor(cx, textAboutUpdates) }
 
 // AboutUpdates is the package's AboutUpdates in the language of msgs.
 func (msgs Messages) AboutUpdates() string { return msgs.text(textAboutUpdates) }
 
 // AboutAutoUpdate says "Automatic updates"
 // in the language the app shows under cx.
-func AboutAutoUpdate(cx *core.Scope) string { return For(cx).AboutAutoUpdate() }
+func AboutAutoUpdate(cx *core.Scope) string { return textFor(cx, textAboutAutoUpdate) }
 
 // AboutAutoUpdate is the package's AboutAutoUpdate in the language of msgs.
 func (msgs Messages) AboutAutoUpdate() string { return msgs.text(textAboutAutoUpdate) }
 
 // AboutAutoUpdateHint says "Off by default; when enabled, checks after startup at most once a day and asks before installing"
 // in the language the app shows under cx.
-func AboutAutoUpdateHint(cx *core.Scope) string { return For(cx).AboutAutoUpdateHint() }
+func AboutAutoUpdateHint(cx *core.Scope) string { return textFor(cx, textAboutAutoUpdateHint) }
 
 // AboutAutoUpdateHint is the package's AboutAutoUpdateHint in the language of msgs.
 func (msgs Messages) AboutAutoUpdateHint() string { return msgs.text(textAboutAutoUpdateHint) }
 
 // AboutCheckUpdates says "Check for updates"
 // in the language the app shows under cx.
-func AboutCheckUpdates(cx *core.Scope) string { return For(cx).AboutCheckUpdates() }
+func AboutCheckUpdates(cx *core.Scope) string { return textFor(cx, textAboutCheckUpdates) }
 
 // AboutCheckUpdates is the package's AboutCheckUpdates in the language of msgs.
 func (msgs Messages) AboutCheckUpdates() string { return msgs.text(textAboutCheckUpdates) }
 
 // AboutCheckUpdatesHint says "Check now even when automatic updates are off; asks before downloading and installing"
 // in the language the app shows under cx.
-func AboutCheckUpdatesHint(cx *core.Scope) string { return For(cx).AboutCheckUpdatesHint() }
+func AboutCheckUpdatesHint(cx *core.Scope) string { return textFor(cx, textAboutCheckUpdatesHint) }
 
 // AboutCheckUpdatesHint is the package's AboutCheckUpdatesHint in the language of msgs.
 func (msgs Messages) AboutCheckUpdatesHint() string { return msgs.text(textAboutCheckUpdatesHint) }
 
 // AboutCheckNow says "Check now"
 // in the language the app shows under cx.
-func AboutCheckNow(cx *core.Scope) string { return For(cx).AboutCheckNow() }
+func AboutCheckNow(cx *core.Scope) string { return textFor(cx, textAboutCheckNow) }
 
 // AboutCheckNow is the package's AboutCheckNow in the language of msgs.
 func (msgs Messages) AboutCheckNow() string { return msgs.text(textAboutCheckNow) }
 
 // AboutReleases says "Release notes"
 // in the language the app shows under cx.
-func AboutReleases(cx *core.Scope) string { return For(cx).AboutReleases() }
+func AboutReleases(cx *core.Scope) string { return textFor(cx, textAboutReleases) }
 
 // AboutReleases is the package's AboutReleases in the language of msgs.
 func (msgs Messages) AboutReleases() string { return msgs.text(textAboutReleases) }
 
 // AboutReleasesHint says "See what changed in each version and download it on GitHub"
 // in the language the app shows under cx.
-func AboutReleasesHint(cx *core.Scope) string { return For(cx).AboutReleasesHint() }
+func AboutReleasesHint(cx *core.Scope) string { return textFor(cx, textAboutReleasesHint) }
 
 // AboutReleasesHint is the package's AboutReleasesHint in the language of msgs.
 func (msgs Messages) AboutReleasesHint() string { return msgs.text(textAboutReleasesHint) }
 
 // AboutOpen says "Open"
 // in the language the app shows under cx.
-func AboutOpen(cx *core.Scope) string { return For(cx).AboutOpen() }
+func AboutOpen(cx *core.Scope) string { return textFor(cx, textAboutOpen) }
 
 // AboutOpen is the package's AboutOpen in the language of msgs.
 func (msgs Messages) AboutOpen() string { return msgs.text(textAboutOpen) }
 
 // AboutLicenses says "Sources and licenses"
 // in the language the app shows under cx.
-func AboutLicenses(cx *core.Scope) string { return For(cx).AboutLicenses() }
+func AboutLicenses(cx *core.Scope) string { return textFor(cx, textAboutLicenses) }
 
 // AboutLicenses is the package's AboutLicenses in the language of msgs.
 func (msgs Messages) AboutLicenses() string { return msgs.text(textAboutLicenses) }
 
 // AboutLicense says "License"
 // in the language the app shows under cx.
-func AboutLicense(cx *core.Scope) string { return For(cx).AboutLicense() }
+func AboutLicense(cx *core.Scope) string { return textFor(cx, textAboutLicense) }
 
 // AboutLicense is the package's AboutLicense in the language of msgs.
 func (msgs Messages) AboutLicense() string { return msgs.text(textAboutLicense) }
 
 // AboutNotices says "Third-party software"
 // in the language the app shows under cx.
-func AboutNotices(cx *core.Scope) string { return For(cx).AboutNotices() }
+func AboutNotices(cx *core.Scope) string { return textFor(cx, textAboutNotices) }
 
 // AboutNotices is the package's AboutNotices in the language of msgs.
 func (msgs Messages) AboutNotices() string { return msgs.text(textAboutNotices) }
 
 // AboutNoticesHint says "The open-source software FreeView uses and its licenses; THIRD_PARTY_NOTICES.txt is also in the install folder"
 // in the language the app shows under cx.
-func AboutNoticesHint(cx *core.Scope) string { return For(cx).AboutNoticesHint() }
+func AboutNoticesHint(cx *core.Scope) string { return textFor(cx, textAboutNoticesHint) }
 
 // AboutNoticesHint is the package's AboutNoticesHint in the language of msgs.
 func (msgs Messages) AboutNoticesHint() string { return msgs.text(textAboutNoticesHint) }
 
 // AboutIcons says "Icons"
 // in the language the app shows under cx.
-func AboutIcons(cx *core.Scope) string { return For(cx).AboutIcons() }
+func AboutIcons(cx *core.Scope) string { return textFor(cx, textAboutIcons) }
 
 // AboutIcons is the package's AboutIcons in the language of msgs.
 func (msgs Messages) AboutIcons() string { return msgs.text(textAboutIcons) }
 
 // AboutIconsHint says "Solar Icons by 480 Design, licensed under CC BY 4.0"
 // in the language the app shows under cx.
-func AboutIconsHint(cx *core.Scope) string { return For(cx).AboutIconsHint() }
+func AboutIconsHint(cx *core.Scope) string { return textFor(cx, textAboutIconsHint) }
 
 // AboutIconsHint is the package's AboutIconsHint in the language of msgs.
 func (msgs Messages) AboutIconsHint() string { return msgs.text(textAboutIconsHint) }
 
 // AboutView says "View"
 // in the language the app shows under cx.
-func AboutView(cx *core.Scope) string { return For(cx).AboutView() }
+func AboutView(cx *core.Scope) string { return textFor(cx, textAboutView) }
 
 // AboutView is the package's AboutView in the language of msgs.
 func (msgs Messages) AboutView() string { return msgs.text(textAboutView) }
 
 // AboutOpenFailed says "Cannot open the link"
 // in the language the app shows under cx.
-func AboutOpenFailed(cx *core.Scope) string { return For(cx).AboutOpenFailed() }
+func AboutOpenFailed(cx *core.Scope) string { return textFor(cx, textAboutOpenFailed) }
 
 // AboutOpenFailed is the package's AboutOpenFailed in the language of msgs.
 func (msgs Messages) AboutOpenFailed() string { return msgs.text(textAboutOpenFailed) }
 
 // CodecAV1 says "Install AV1 Video Extension from the Microsoft Store"
 // in the language the app shows under cx.
-func CodecAV1(cx *core.Scope) string { return For(cx).CodecAV1() }
+func CodecAV1(cx *core.Scope) string { return textFor(cx, textCodecAV1) }
 
 // CodecAV1 is the package's CodecAV1 in the language of msgs.
 func (msgs Messages) CodecAV1() string { return msgs.text(textCodecAV1) }
 
 // CodecRaw says "Install Raw Image Extension from the Microsoft Store"
 // in the language the app shows under cx.
-func CodecRaw(cx *core.Scope) string { return For(cx).CodecRaw() }
+func CodecRaw(cx *core.Scope) string { return textFor(cx, textCodecRaw) }
 
 // CodecRaw is the package's CodecRaw in the language of msgs.
 func (msgs Messages) CodecRaw() string { return msgs.text(textCodecRaw) }
 
 // AboutApp says "Information"
 // in the language the app shows under cx.
-func AboutApp(cx *core.Scope) string { return For(cx).AboutApp() }
+func AboutApp(cx *core.Scope) string { return textFor(cx, textAboutApp) }
 
 // AboutApp is the package's AboutApp in the language of msgs.
 func (msgs Messages) AboutApp() string { return msgs.text(textAboutApp) }
@@ -3352,28 +2270,28 @@ func (msgs Messages) UpdateTitle(version string) string {
 
 // UpdateMessage says "Download and install it now? FreeView closes during the install and opens again when it is done"
 // in the language the app shows under cx.
-func UpdateMessage(cx *core.Scope) string { return For(cx).UpdateMessage() }
+func UpdateMessage(cx *core.Scope) string { return textFor(cx, textUpdateMessage) }
 
 // UpdateMessage is the package's UpdateMessage in the language of msgs.
 func (msgs Messages) UpdateMessage() string { return msgs.text(textUpdateMessage) }
 
 // UpdateInstall says "Download and install"
 // in the language the app shows under cx.
-func UpdateInstall(cx *core.Scope) string { return For(cx).UpdateInstall() }
+func UpdateInstall(cx *core.Scope) string { return textFor(cx, textUpdateInstall) }
 
 // UpdateInstall is the package's UpdateInstall in the language of msgs.
 func (msgs Messages) UpdateInstall() string { return msgs.text(textUpdateInstall) }
 
 // UpdateLater says "Later"
 // in the language the app shows under cx.
-func UpdateLater(cx *core.Scope) string { return For(cx).UpdateLater() }
+func UpdateLater(cx *core.Scope) string { return textFor(cx, textUpdateLater) }
 
 // UpdateLater is the package's UpdateLater in the language of msgs.
 func (msgs Messages) UpdateLater() string { return msgs.text(textUpdateLater) }
 
 // UpdateUpToDateTitle says "FreeView is up to date"
 // in the language the app shows under cx.
-func UpdateUpToDateTitle(cx *core.Scope) string { return For(cx).UpdateUpToDateTitle() }
+func UpdateUpToDateTitle(cx *core.Scope) string { return textFor(cx, textUpdateUpToDateTitle) }
 
 // UpdateUpToDateTitle is the package's UpdateUpToDateTitle in the language of msgs.
 func (msgs Messages) UpdateUpToDateTitle() string { return msgs.text(textUpdateUpToDateTitle) }
@@ -3404,7 +2322,7 @@ func (msgs Messages) UpdateUpToDateMessage(version string) string {
 
 // UpdateFailedTitle says "Update failed"
 // in the language the app shows under cx.
-func UpdateFailedTitle(cx *core.Scope) string { return For(cx).UpdateFailedTitle() }
+func UpdateFailedTitle(cx *core.Scope) string { return textFor(cx, textUpdateFailedTitle) }
 
 // UpdateFailedTitle is the package's UpdateFailedTitle in the language of msgs.
 func (msgs Messages) UpdateFailedTitle() string { return msgs.text(textUpdateFailedTitle) }
@@ -3435,98 +2353,98 @@ func (msgs Messages) UpdateFailedMessage(error_ string) string {
 
 // UpdateOk says "OK"
 // in the language the app shows under cx.
-func UpdateOk(cx *core.Scope) string { return For(cx).UpdateOk() }
+func UpdateOk(cx *core.Scope) string { return textFor(cx, textUpdateOk) }
 
 // UpdateOk is the package's UpdateOk in the language of msgs.
 func (msgs Messages) UpdateOk() string { return msgs.text(textUpdateOk) }
 
 // ActionNavigator says "Overview"
 // in the language the app shows under cx.
-func ActionNavigator(cx *core.Scope) string { return For(cx).ActionNavigator() }
+func ActionNavigator(cx *core.Scope) string { return textFor(cx, textActionNavigator) }
 
 // ActionNavigator is the package's ActionNavigator in the language of msgs.
 func (msgs Messages) ActionNavigator() string { return msgs.text(textActionNavigator) }
 
 // ActionFilmstrip says "Thumbnail strip"
 // in the language the app shows under cx.
-func ActionFilmstrip(cx *core.Scope) string { return For(cx).ActionFilmstrip() }
+func ActionFilmstrip(cx *core.Scope) string { return textFor(cx, textActionFilmstrip) }
 
 // ActionFilmstrip is the package's ActionFilmstrip in the language of msgs.
 func (msgs Messages) ActionFilmstrip() string { return msgs.text(textActionFilmstrip) }
 
 // ActionRename says "Rename"
 // in the language the app shows under cx.
-func ActionRename(cx *core.Scope) string { return For(cx).ActionRename() }
+func ActionRename(cx *core.Scope) string { return textFor(cx, textActionRename) }
 
 // ActionRename is the package's ActionRename in the language of msgs.
 func (msgs Messages) ActionRename() string { return msgs.text(textActionRename) }
 
 // ActionCopyTo says "Copy to folder"
 // in the language the app shows under cx.
-func ActionCopyTo(cx *core.Scope) string { return For(cx).ActionCopyTo() }
+func ActionCopyTo(cx *core.Scope) string { return textFor(cx, textActionCopyTo) }
 
 // ActionCopyTo is the package's ActionCopyTo in the language of msgs.
 func (msgs Messages) ActionCopyTo() string { return msgs.text(textActionCopyTo) }
 
 // ActionMoveTo says "Move to folder"
 // in the language the app shows under cx.
-func ActionMoveTo(cx *core.Scope) string { return For(cx).ActionMoveTo() }
+func ActionMoveTo(cx *core.Scope) string { return textFor(cx, textActionMoveTo) }
 
 // ActionMoveTo is the package's ActionMoveTo in the language of msgs.
 func (msgs Messages) ActionMoveTo() string { return msgs.text(textActionMoveTo) }
 
 // ActionOpenWith says "Open in external editor"
 // in the language the app shows under cx.
-func ActionOpenWith(cx *core.Scope) string { return For(cx).ActionOpenWith() }
+func ActionOpenWith(cx *core.Scope) string { return textFor(cx, textActionOpenWith) }
 
 // ActionOpenWith is the package's ActionOpenWith in the language of msgs.
 func (msgs Messages) ActionOpenWith() string { return msgs.text(textActionOpenWith) }
 
 // ActionProperties says "File properties"
 // in the language the app shows under cx.
-func ActionProperties(cx *core.Scope) string { return For(cx).ActionProperties() }
+func ActionProperties(cx *core.Scope) string { return textFor(cx, textActionProperties) }
 
 // ActionProperties is the package's ActionProperties in the language of msgs.
 func (msgs Messages) ActionProperties() string { return msgs.text(textActionProperties) }
 
 // ActionExportVideo says "Export live photo video"
 // in the language the app shows under cx.
-func ActionExportVideo(cx *core.Scope) string { return For(cx).ActionExportVideo() }
+func ActionExportVideo(cx *core.Scope) string { return textFor(cx, textActionExportVideo) }
 
 // ActionExportVideo is the package's ActionExportVideo in the language of msgs.
 func (msgs Messages) ActionExportVideo() string { return msgs.text(textActionExportVideo) }
 
 // ActionAnimPause says "Pause or play animation"
 // in the language the app shows under cx.
-func ActionAnimPause(cx *core.Scope) string { return For(cx).ActionAnimPause() }
+func ActionAnimPause(cx *core.Scope) string { return textFor(cx, textActionAnimPause) }
 
 // ActionAnimPause is the package's ActionAnimPause in the language of msgs.
 func (msgs Messages) ActionAnimPause() string { return msgs.text(textActionAnimPause) }
 
 // ActionAnimPrev says "Previous animation frame"
 // in the language the app shows under cx.
-func ActionAnimPrev(cx *core.Scope) string { return For(cx).ActionAnimPrev() }
+func ActionAnimPrev(cx *core.Scope) string { return textFor(cx, textActionAnimPrev) }
 
 // ActionAnimPrev is the package's ActionAnimPrev in the language of msgs.
 func (msgs Messages) ActionAnimPrev() string { return msgs.text(textActionAnimPrev) }
 
 // ActionAnimNext says "Next animation frame"
 // in the language the app shows under cx.
-func ActionAnimNext(cx *core.Scope) string { return For(cx).ActionAnimNext() }
+func ActionAnimNext(cx *core.Scope) string { return textFor(cx, textActionAnimNext) }
 
 // ActionAnimNext is the package's ActionAnimNext in the language of msgs.
 func (msgs Messages) ActionAnimNext() string { return msgs.text(textActionAnimNext) }
 
 // ActionAnimFaster says "Faster animation"
 // in the language the app shows under cx.
-func ActionAnimFaster(cx *core.Scope) string { return For(cx).ActionAnimFaster() }
+func ActionAnimFaster(cx *core.Scope) string { return textFor(cx, textActionAnimFaster) }
 
 // ActionAnimFaster is the package's ActionAnimFaster in the language of msgs.
 func (msgs Messages) ActionAnimFaster() string { return msgs.text(textActionAnimFaster) }
 
 // ActionAnimSlower says "Slower animation"
 // in the language the app shows under cx.
-func ActionAnimSlower(cx *core.Scope) string { return For(cx).ActionAnimSlower() }
+func ActionAnimSlower(cx *core.Scope) string { return textFor(cx, textActionAnimSlower) }
 
 // ActionAnimSlower is the package's ActionAnimSlower in the language of msgs.
 func (msgs Messages) ActionAnimSlower() string { return msgs.text(textActionAnimSlower) }
@@ -3557,14 +2475,14 @@ func (msgs Messages) AnimFrame(frame string, count string) string {
 
 // AnimPaused says "Animation paused"
 // in the language the app shows under cx.
-func AnimPaused(cx *core.Scope) string { return For(cx).AnimPaused() }
+func AnimPaused(cx *core.Scope) string { return textFor(cx, textAnimPaused) }
 
 // AnimPaused is the package's AnimPaused in the language of msgs.
 func (msgs Messages) AnimPaused() string { return msgs.text(textAnimPaused) }
 
 // AnimPlaying says "Animation playing"
 // in the language the app shows under cx.
-func AnimPlaying(cx *core.Scope) string { return For(cx).AnimPlaying() }
+func AnimPlaying(cx *core.Scope) string { return textFor(cx, textAnimPlaying) }
 
 // AnimPlaying is the package's AnimPlaying in the language of msgs.
 func (msgs Messages) AnimPlaying() string { return msgs.text(textAnimPlaying) }
@@ -3593,21 +2511,21 @@ func (msgs Messages) AnimSpeed(speed string) string {
 
 // AnimTooLarge says "The animation is too large to control frame by frame"
 // in the language the app shows under cx.
-func AnimTooLarge(cx *core.Scope) string { return For(cx).AnimTooLarge() }
+func AnimTooLarge(cx *core.Scope) string { return textFor(cx, textAnimTooLarge) }
 
 // AnimTooLarge is the package's AnimTooLarge in the language of msgs.
 func (msgs Messages) AnimTooLarge() string { return msgs.text(textAnimTooLarge) }
 
 // NotAnimated says "This image is not an animation"
 // in the language the app shows under cx.
-func NotAnimated(cx *core.Scope) string { return For(cx).NotAnimated() }
+func NotAnimated(cx *core.Scope) string { return textFor(cx, textNotAnimated) }
 
 // NotAnimated is the package's NotAnimated in the language of msgs.
 func (msgs Messages) NotAnimated() string { return msgs.text(textNotAnimated) }
 
 // ArchiveNoChange says "Images inside an archive cannot be renamed or moved"
 // in the language the app shows under cx.
-func ArchiveNoChange(cx *core.Scope) string { return For(cx).ArchiveNoChange() }
+func ArchiveNoChange(cx *core.Scope) string { return textFor(cx, textArchiveNoChange) }
 
 // ArchiveNoChange is the package's ArchiveNoChange in the language of msgs.
 func (msgs Messages) ArchiveNoChange() string { return msgs.text(textArchiveNoChange) }
@@ -3750,28 +2668,28 @@ func (msgs Messages) RenameFailed(error_ string) string {
 
 // NameEmpty says "The name is empty"
 // in the language the app shows under cx.
-func NameEmpty(cx *core.Scope) string { return For(cx).NameEmpty() }
+func NameEmpty(cx *core.Scope) string { return textFor(cx, textNameEmpty) }
 
 // NameEmpty is the package's NameEmpty in the language of msgs.
 func (msgs Messages) NameEmpty() string { return msgs.text(textNameEmpty) }
 
 // NameInvalid says "The name cannot contain \\ / : * ? \" < > | and similar characters"
 // in the language the app shows under cx.
-func NameInvalid(cx *core.Scope) string { return For(cx).NameInvalid() }
+func NameInvalid(cx *core.Scope) string { return textFor(cx, textNameInvalid) }
 
 // NameInvalid is the package's NameInvalid in the language of msgs.
 func (msgs Messages) NameInvalid() string { return msgs.text(textNameInvalid) }
 
 // NameReserved says "Windows reserves this name"
 // in the language the app shows under cx.
-func NameReserved(cx *core.Scope) string { return For(cx).NameReserved() }
+func NameReserved(cx *core.Scope) string { return textFor(cx, textNameReserved) }
 
 // NameReserved is the package's NameReserved in the language of msgs.
 func (msgs Messages) NameReserved() string { return msgs.text(textNameReserved) }
 
 // NameExists says "A file with this name exists"
 // in the language the app shows under cx.
-func NameExists(cx *core.Scope) string { return For(cx).NameExists() }
+func NameExists(cx *core.Scope) string { return textFor(cx, textNameExists) }
 
 // NameExists is the package's NameExists in the language of msgs.
 func (msgs Messages) NameExists() string { return msgs.text(textNameExists) }
@@ -3822,21 +2740,21 @@ func (msgs Messages) PropertiesFailed(error_ string) string {
 
 // PickEditor says "Choose the external editor"
 // in the language the app shows under cx.
-func PickEditor(cx *core.Scope) string { return For(cx).PickEditor() }
+func PickEditor(cx *core.Scope) string { return textFor(cx, textPickEditor) }
 
 // PickEditor is the package's PickEditor in the language of msgs.
 func (msgs Messages) PickEditor() string { return msgs.text(textPickEditor) }
 
 // PickFolder says "Choose the target folder"
 // in the language the app shows under cx.
-func PickFolder(cx *core.Scope) string { return For(cx).PickFolder() }
+func PickFolder(cx *core.Scope) string { return textFor(cx, textPickFolder) }
 
 // PickFolder is the package's PickFolder in the language of msgs.
 func (msgs Messages) PickFolder() string { return msgs.text(textPickFolder) }
 
 // NoMotion says "This image has no live photo video"
 // in the language the app shows under cx.
-func NoMotion(cx *core.Scope) string { return For(cx).NoMotion() }
+func NoMotion(cx *core.Scope) string { return textFor(cx, textNoMotion) }
 
 // NoMotion is the package's NoMotion in the language of msgs.
 func (msgs Messages) NoMotion() string { return msgs.text(textNoMotion) }
@@ -3887,14 +2805,14 @@ func (msgs Messages) VideoSaveFailed(error_ string) string {
 
 // LoadNotFound says "The file does not exist or was moved"
 // in the language the app shows under cx.
-func LoadNotFound(cx *core.Scope) string { return For(cx).LoadNotFound() }
+func LoadNotFound(cx *core.Scope) string { return textFor(cx, textLoadNotFound) }
 
 // LoadNotFound is the package's LoadNotFound in the language of msgs.
 func (msgs Messages) LoadNotFound() string { return msgs.text(textLoadNotFound) }
 
 // LoadUnsupported says "This format is not supported"
 // in the language the app shows under cx.
-func LoadUnsupported(cx *core.Scope) string { return For(cx).LoadUnsupported() }
+func LoadUnsupported(cx *core.Scope) string { return textFor(cx, textLoadUnsupported) }
 
 // LoadUnsupported is the package's LoadUnsupported in the language of msgs.
 func (msgs Messages) LoadUnsupported() string { return msgs.text(textLoadUnsupported) }
@@ -3923,98 +2841,98 @@ func (msgs Messages) LoadDecodeFailed(error_ string) string {
 
 // InfoCamera says "Camera"
 // in the language the app shows under cx.
-func InfoCamera(cx *core.Scope) string { return For(cx).InfoCamera() }
+func InfoCamera(cx *core.Scope) string { return textFor(cx, textInfoCamera) }
 
 // InfoCamera is the package's InfoCamera in the language of msgs.
 func (msgs Messages) InfoCamera() string { return msgs.text(textInfoCamera) }
 
 // InfoLens says "Lens"
 // in the language the app shows under cx.
-func InfoLens(cx *core.Scope) string { return For(cx).InfoLens() }
+func InfoLens(cx *core.Scope) string { return textFor(cx, textInfoLens) }
 
 // InfoLens is the package's InfoLens in the language of msgs.
 func (msgs Messages) InfoLens() string { return msgs.text(textInfoLens) }
 
 // InfoExposure says "Exposure"
 // in the language the app shows under cx.
-func InfoExposure(cx *core.Scope) string { return For(cx).InfoExposure() }
+func InfoExposure(cx *core.Scope) string { return textFor(cx, textInfoExposure) }
 
 // InfoExposure is the package's InfoExposure in the language of msgs.
 func (msgs Messages) InfoExposure() string { return msgs.text(textInfoExposure) }
 
 // InfoTaken says "Taken"
 // in the language the app shows under cx.
-func InfoTaken(cx *core.Scope) string { return For(cx).InfoTaken() }
+func InfoTaken(cx *core.Scope) string { return textFor(cx, textInfoTaken) }
 
 // InfoTaken is the package's InfoTaken in the language of msgs.
 func (msgs Messages) InfoTaken() string { return msgs.text(textInfoTaken) }
 
 // InfoGPS says "Location"
 // in the language the app shows under cx.
-func InfoGPS(cx *core.Scope) string { return For(cx).InfoGPS() }
+func InfoGPS(cx *core.Scope) string { return textFor(cx, textInfoGPS) }
 
 // InfoGPS is the package's InfoGPS in the language of msgs.
 func (msgs Messages) InfoGPS() string { return msgs.text(textInfoGPS) }
 
 // InfoSoftware says "Software"
 // in the language the app shows under cx.
-func InfoSoftware(cx *core.Scope) string { return For(cx).InfoSoftware() }
+func InfoSoftware(cx *core.Scope) string { return textFor(cx, textInfoSoftware) }
 
 // InfoSoftware is the package's InfoSoftware in the language of msgs.
 func (msgs Messages) InfoSoftware() string { return msgs.text(textInfoSoftware) }
 
 // InfoComment says "Comment"
 // in the language the app shows under cx.
-func InfoComment(cx *core.Scope) string { return For(cx).InfoComment() }
+func InfoComment(cx *core.Scope) string { return textFor(cx, textInfoComment) }
 
 // InfoComment is the package's InfoComment in the language of msgs.
 func (msgs Messages) InfoComment() string { return msgs.text(textInfoComment) }
 
 // InfoPrompt says "AI prompt"
 // in the language the app shows under cx.
-func InfoPrompt(cx *core.Scope) string { return For(cx).InfoPrompt() }
+func InfoPrompt(cx *core.Scope) string { return textFor(cx, textInfoPrompt) }
 
 // InfoPrompt is the package's InfoPrompt in the language of msgs.
 func (msgs Messages) InfoPrompt() string { return msgs.text(textInfoPrompt) }
 
 // CopyPrompt says "Copy full prompt"
 // in the language the app shows under cx.
-func CopyPrompt(cx *core.Scope) string { return For(cx).CopyPrompt() }
+func CopyPrompt(cx *core.Scope) string { return textFor(cx, textCopyPrompt) }
 
 // CopyPrompt is the package's CopyPrompt in the language of msgs.
 func (msgs Messages) CopyPrompt() string { return msgs.text(textCopyPrompt) }
 
 // PromptCopied says "Full prompt copied"
 // in the language the app shows under cx.
-func PromptCopied(cx *core.Scope) string { return For(cx).PromptCopied() }
+func PromptCopied(cx *core.Scope) string { return textFor(cx, textPromptCopied) }
 
 // PromptCopied is the package's PromptCopied in the language of msgs.
 func (msgs Messages) PromptCopied() string { return msgs.text(textPromptCopied) }
 
 // InfoLive says "Live photo, its video can be exported"
 // in the language the app shows under cx.
-func InfoLive(cx *core.Scope) string { return For(cx).InfoLive() }
+func InfoLive(cx *core.Scope) string { return textFor(cx, textInfoLive) }
 
 // InfoLive is the package's InfoLive in the language of msgs.
 func (msgs Messages) InfoLive() string { return msgs.text(textInfoLive) }
 
 // InfoCurrentImage says "Current image"
 // in the language the app shows under cx.
-func InfoCurrentImage(cx *core.Scope) string { return For(cx).InfoCurrentImage() }
+func InfoCurrentImage(cx *core.Scope) string { return textFor(cx, textInfoCurrentImage) }
 
 // InfoCurrentImage is the package's InfoCurrentImage in the language of msgs.
 func (msgs Messages) InfoCurrentImage() string { return msgs.text(textInfoCurrentImage) }
 
 // InfoLiveCache says "Live cache"
 // in the language the app shows under cx.
-func InfoLiveCache(cx *core.Scope) string { return For(cx).InfoLiveCache() }
+func InfoLiveCache(cx *core.Scope) string { return textFor(cx, textInfoLiveCache) }
 
 // InfoLiveCache is the package's InfoLiveCache in the language of msgs.
 func (msgs Messages) InfoLiveCache() string { return msgs.text(textInfoLiveCache) }
 
 // InfoImageDetails says "Image details"
 // in the language the app shows under cx.
-func InfoImageDetails(cx *core.Scope) string { return For(cx).InfoImageDetails() }
+func InfoImageDetails(cx *core.Scope) string { return textFor(cx, textInfoImageDetails) }
 
 // InfoImageDetails is the package's InfoImageDetails in the language of msgs.
 func (msgs Messages) InfoImageDetails() string { return msgs.text(textInfoImageDetails) }
@@ -4043,14 +2961,14 @@ func (msgs Messages) InfoLoadingFile(name string) string {
 
 // InfoWindowTotals says "Window totals"
 // in the language the app shows under cx.
-func InfoWindowTotals(cx *core.Scope) string { return For(cx).InfoWindowTotals() }
+func InfoWindowTotals(cx *core.Scope) string { return textFor(cx, textInfoWindowTotals) }
 
 // InfoWindowTotals is the package's InfoWindowTotals in the language of msgs.
 func (msgs Messages) InfoWindowTotals() string { return msgs.text(textInfoWindowTotals) }
 
 // CacheCountLabel says "Images cached"
 // in the language the app shows under cx.
-func CacheCountLabel(cx *core.Scope) string { return For(cx).CacheCountLabel() }
+func CacheCountLabel(cx *core.Scope) string { return textFor(cx, textCacheCountLabel) }
 
 // CacheCountLabel is the package's CacheCountLabel in the language of msgs.
 func (msgs Messages) CacheCountLabel() string { return msgs.text(textCacheCountLabel) }
@@ -4145,42 +3063,42 @@ func (msgs Messages) CacheBoth(state string) string {
 
 // CacheQueued says "Queued"
 // in the language the app shows under cx.
-func CacheQueued(cx *core.Scope) string { return For(cx).CacheQueued() }
+func CacheQueued(cx *core.Scope) string { return textFor(cx, textCacheQueued) }
 
 // CacheQueued is the package's CacheQueued in the language of msgs.
 func (msgs Messages) CacheQueued() string { return msgs.text(textCacheQueued) }
 
 // CacheReading says "Reading"
 // in the language the app shows under cx.
-func CacheReading(cx *core.Scope) string { return For(cx).CacheReading() }
+func CacheReading(cx *core.Scope) string { return textFor(cx, textCacheReading) }
 
 // CacheReading is the package's CacheReading in the language of msgs.
 func (msgs Messages) CacheReading() string { return msgs.text(textCacheReading) }
 
 // CacheAbsent says "Not cached"
 // in the language the app shows under cx.
-func CacheAbsent(cx *core.Scope) string { return For(cx).CacheAbsent() }
+func CacheAbsent(cx *core.Scope) string { return textFor(cx, textCacheAbsent) }
 
 // CacheAbsent is the package's CacheAbsent in the language of msgs.
 func (msgs Messages) CacheAbsent() string { return msgs.text(textCacheAbsent) }
 
 // CacheReady says "Ready"
 // in the language the app shows under cx.
-func CacheReady(cx *core.Scope) string { return For(cx).CacheReady() }
+func CacheReady(cx *core.Scope) string { return textFor(cx, textCacheReady) }
 
 // CacheReady is the package's CacheReady in the language of msgs.
 func (msgs Messages) CacheReady() string { return msgs.text(textCacheReady) }
 
 // CachePreparing says "Preparing"
 // in the language the app shows under cx.
-func CachePreparing(cx *core.Scope) string { return For(cx).CachePreparing() }
+func CachePreparing(cx *core.Scope) string { return textFor(cx, textCachePreparing) }
 
 // CachePreparing is the package's CachePreparing in the language of msgs.
 func (msgs Messages) CachePreparing() string { return msgs.text(textCachePreparing) }
 
 // CacheFileReady says "File cached"
 // in the language the app shows under cx.
-func CacheFileReady(cx *core.Scope) string { return For(cx).CacheFileReady() }
+func CacheFileReady(cx *core.Scope) string { return textFor(cx, textCacheFileReady) }
 
 // CacheFileReady is the package's CacheFileReady in the language of msgs.
 func (msgs Messages) CacheFileReady() string { return msgs.text(textCacheFileReady) }
@@ -4255,119 +3173,121 @@ func (msgs Messages) CacheTotals(hits string, reads string, evictions string) st
 
 // CacheLoading says "Loading"
 // in the language the app shows under cx.
-func CacheLoading(cx *core.Scope) string { return For(cx).CacheLoading() }
+func CacheLoading(cx *core.Scope) string { return textFor(cx, textCacheLoading) }
 
 // CacheLoading is the package's CacheLoading in the language of msgs.
 func (msgs Messages) CacheLoading() string { return msgs.text(textCacheLoading) }
 
 // CacheLoaded says "Loaded"
 // in the language the app shows under cx.
-func CacheLoaded(cx *core.Scope) string { return For(cx).CacheLoaded() }
+func CacheLoaded(cx *core.Scope) string { return textFor(cx, textCacheLoaded) }
 
 // CacheLoaded is the package's CacheLoaded in the language of msgs.
 func (msgs Messages) CacheLoaded() string { return msgs.text(textCacheLoaded) }
 
 // CacheHit says "Cache hit"
 // in the language the app shows under cx.
-func CacheHit(cx *core.Scope) string { return For(cx).CacheHit() }
+func CacheHit(cx *core.Scope) string { return textFor(cx, textCacheHit) }
 
 // CacheHit is the package's CacheHit in the language of msgs.
 func (msgs Messages) CacheHit() string { return msgs.text(textCacheHit) }
 
 // CacheFailed says "Load failed"
 // in the language the app shows under cx.
-func CacheFailed(cx *core.Scope) string { return For(cx).CacheFailed() }
+func CacheFailed(cx *core.Scope) string { return textFor(cx, textCacheFailed) }
 
 // CacheFailed is the package's CacheFailed in the language of msgs.
 func (msgs Messages) CacheFailed() string { return msgs.text(textCacheFailed) }
 
 // PrefsEnhanceGroup says "Enhancements"
 // in the language the app shows under cx.
-func PrefsEnhanceGroup(cx *core.Scope) string { return For(cx).PrefsEnhanceGroup() }
+func PrefsEnhanceGroup(cx *core.Scope) string { return textFor(cx, textPrefsEnhanceGroup) }
 
 // PrefsEnhanceGroup is the package's PrefsEnhanceGroup in the language of msgs.
 func (msgs Messages) PrefsEnhanceGroup() string { return msgs.text(textPrefsEnhanceGroup) }
 
 // PrefsNavigator says "Overview"
 // in the language the app shows under cx.
-func PrefsNavigator(cx *core.Scope) string { return For(cx).PrefsNavigator() }
+func PrefsNavigator(cx *core.Scope) string { return textFor(cx, textPrefsNavigator) }
 
 // PrefsNavigator is the package's PrefsNavigator in the language of msgs.
 func (msgs Messages) PrefsNavigator() string { return msgs.text(textPrefsNavigator) }
 
 // PrefsNavigatorHint says "When the image overflows the window, show all of it and the visible part at the bottom right; click or drag to move there"
 // in the language the app shows under cx.
-func PrefsNavigatorHint(cx *core.Scope) string { return For(cx).PrefsNavigatorHint() }
+func PrefsNavigatorHint(cx *core.Scope) string { return textFor(cx, textPrefsNavigatorHint) }
 
 // PrefsNavigatorHint is the package's PrefsNavigatorHint in the language of msgs.
 func (msgs Messages) PrefsNavigatorHint() string { return msgs.text(textPrefsNavigatorHint) }
 
 // PrefsFilmstrip says "Thumbnail strip"
 // in the language the app shows under cx.
-func PrefsFilmstrip(cx *core.Scope) string { return For(cx).PrefsFilmstrip() }
+func PrefsFilmstrip(cx *core.Scope) string { return textFor(cx, textPrefsFilmstrip) }
 
 // PrefsFilmstrip is the package's PrefsFilmstrip in the language of msgs.
 func (msgs Messages) PrefsFilmstrip() string { return msgs.text(textPrefsFilmstrip) }
 
 // PrefsBottomToolbar says "Bottom toolbar"
 // in the language the app shows under cx.
-func PrefsBottomToolbar(cx *core.Scope) string { return For(cx).PrefsBottomToolbar() }
+func PrefsBottomToolbar(cx *core.Scope) string { return textFor(cx, textPrefsBottomToolbar) }
 
 // PrefsBottomToolbar is the package's PrefsBottomToolbar in the language of msgs.
 func (msgs Messages) PrefsBottomToolbar() string { return msgs.text(textPrefsBottomToolbar) }
 
 // PrefsBottomToolbarHint says "Show navigation and zoom controls when the pointer pauses at the bottom edge"
 // in the language the app shows under cx.
-func PrefsBottomToolbarHint(cx *core.Scope) string { return For(cx).PrefsBottomToolbarHint() }
+func PrefsBottomToolbarHint(cx *core.Scope) string { return textFor(cx, textPrefsBottomToolbarHint) }
 
 // PrefsBottomToolbarHint is the package's PrefsBottomToolbarHint in the language of msgs.
 func (msgs Messages) PrefsBottomToolbarHint() string { return msgs.text(textPrefsBottomToolbarHint) }
 
 // PrefsFilmstripHint says "Show the folder's thumbnails when the mouse is at the bottom of the window"
 // in the language the app shows under cx.
-func PrefsFilmstripHint(cx *core.Scope) string { return For(cx).PrefsFilmstripHint() }
+func PrefsFilmstripHint(cx *core.Scope) string { return textFor(cx, textPrefsFilmstripHint) }
 
 // PrefsFilmstripHint is the package's PrefsFilmstripHint in the language of msgs.
 func (msgs Messages) PrefsFilmstripHint() string { return msgs.text(textPrefsFilmstripHint) }
 
 // PrefsBottomTrigger says "Bottom trigger height"
 // in the language the app shows under cx.
-func PrefsBottomTrigger(cx *core.Scope) string { return For(cx).PrefsBottomTrigger() }
+func PrefsBottomTrigger(cx *core.Scope) string { return textFor(cx, textPrefsBottomTrigger) }
 
 // PrefsBottomTrigger is the package's PrefsBottomTrigger in the language of msgs.
 func (msgs Messages) PrefsBottomTrigger() string { return msgs.text(textPrefsBottomTrigger) }
 
 // PrefsBottomTriggerHint says "How close to the bottom edge the mouse shows the thumbnail strip and bottom toolbar; a larger value shows them sooner"
 // in the language the app shows under cx.
-func PrefsBottomTriggerHint(cx *core.Scope) string { return For(cx).PrefsBottomTriggerHint() }
+func PrefsBottomTriggerHint(cx *core.Scope) string { return textFor(cx, textPrefsBottomTriggerHint) }
 
 // PrefsBottomTriggerHint is the package's PrefsBottomTriggerHint in the language of msgs.
 func (msgs Messages) PrefsBottomTriggerHint() string { return msgs.text(textPrefsBottomTriggerHint) }
 
 // PrefsSmoothZoom says "Smooth when shrinking"
 // in the language the app shows under cx.
-func PrefsSmoothZoom(cx *core.Scope) string { return For(cx).PrefsSmoothZoom() }
+func PrefsSmoothZoom(cx *core.Scope) string { return textFor(cx, textPrefsSmoothZoom) }
 
 // PrefsSmoothZoom is the package's PrefsSmoothZoom in the language of msgs.
 func (msgs Messages) PrefsSmoothZoom() string { return msgs.text(textPrefsSmoothZoom) }
 
 // PrefsSmoothZoomHint says "Resample shrunk images once the view is still, so fine lines do not alias"
 // in the language the app shows under cx.
-func PrefsSmoothZoomHint(cx *core.Scope) string { return For(cx).PrefsSmoothZoomHint() }
+func PrefsSmoothZoomHint(cx *core.Scope) string { return textFor(cx, textPrefsSmoothZoomHint) }
 
 // PrefsSmoothZoomHint is the package's PrefsSmoothZoomHint in the language of msgs.
 func (msgs Messages) PrefsSmoothZoomHint() string { return msgs.text(textPrefsSmoothZoomHint) }
 
 // PrefsColorManagement says "Color management"
 // in the language the app shows under cx.
-func PrefsColorManagement(cx *core.Scope) string { return For(cx).PrefsColorManagement() }
+func PrefsColorManagement(cx *core.Scope) string { return textFor(cx, textPrefsColorManagement) }
 
 // PrefsColorManagement is the package's PrefsColorManagement in the language of msgs.
 func (msgs Messages) PrefsColorManagement() string { return msgs.text(textPrefsColorManagement) }
 
 // PrefsColorManagementHint says "Show images with Adobe RGB, Display P3 and other color profiles in the monitor's colors"
 // in the language the app shows under cx.
-func PrefsColorManagementHint(cx *core.Scope) string { return For(cx).PrefsColorManagementHint() }
+func PrefsColorManagementHint(cx *core.Scope) string {
+	return textFor(cx, textPrefsColorManagementHint)
+}
 
 // PrefsColorManagementHint is the package's PrefsColorManagementHint in the language of msgs.
 func (msgs Messages) PrefsColorManagementHint() string {
@@ -4376,329 +3296,329 @@ func (msgs Messages) PrefsColorManagementHint() string {
 
 // PrefsEdgeClicks says "Click the window edges to move"
 // in the language the app shows under cx.
-func PrefsEdgeClicks(cx *core.Scope) string { return For(cx).PrefsEdgeClicks() }
+func PrefsEdgeClicks(cx *core.Scope) string { return textFor(cx, textPrefsEdgeClicks) }
 
 // PrefsEdgeClicks is the package's PrefsEdgeClicks in the language of msgs.
 func (msgs Messages) PrefsEdgeClicks() string { return msgs.text(textPrefsEdgeClicks) }
 
 // PrefsEdgeClicksHint says "A click on the left or right side shows the previous or next image; on the top left or right corner it rotates"
 // in the language the app shows under cx.
-func PrefsEdgeClicksHint(cx *core.Scope) string { return For(cx).PrefsEdgeClicksHint() }
+func PrefsEdgeClicksHint(cx *core.Scope) string { return textFor(cx, textPrefsEdgeClicksHint) }
 
 // PrefsEdgeClicksHint is the package's PrefsEdgeClicksHint in the language of msgs.
 func (msgs Messages) PrefsEdgeClicksHint() string { return msgs.text(textPrefsEdgeClicksHint) }
 
 // PrefsAnimationSpeed says "Animation speed"
 // in the language the app shows under cx.
-func PrefsAnimationSpeed(cx *core.Scope) string { return For(cx).PrefsAnimationSpeed() }
+func PrefsAnimationSpeed(cx *core.Scope) string { return textFor(cx, textPrefsAnimationSpeed) }
 
 // PrefsAnimationSpeed is the package's PrefsAnimationSpeed in the language of msgs.
 func (msgs Messages) PrefsAnimationSpeed() string { return msgs.text(textPrefsAnimationSpeed) }
 
 // PrefsFilesGroup says "File commands"
 // in the language the app shows under cx.
-func PrefsFilesGroup(cx *core.Scope) string { return For(cx).PrefsFilesGroup() }
+func PrefsFilesGroup(cx *core.Scope) string { return textFor(cx, textPrefsFilesGroup) }
 
 // PrefsFilesGroup is the package's PrefsFilesGroup in the language of msgs.
 func (msgs Messages) PrefsFilesGroup() string { return msgs.text(textPrefsFilesGroup) }
 
 // PrefsExternalEditor says "External editor"
 // in the language the app shows under cx.
-func PrefsExternalEditor(cx *core.Scope) string { return For(cx).PrefsExternalEditor() }
+func PrefsExternalEditor(cx *core.Scope) string { return textFor(cx, textPrefsExternalEditor) }
 
 // PrefsExternalEditor is the package's PrefsExternalEditor in the language of msgs.
 func (msgs Messages) PrefsExternalEditor() string { return msgs.text(textPrefsExternalEditor) }
 
 // PrefsExternalEditorHint says "The program Open in external editor runs; asked for the first time when not set"
 // in the language the app shows under cx.
-func PrefsExternalEditorHint(cx *core.Scope) string { return For(cx).PrefsExternalEditorHint() }
+func PrefsExternalEditorHint(cx *core.Scope) string { return textFor(cx, textPrefsExternalEditorHint) }
 
 // PrefsExternalEditorHint is the package's PrefsExternalEditorHint in the language of msgs.
 func (msgs Messages) PrefsExternalEditorHint() string { return msgs.text(textPrefsExternalEditorHint) }
 
 // PrefsTargetFolder says "Folder to copy and move to"
 // in the language the app shows under cx.
-func PrefsTargetFolder(cx *core.Scope) string { return For(cx).PrefsTargetFolder() }
+func PrefsTargetFolder(cx *core.Scope) string { return textFor(cx, textPrefsTargetFolder) }
 
 // PrefsTargetFolder is the package's PrefsTargetFolder in the language of msgs.
 func (msgs Messages) PrefsTargetFolder() string { return msgs.text(textPrefsTargetFolder) }
 
 // PrefsTargetFolderHint says "Asked for each time when not set"
 // in the language the app shows under cx.
-func PrefsTargetFolderHint(cx *core.Scope) string { return For(cx).PrefsTargetFolderHint() }
+func PrefsTargetFolderHint(cx *core.Scope) string { return textFor(cx, textPrefsTargetFolderHint) }
 
 // PrefsTargetFolderHint is the package's PrefsTargetFolderHint in the language of msgs.
 func (msgs Messages) PrefsTargetFolderHint() string { return msgs.text(textPrefsTargetFolderHint) }
 
 // PrefsNotSet says "Not set"
 // in the language the app shows under cx.
-func PrefsNotSet(cx *core.Scope) string { return For(cx).PrefsNotSet() }
+func PrefsNotSet(cx *core.Scope) string { return textFor(cx, textPrefsNotSet) }
 
 // PrefsNotSet is the package's PrefsNotSet in the language of msgs.
 func (msgs Messages) PrefsNotSet() string { return msgs.text(textPrefsNotSet) }
 
 // PrefsChoose says "Choose…"
 // in the language the app shows under cx.
-func PrefsChoose(cx *core.Scope) string { return For(cx).PrefsChoose() }
+func PrefsChoose(cx *core.Scope) string { return textFor(cx, textPrefsChoose) }
 
 // PrefsChoose is the package's PrefsChoose in the language of msgs.
 func (msgs Messages) PrefsChoose() string { return msgs.text(textPrefsChoose) }
 
 // PrefsClear says "Clear"
 // in the language the app shows under cx.
-func PrefsClear(cx *core.Scope) string { return For(cx).PrefsClear() }
+func PrefsClear(cx *core.Scope) string { return textFor(cx, textPrefsClear) }
 
 // PrefsClear is the package's PrefsClear in the language of msgs.
 func (msgs Messages) PrefsClear() string { return msgs.text(textPrefsClear) }
 
 // PrefsGeneral says "General"
 // in the language the app shows under cx.
-func PrefsGeneral(cx *core.Scope) string { return For(cx).PrefsGeneral() }
+func PrefsGeneral(cx *core.Scope) string { return textFor(cx, textPrefsGeneral) }
 
 // PrefsGeneral is the package's PrefsGeneral in the language of msgs.
 func (msgs Messages) PrefsGeneral() string { return msgs.text(textPrefsGeneral) }
 
 // PrefsGeneralHint says "Window behavior and startup options"
 // in the language the app shows under cx.
-func PrefsGeneralHint(cx *core.Scope) string { return For(cx).PrefsGeneralHint() }
+func PrefsGeneralHint(cx *core.Scope) string { return textFor(cx, textPrefsGeneralHint) }
 
 // PrefsGeneralHint is the package's PrefsGeneralHint in the language of msgs.
 func (msgs Messages) PrefsGeneralHint() string { return msgs.text(textPrefsGeneralHint) }
 
 // PrefsDisplay says "Display"
 // in the language the app shows under cx.
-func PrefsDisplay(cx *core.Scope) string { return For(cx).PrefsDisplay() }
+func PrefsDisplay(cx *core.Scope) string { return textFor(cx, textPrefsDisplay) }
 
 // PrefsDisplay is the package's PrefsDisplay in the language of msgs.
 func (msgs Messages) PrefsDisplay() string { return msgs.text(textPrefsDisplay) }
 
 // PrefsDisplayHint says "Zoom, image quality and information"
 // in the language the app shows under cx.
-func PrefsDisplayHint(cx *core.Scope) string { return For(cx).PrefsDisplayHint() }
+func PrefsDisplayHint(cx *core.Scope) string { return textFor(cx, textPrefsDisplayHint) }
 
 // PrefsDisplayHint is the package's PrefsDisplayHint in the language of msgs.
 func (msgs Messages) PrefsDisplayHint() string { return msgs.text(textPrefsDisplayHint) }
 
 // PrefsBrowse says "Browse"
 // in the language the app shows under cx.
-func PrefsBrowse(cx *core.Scope) string { return For(cx).PrefsBrowse() }
+func PrefsBrowse(cx *core.Scope) string { return textFor(cx, textPrefsBrowse) }
 
 // PrefsBrowse is the package's PrefsBrowse in the language of msgs.
 func (msgs Messages) PrefsBrowse() string { return msgs.text(textPrefsBrowse) }
 
 // PrefsBrowseHint says "Image order, navigation and playback"
 // in the language the app shows under cx.
-func PrefsBrowseHint(cx *core.Scope) string { return For(cx).PrefsBrowseHint() }
+func PrefsBrowseHint(cx *core.Scope) string { return textFor(cx, textPrefsBrowseHint) }
 
 // PrefsBrowseHint is the package's PrefsBrowseHint in the language of msgs.
 func (msgs Messages) PrefsBrowseHint() string { return msgs.text(textPrefsBrowseHint) }
 
 // PrefsFiles says "Files"
 // in the language the app shows under cx.
-func PrefsFiles(cx *core.Scope) string { return For(cx).PrefsFiles() }
+func PrefsFiles(cx *core.Scope) string { return textFor(cx, textPrefsFiles) }
 
 // PrefsFiles is the package's PrefsFiles in the language of msgs.
 func (msgs Messages) PrefsFiles() string { return msgs.text(textPrefsFiles) }
 
 // PrefsAboutHint says "Version, updates and open-source licenses"
 // in the language the app shows under cx.
-func PrefsAboutHint(cx *core.Scope) string { return For(cx).PrefsAboutHint() }
+func PrefsAboutHint(cx *core.Scope) string { return textFor(cx, textPrefsAboutHint) }
 
 // PrefsAboutHint is the package's PrefsAboutHint in the language of msgs.
 func (msgs Messages) PrefsAboutHint() string { return msgs.text(textPrefsAboutHint) }
 
 // PrefsStartup says "Startup and window restoration"
 // in the language the app shows under cx.
-func PrefsStartup(cx *core.Scope) string { return For(cx).PrefsStartup() }
+func PrefsStartup(cx *core.Scope) string { return textFor(cx, textPrefsStartup) }
 
 // PrefsStartup is the package's PrefsStartup in the language of msgs.
 func (msgs Messages) PrefsStartup() string { return msgs.text(textPrefsStartup) }
 
 // PrefsOverlays says "Information and navigation"
 // in the language the app shows under cx.
-func PrefsOverlays(cx *core.Scope) string { return For(cx).PrefsOverlays() }
+func PrefsOverlays(cx *core.Scope) string { return textFor(cx, textPrefsOverlays) }
 
 // PrefsOverlays is the package's PrefsOverlays in the language of msgs.
 func (msgs Messages) PrefsOverlays() string { return msgs.text(textPrefsOverlays) }
 
 // PrefsTools says "Programs and folders"
 // in the language the app shows under cx.
-func PrefsTools(cx *core.Scope) string { return For(cx).PrefsTools() }
+func PrefsTools(cx *core.Scope) string { return textFor(cx, textPrefsTools) }
 
 // PrefsTools is the package's PrefsTools in the language of msgs.
 func (msgs Messages) PrefsTools() string { return msgs.text(textPrefsTools) }
 
 // PrefsSearchHint says "Find settings and shortcuts across all categories"
 // in the language the app shows under cx.
-func PrefsSearchHint(cx *core.Scope) string { return For(cx).PrefsSearchHint() }
+func PrefsSearchHint(cx *core.Scope) string { return textFor(cx, textPrefsSearchHint) }
 
 // PrefsSearchHint is the package's PrefsSearchHint in the language of msgs.
 func (msgs Messages) PrefsSearchHint() string { return msgs.text(textPrefsSearchHint) }
 
 // PrefsFilesHint says "Deletion confirmation, external editor and target folder"
 // in the language the app shows under cx.
-func PrefsFilesHint(cx *core.Scope) string { return For(cx).PrefsFilesHint() }
+func PrefsFilesHint(cx *core.Scope) string { return textFor(cx, textPrefsFilesHint) }
 
 // PrefsFilesHint is the package's PrefsFilesHint in the language of msgs.
 func (msgs Messages) PrefsFilesHint() string { return msgs.text(textPrefsFilesHint) }
 
 // PrefsMouseHint says "Customize mouse buttons and wheel gestures"
 // in the language the app shows under cx.
-func PrefsMouseHint(cx *core.Scope) string { return For(cx).PrefsMouseHint() }
+func PrefsMouseHint(cx *core.Scope) string { return textFor(cx, textPrefsMouseHint) }
 
 // PrefsMouseHint is the package's PrefsMouseHint in the language of msgs.
 func (msgs Messages) PrefsMouseHint() string { return msgs.text(textPrefsMouseHint) }
 
 // PrefsKeyboardHint says "Find and customize shortcuts by function"
 // in the language the app shows under cx.
-func PrefsKeyboardHint(cx *core.Scope) string { return For(cx).PrefsKeyboardHint() }
+func PrefsKeyboardHint(cx *core.Scope) string { return textFor(cx, textPrefsKeyboardHint) }
 
 // PrefsKeyboardHint is the package's PrefsKeyboardHint in the language of msgs.
 func (msgs Messages) PrefsKeyboardHint() string { return msgs.text(textPrefsKeyboardHint) }
 
 // PrefsGeneralGroup says "Window"
 // in the language the app shows under cx.
-func PrefsGeneralGroup(cx *core.Scope) string { return For(cx).PrefsGeneralGroup() }
+func PrefsGeneralGroup(cx *core.Scope) string { return textFor(cx, textPrefsGeneralGroup) }
 
 // PrefsGeneralGroup is the package's PrefsGeneralGroup in the language of msgs.
 func (msgs Messages) PrefsGeneralGroup() string { return msgs.text(textPrefsGeneralGroup) }
 
 // PrefsDisplayGroup says "Image display"
 // in the language the app shows under cx.
-func PrefsDisplayGroup(cx *core.Scope) string { return For(cx).PrefsDisplayGroup() }
+func PrefsDisplayGroup(cx *core.Scope) string { return textFor(cx, textPrefsDisplayGroup) }
 
 // PrefsDisplayGroup is the package's PrefsDisplayGroup in the language of msgs.
 func (msgs Messages) PrefsDisplayGroup() string { return msgs.text(textPrefsDisplayGroup) }
 
 // PrefsMouseButtons says "Mouse buttons"
 // in the language the app shows under cx.
-func PrefsMouseButtons(cx *core.Scope) string { return For(cx).PrefsMouseButtons() }
+func PrefsMouseButtons(cx *core.Scope) string { return textFor(cx, textPrefsMouseButtons) }
 
 // PrefsMouseButtons is the package's PrefsMouseButtons in the language of msgs.
 func (msgs Messages) PrefsMouseButtons() string { return msgs.text(textPrefsMouseButtons) }
 
 // PrefsMouseWheel says "Wheel"
 // in the language the app shows under cx.
-func PrefsMouseWheel(cx *core.Scope) string { return For(cx).PrefsMouseWheel() }
+func PrefsMouseWheel(cx *core.Scope) string { return textFor(cx, textPrefsMouseWheel) }
 
 // PrefsMouseWheel is the package's PrefsMouseWheel in the language of msgs.
 func (msgs Messages) PrefsMouseWheel() string { return msgs.text(textPrefsMouseWheel) }
 
 // PrefsMouseModifiedWheel says "Modifier keys and wheel"
 // in the language the app shows under cx.
-func PrefsMouseModifiedWheel(cx *core.Scope) string { return For(cx).PrefsMouseModifiedWheel() }
+func PrefsMouseModifiedWheel(cx *core.Scope) string { return textFor(cx, textPrefsMouseModifiedWheel) }
 
 // PrefsMouseModifiedWheel is the package's PrefsMouseModifiedWheel in the language of msgs.
 func (msgs Messages) PrefsMouseModifiedWheel() string { return msgs.text(textPrefsMouseModifiedWheel) }
 
 // PrefsKeyboardNavigation says "Image navigation"
 // in the language the app shows under cx.
-func PrefsKeyboardNavigation(cx *core.Scope) string { return For(cx).PrefsKeyboardNavigation() }
+func PrefsKeyboardNavigation(cx *core.Scope) string { return textFor(cx, textPrefsKeyboardNavigation) }
 
 // PrefsKeyboardNavigation is the package's PrefsKeyboardNavigation in the language of msgs.
 func (msgs Messages) PrefsKeyboardNavigation() string { return msgs.text(textPrefsKeyboardNavigation) }
 
 // PrefsKeyboardView says "Zoom and transforms"
 // in the language the app shows under cx.
-func PrefsKeyboardView(cx *core.Scope) string { return For(cx).PrefsKeyboardView() }
+func PrefsKeyboardView(cx *core.Scope) string { return textFor(cx, textPrefsKeyboardView) }
 
 // PrefsKeyboardView is the package's PrefsKeyboardView in the language of msgs.
 func (msgs Messages) PrefsKeyboardView() string { return msgs.text(textPrefsKeyboardView) }
 
 // PrefsKeyboardWindow says "Window and interface"
 // in the language the app shows under cx.
-func PrefsKeyboardWindow(cx *core.Scope) string { return For(cx).PrefsKeyboardWindow() }
+func PrefsKeyboardWindow(cx *core.Scope) string { return textFor(cx, textPrefsKeyboardWindow) }
 
 // PrefsKeyboardWindow is the package's PrefsKeyboardWindow in the language of msgs.
 func (msgs Messages) PrefsKeyboardWindow() string { return msgs.text(textPrefsKeyboardWindow) }
 
 // PrefsKeyboardFiles says "File actions"
 // in the language the app shows under cx.
-func PrefsKeyboardFiles(cx *core.Scope) string { return For(cx).PrefsKeyboardFiles() }
+func PrefsKeyboardFiles(cx *core.Scope) string { return textFor(cx, textPrefsKeyboardFiles) }
 
 // PrefsKeyboardFiles is the package's PrefsKeyboardFiles in the language of msgs.
 func (msgs Messages) PrefsKeyboardFiles() string { return msgs.text(textPrefsKeyboardFiles) }
 
 // PrefsKeyboardAnimation says "Animation and slideshow"
 // in the language the app shows under cx.
-func PrefsKeyboardAnimation(cx *core.Scope) string { return For(cx).PrefsKeyboardAnimation() }
+func PrefsKeyboardAnimation(cx *core.Scope) string { return textFor(cx, textPrefsKeyboardAnimation) }
 
 // PrefsKeyboardAnimation is the package's PrefsKeyboardAnimation in the language of msgs.
 func (msgs Messages) PrefsKeyboardAnimation() string { return msgs.text(textPrefsKeyboardAnimation) }
 
 // PrefsResetTitle says "Restore all default settings?"
 // in the language the app shows under cx.
-func PrefsResetTitle(cx *core.Scope) string { return For(cx).PrefsResetTitle() }
+func PrefsResetTitle(cx *core.Scope) string { return textFor(cx, textPrefsResetTitle) }
 
 // PrefsResetTitle is the package's PrefsResetTitle in the language of msgs.
 func (msgs Messages) PrefsResetTitle() string { return msgs.text(textPrefsResetTitle) }
 
 // PrefsResetHint says "Custom mouse actions, shortcuts and other settings will be reset, window positions are kept"
 // in the language the app shows under cx.
-func PrefsResetHint(cx *core.Scope) string { return For(cx).PrefsResetHint() }
+func PrefsResetHint(cx *core.Scope) string { return textFor(cx, textPrefsResetHint) }
 
 // PrefsResetHint is the package's PrefsResetHint in the language of msgs.
 func (msgs Messages) PrefsResetHint() string { return msgs.text(textPrefsResetHint) }
 
 // DesignComponents says "Design files"
 // in the language the app shows under cx.
-func DesignComponents(cx *core.Scope) string { return For(cx).DesignComponents() }
+func DesignComponents(cx *core.Scope) string { return textFor(cx, textDesignComponents) }
 
 // DesignComponents is the package's DesignComponents in the language of msgs.
 func (msgs Messages) DesignComponents() string { return msgs.text(textDesignComponents) }
 
 // DesignEnable says "Preview design files in FreeView"
 // in the language the app shows under cx.
-func DesignEnable(cx *core.Scope) string { return For(cx).DesignEnable() }
+func DesignEnable(cx *core.Scope) string { return textFor(cx, textDesignEnable) }
 
 // DesignEnable is the package's DesignEnable in the language of msgs.
 func (msgs Messages) DesignEnable() string { return msgs.text(textDesignEnable) }
 
 // DesignEnableHint says "Preview AI, EPS, SVG and the first page of PDF; use embedded previews when PSD or PSB cannot be decoded"
 // in the language the app shows under cx.
-func DesignEnableHint(cx *core.Scope) string { return For(cx).DesignEnableHint() }
+func DesignEnableHint(cx *core.Scope) string { return textFor(cx, textDesignEnableHint) }
 
 // DesignEnableHint is the package's DesignEnableHint in the language of msgs.
 func (msgs Messages) DesignEnableHint() string { return msgs.text(textDesignEnableHint) }
 
 // DesignDisabled says "Enable design file previews in Settings → Files to open this file"
 // in the language the app shows under cx.
-func DesignDisabled(cx *core.Scope) string { return For(cx).DesignDisabled() }
+func DesignDisabled(cx *core.Scope) string { return textFor(cx, textDesignDisabled) }
 
 // DesignDisabled is the package's DesignDisabled in the language of msgs.
 func (msgs Messages) DesignDisabled() string { return msgs.text(textDesignDisabled) }
 
 // DesignPreviewLabel says "Preview, dimensions refer to this preview"
 // in the language the app shows under cx.
-func DesignPreviewLabel(cx *core.Scope) string { return For(cx).DesignPreviewLabel() }
+func DesignPreviewLabel(cx *core.Scope) string { return textFor(cx, textDesignPreviewLabel) }
 
 // DesignPreviewLabel is the package's DesignPreviewLabel in the language of msgs.
 func (msgs Messages) DesignPreviewLabel() string { return msgs.text(textDesignPreviewLabel) }
 
 // DesignShell says "Thumbnail and preview component"
 // in the language the app shows under cx.
-func DesignShell(cx *core.Scope) string { return For(cx).DesignShell() }
+func DesignShell(cx *core.Scope) string { return textFor(cx, textDesignShell) }
 
 // DesignShell is the package's DesignShell in the language of msgs.
 func (msgs Messages) DesignShell() string { return msgs.text(textDesignShell) }
 
 // DesignShellHint says "Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView"
 // in the language the app shows under cx.
-func DesignShellHint(cx *core.Scope) string { return For(cx).DesignShellHint() }
+func DesignShellHint(cx *core.Scope) string { return textFor(cx, textDesignShellHint) }
 
 // DesignShellHint is the package's DesignShellHint in the language of msgs.
 func (msgs Messages) DesignShellHint() string { return msgs.text(textDesignShellHint) }
 
 // DesignNotInstalled says "ai-psd-thumbnails is not installed"
 // in the language the app shows under cx.
-func DesignNotInstalled(cx *core.Scope) string { return For(cx).DesignNotInstalled() }
+func DesignNotInstalled(cx *core.Scope) string { return textFor(cx, textDesignNotInstalled) }
 
 // DesignNotInstalled is the package's DesignNotInstalled in the language of msgs.
 func (msgs Messages) DesignNotInstalled() string { return msgs.text(textDesignNotInstalled) }
 
 // DesignChecking says "Checking installed components…"
 // in the language the app shows under cx.
-func DesignChecking(cx *core.Scope) string { return For(cx).DesignChecking() }
+func DesignChecking(cx *core.Scope) string { return textFor(cx, textDesignChecking) }
 
 // DesignChecking is the package's DesignChecking in the language of msgs.
 func (msgs Messages) DesignChecking() string { return msgs.text(textDesignChecking) }
@@ -4729,21 +3649,21 @@ func (msgs Messages) DesignInstalled(version string, formats string) string {
 
 // DesignWorking says "Applying changes or waiting for the installer…"
 // in the language the app shows under cx.
-func DesignWorking(cx *core.Scope) string { return For(cx).DesignWorking() }
+func DesignWorking(cx *core.Scope) string { return textFor(cx, textDesignWorking) }
 
 // DesignWorking is the package's DesignWorking in the language of msgs.
 func (msgs Messages) DesignWorking() string { return msgs.text(textDesignWorking) }
 
 // DesignInstallOrChange says "Install or choose formats…"
 // in the language the app shows under cx.
-func DesignInstallOrChange(cx *core.Scope) string { return For(cx).DesignInstallOrChange() }
+func DesignInstallOrChange(cx *core.Scope) string { return textFor(cx, textDesignInstallOrChange) }
 
 // DesignInstallOrChange is the package's DesignInstallOrChange in the language of msgs.
 func (msgs Messages) DesignInstallOrChange() string { return msgs.text(textDesignInstallOrChange) }
 
 // DesignRemove says "Uninstall…"
 // in the language the app shows under cx.
-func DesignRemove(cx *core.Scope) string { return For(cx).DesignRemove() }
+func DesignRemove(cx *core.Scope) string { return textFor(cx, textDesignRemove) }
 
 // DesignRemove is the package's DesignRemove in the language of msgs.
 func (msgs Messages) DesignRemove() string { return msgs.text(textDesignRemove) }
@@ -4774,49 +3694,49 @@ func (msgs Messages) DesignInstallFailed(error_ string) string {
 
 // DesignProviders says "Current providers"
 // in the language the app shows under cx.
-func DesignProviders(cx *core.Scope) string { return For(cx).DesignProviders() }
+func DesignProviders(cx *core.Scope) string { return textFor(cx, textDesignProviders) }
 
 // DesignProviders is the package's DesignProviders in the language of msgs.
 func (msgs Messages) DesignProviders() string { return msgs.text(textDesignProviders) }
 
 // DesignProvidersHint says "Windows may choose another installed provider; these registrations do not confirm that every file can be rendered"
 // in the language the app shows under cx.
-func DesignProvidersHint(cx *core.Scope) string { return For(cx).DesignProvidersHint() }
+func DesignProvidersHint(cx *core.Scope) string { return textFor(cx, textDesignProvidersHint) }
 
 // DesignProvidersHint is the package's DesignProvidersHint in the language of msgs.
 func (msgs Messages) DesignProvidersHint() string { return msgs.text(textDesignProvidersHint) }
 
 // DesignExplorer says "File Explorer"
 // in the language the app shows under cx.
-func DesignExplorer(cx *core.Scope) string { return For(cx).DesignExplorer() }
+func DesignExplorer(cx *core.Scope) string { return textFor(cx, textDesignExplorer) }
 
 // DesignExplorer is the package's DesignExplorer in the language of msgs.
 func (msgs Messages) DesignExplorer() string { return msgs.text(textDesignExplorer) }
 
 // DesignFormat says "Format"
 // in the language the app shows under cx.
-func DesignFormat(cx *core.Scope) string { return For(cx).DesignFormat() }
+func DesignFormat(cx *core.Scope) string { return textFor(cx, textDesignFormat) }
 
 // DesignFormat is the package's DesignFormat in the language of msgs.
 func (msgs Messages) DesignFormat() string { return msgs.text(textDesignFormat) }
 
 // DesignThumbnail says "Thumbnail"
 // in the language the app shows under cx.
-func DesignThumbnail(cx *core.Scope) string { return For(cx).DesignThumbnail() }
+func DesignThumbnail(cx *core.Scope) string { return textFor(cx, textDesignThumbnail) }
 
 // DesignThumbnail is the package's DesignThumbnail in the language of msgs.
 func (msgs Messages) DesignThumbnail() string { return msgs.text(textDesignThumbnail) }
 
 // DesignPreviewPane says "Preview pane"
 // in the language the app shows under cx.
-func DesignPreviewPane(cx *core.Scope) string { return For(cx).DesignPreviewPane() }
+func DesignPreviewPane(cx *core.Scope) string { return textFor(cx, textDesignPreviewPane) }
 
 // DesignPreviewPane is the package's DesignPreviewPane in the language of msgs.
 func (msgs Messages) DesignPreviewPane() string { return msgs.text(textDesignPreviewPane) }
 
 // DesignProviderNone says "Not registered"
 // in the language the app shows under cx.
-func DesignProviderNone(cx *core.Scope) string { return For(cx).DesignProviderNone() }
+func DesignProviderNone(cx *core.Scope) string { return textFor(cx, textDesignProviderNone) }
 
 // DesignProviderNone is the package's DesignProviderNone in the language of msgs.
 func (msgs Messages) DesignProviderNone() string { return msgs.text(textDesignProviderNone) }
@@ -4871,28 +3791,28 @@ func (msgs Messages) DesignProviderBlocked(name string) string {
 
 // DesignRefresh says "Refresh status"
 // in the language the app shows under cx.
-func DesignRefresh(cx *core.Scope) string { return For(cx).DesignRefresh() }
+func DesignRefresh(cx *core.Scope) string { return textFor(cx, textDesignRefresh) }
 
 // DesignRefresh is the package's DesignRefresh in the language of msgs.
 func (msgs Messages) DesignRefresh() string { return msgs.text(textDesignRefresh) }
 
 // DesignOverlays says "Thumbnail file icons"
 // in the language the app shows under cx.
-func DesignOverlays(cx *core.Scope) string { return For(cx).DesignOverlays() }
+func DesignOverlays(cx *core.Scope) string { return textFor(cx, textDesignOverlays) }
 
 // DesignOverlays is the package's DesignOverlays in the language of msgs.
 func (msgs Messages) DesignOverlays() string { return msgs.text(textDesignOverlays) }
 
 // DesignOverlaysHint says "Use the associated file icon for PSD, PSB and SVG only; Restore returns each format to its setting before FreeView changed it"
 // in the language the app shows under cx.
-func DesignOverlaysHint(cx *core.Scope) string { return For(cx).DesignOverlaysHint() }
+func DesignOverlaysHint(cx *core.Scope) string { return textFor(cx, textDesignOverlaysHint) }
 
 // DesignOverlaysHint is the package's DesignOverlaysHint in the language of msgs.
 func (msgs Messages) DesignOverlaysHint() string { return msgs.text(textDesignOverlaysHint) }
 
 // DesignOverlaysDisabled says "Enable “Display file icon on thumbnails” in Windows Folder Options first"
 // in the language the app shows under cx.
-func DesignOverlaysDisabled(cx *core.Scope) string { return For(cx).DesignOverlaysDisabled() }
+func DesignOverlaysDisabled(cx *core.Scope) string { return textFor(cx, textDesignOverlaysDisabled) }
 
 // DesignOverlaysDisabled is the package's DesignOverlaysDisabled in the language of msgs.
 func (msgs Messages) DesignOverlaysDisabled() string { return msgs.text(textDesignOverlaysDisabled) }
@@ -4923,70 +3843,70 @@ func (msgs Messages) DesignOverlayLabel(format string) string {
 
 // DesignOverlayRestore says "Restore"
 // in the language the app shows under cx.
-func DesignOverlayRestore(cx *core.Scope) string { return For(cx).DesignOverlayRestore() }
+func DesignOverlayRestore(cx *core.Scope) string { return textFor(cx, textDesignOverlayRestore) }
 
 // DesignOverlayRestore is the package's DesignOverlayRestore in the language of msgs.
 func (msgs Messages) DesignOverlayRestore() string { return msgs.text(textDesignOverlayRestore) }
 
 // DesignGSNotInstalled says "Not installed"
 // in the language the app shows under cx.
-func DesignGSNotInstalled(cx *core.Scope) string { return For(cx).DesignGSNotInstalled() }
+func DesignGSNotInstalled(cx *core.Scope) string { return textFor(cx, textDesignGSNotInstalled) }
 
 // DesignGSNotInstalled is the package's DesignGSNotInstalled in the language of msgs.
 func (msgs Messages) DesignGSNotInstalled() string { return msgs.text(textDesignGSNotInstalled) }
 
 // DesignGSInstalled says "Installed"
 // in the language the app shows under cx.
-func DesignGSInstalled(cx *core.Scope) string { return For(cx).DesignGSInstalled() }
+func DesignGSInstalled(cx *core.Scope) string { return textFor(cx, textDesignGSInstalled) }
 
 // DesignGSInstalled is the package's DesignGSInstalled in the language of msgs.
 func (msgs Messages) DesignGSInstalled() string { return msgs.text(textDesignGSInstalled) }
 
 // DesignGSHint says "Optional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately; restart Explorer preview hosts if they cached its absence"
 // in the language the app shows under cx.
-func DesignGSHint(cx *core.Scope) string { return For(cx).DesignGSHint() }
+func DesignGSHint(cx *core.Scope) string { return textFor(cx, textDesignGSHint) }
 
 // DesignGSHint is the package's DesignGSHint in the language of msgs.
 func (msgs Messages) DesignGSHint() string { return msgs.text(textDesignGSHint) }
 
 // DesignGSInstall says "Install Ghostscript…"
 // in the language the app shows under cx.
-func DesignGSInstall(cx *core.Scope) string { return For(cx).DesignGSInstall() }
+func DesignGSInstall(cx *core.Scope) string { return textFor(cx, textDesignGSInstall) }
 
 // DesignGSInstall is the package's DesignGSInstall in the language of msgs.
 func (msgs Messages) DesignGSInstall() string { return msgs.text(textDesignGSInstall) }
 
 // ConversionTitle says "Image format conversion"
 // in the language the app shows under cx.
-func ConversionTitle(cx *core.Scope) string { return For(cx).ConversionTitle() }
+func ConversionTitle(cx *core.Scope) string { return textFor(cx, textConversionTitle) }
 
 // ConversionTitle is the package's ConversionTitle in the language of msgs.
 func (msgs Messages) ConversionTitle() string { return msgs.text(textConversionTitle) }
 
 // ConversionEnabled says "Enabled · JPG, PNG, WebP, BMP, GIF, TIFF, ICO"
 // in the language the app shows under cx.
-func ConversionEnabled(cx *core.Scope) string { return For(cx).ConversionEnabled() }
+func ConversionEnabled(cx *core.Scope) string { return textFor(cx, textConversionEnabled) }
 
 // ConversionEnabled is the package's ConversionEnabled in the language of msgs.
 func (msgs Messages) ConversionEnabled() string { return msgs.text(textConversionEnabled) }
 
 // ConversionDisabled says "Off"
 // in the language the app shows under cx.
-func ConversionDisabled(cx *core.Scope) string { return For(cx).ConversionDisabled() }
+func ConversionDisabled(cx *core.Scope) string { return textFor(cx, textConversionDisabled) }
 
 // ConversionDisabled is the package's ConversionDisabled in the language of msgs.
 func (msgs Messages) ConversionDisabled() string { return msgs.text(textConversionDisabled) }
 
 // ConversionUnavailable says "Registration needs repair, turn off and enable again"
 // in the language the app shows under cx.
-func ConversionUnavailable(cx *core.Scope) string { return For(cx).ConversionUnavailable() }
+func ConversionUnavailable(cx *core.Scope) string { return textFor(cx, textConversionUnavailable) }
 
 // ConversionUnavailable is the package's ConversionUnavailable in the language of msgs.
 func (msgs Messages) ConversionUnavailable() string { return msgs.text(textConversionUnavailable) }
 
 // ConversionHint says "Adds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed apps"
 // in the language the app shows under cx.
-func ConversionHint(cx *core.Scope) string { return For(cx).ConversionHint() }
+func ConversionHint(cx *core.Scope) string { return textFor(cx, textConversionHint) }
 
 // ConversionHint is the package's ConversionHint in the language of msgs.
 func (msgs Messages) ConversionHint() string { return msgs.text(textConversionHint) }

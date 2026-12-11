@@ -11,7 +11,8 @@ namespace iris {
 
 enum class Outcome {
     Converted,
-    AlreadyInFormat,  // Nothing written: re-encoding would only lose quality.
+    AlreadyInFormat,  // Nothing written: this format is never recompressed into itself.
+    NotSmaller,       // Nothing written: compressing into the same format did not make the file smaller.
     Failed,
 };
 

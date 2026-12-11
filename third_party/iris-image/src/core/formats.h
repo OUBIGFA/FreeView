@@ -20,6 +20,10 @@ const wchar_t* FormatExtension(Format format);
 // Command-line name, e.g. "jpg".
 const wchar_t* FormatId(Format format);
 
+// True for PNG, JPG and WebP: their encoders compress well enough that an
+// image is also worth converting into its own format.
+bool SupportsCompression(Format format);
+
 // Accepts the command-line names (case-insensitive) plus "jpeg" and "tif".
 bool ParseFormatId(std::wstring_view id, Format& format);
 

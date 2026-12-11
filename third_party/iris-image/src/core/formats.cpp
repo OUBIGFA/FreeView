@@ -52,6 +52,10 @@ const wchar_t* FormatLabel(Format format) { return Info(format).label; }
 const wchar_t* FormatExtension(Format format) { return Info(format).extension; }
 const wchar_t* FormatId(Format format) { return Info(format).id; }
 
+bool SupportsCompression(Format format) {
+    return format == Format::Png || format == Format::Jpeg || format == Format::WebP;
+}
+
 bool ParseFormatId(std::wstring_view id, Format& format) {
     return FormatFromExtension(id, format);
 }

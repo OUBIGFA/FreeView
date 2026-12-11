@@ -27,11 +27,26 @@ FileResult Failure(HRESULT hr) {
     return result;
 }
 
+HRESULT IsSmallerThanSource(IStream* compressed, const std::wstring& sourcePath, bool& smaller) {
+    STATSTG stat{};
+    const HRESULT hr = compressed->Stat(&stat, STATFLAG_NONAME);
+    if (FAILED(hr)) return hr;
+    WIN32_FILE_ATTRIBUTE_DATA source{};
+    if (!GetFileAttributesExW(ToApiPath(sourcePath).c_str(), GetFileExInfoStandard, &source)) {
+        return HRESULT_FROM_WIN32(GetLastError());
+    }
+    const ULONGLONG sourceSize = (static_cast<ULONGLONG>(source.nFileSizeHigh) << 32) | source.nFileSizeLow;
+    smaller = stat.cbSize.QuadPart < sourceSize;
+    return S_OK;
+}
+
 FileResult ConvertWithFactory(IWICImagingFactory* factory, const std::wstring& sourcePath, Format target) {
     Image image;
     HRESULT hr = DecodeImage(factory, sourcePath, image);
     if (FAILED(hr)) return Failure(hr);
-    if (IsInFormat(image, target)) {
+    // PNG, JPG and WebP are also compressed into their own format; the rest are skipped.
+    const bool sameFormat = IsInFormat(image, target);
+    if (sameFormat && !SupportsCompression(target)) {
         FileResult result;
         result.outcome = Outcome::AlreadyInFormat;
         return result;
@@ -43,6 +58,15 @@ FileResult ConvertWithFactory(IWICImagingFactory* factory, const std::wstring& s
         hr = output.Create(sourcePath, stream);
         if (SUCCEEDED(hr)) hr = EncodeImage(factory, image, target, stream.Get());
         if (SUCCEEDED(hr)) hr = stream->Commit(STGC_DEFAULT);
+        if (SUCCEEDED(hr) && sameFormat) {
+            bool smaller = false;
+            hr = IsSmallerThanSource(stream.Get(), sourcePath, smaller);
+            if (SUCCEEDED(hr) && !smaller) {
+                FileResult result;  // The temporary file is deleted by OutputFile.
+                result.outcome = Outcome::NotSmaller;
+                return result;
+            }
+        }
         if (FAILED(hr)) return Failure(hr);  // The temporary file is deleted by OutputFile.
     }
     image = Image{};  // Close the source file before the rename.

@@ -47,7 +47,7 @@
 
 ## 已知限制
 
-- 右键图片格式转换已作为默认关闭的独立组件接入，支持 PNG、JPG、WebP、BMP、GIF、TIFF、ICO。32 项原生测试、实际包注册/命令激活及设置关闭移除已验证；尚未截取资源管理器新式菜单实窗。当前组件未签名，启用需要管理员确认；动图与多页 TIFF 只转换首帧/页。见[功能与验证记录](image-conversion.md)
+- 右键图片格式转换已作为默认关闭的独立组件接入，支持 PNG、JPG、WebP、BMP、GIF、TIFF、ICO，转换时压缩，PNG/JPG/WebP 可压缩为同格式。36 项原生测试、实际包注册/命令激活及设置关闭移除已验证；尚未截取资源管理器新式菜单实窗。当前组件未签名，启用需要管理员确认；动图与多页 TIFF 只转换首帧/页。见[功能与验证记录](image-conversion.md)
 
 - **nsgo v0.2.0 在 Windows 窗口线程同步打开网页（当前 nsgo v0.5.0，尚未重新评估）。** 默认浏览器交接如果阻塞，会冻结所有窗口。“关于”页通过 `cmd/freeview/browser_windows.go` 在后台调用系统的 `ShellExecuteExW`，并用 `Scope.Post` 返回失败提示；不修改依赖缓存。nsgo 正式版修复后可重新评估这个临时方案。
 - **nsgo v0.2.0 在 Windows 上不把中键和侧键交给应用（当前 nsgo v0.5.0，尚未重新评估）。** `internal/winmouse` 子类化主窗口作为临时方案。nsgo 支持后删除这个包。

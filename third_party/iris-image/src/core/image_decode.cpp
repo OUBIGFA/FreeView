@@ -51,6 +51,17 @@ bool PixelFormatHasAlpha(IWICImagingFactory* factory, REFWICPixelFormatGUID form
     return transparency != FALSE;
 }
 
+// Palette images (PNG with tRNS, GIF) keep transparency in the palette, not in
+// the pixel format. Without this check they would be converted as opaque.
+bool PaletteHasAlpha(IWICImagingFactory* factory, IWICBitmapFrameDecode* frame) {
+    ComPtr<IWICPalette> palette;
+    BOOL alpha = FALSE;
+    if (SUCCEEDED(factory->CreatePalette(&palette)) && SUCCEEDED(frame->CopyPalette(palette.Get()))) {
+        palette->HasAlpha(&alpha);
+    }
+    return alpha != FALSE;
+}
+
 std::vector<BYTE> ReadRgbProfile(IWICImagingFactory* factory, IWICBitmapFrameDecode* frame) {
     UINT count = 0;
     if (FAILED(frame->GetColorContexts(0, nullptr, &count)) || count == 0) return {};
@@ -228,7 +239,7 @@ HRESULT DecodeWithWic(IWICImagingFactory* factory, IStream* stream, Image& image
     if (FAILED(frame->GetResolution(&image.dpiX, &image.dpiY))) image.dpiX = image.dpiY = 96.0;
     SanitizeResolution(image.dpiX);
     SanitizeResolution(image.dpiY);
-    image.hasAlpha = PixelFormatHasAlpha(factory, pixelFormat);
+    image.hasAlpha = PixelFormatHasAlpha(factory, pixelFormat) || PaletteHasAlpha(factory, frame.Get());
     image.rgbProfile = ReadRgbProfile(factory, frame.Get());
 
     const WICBitmapTransformOptions transform = OrientationTransform(ReadOrientation(frame.Get()));

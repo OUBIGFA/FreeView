@@ -21,13 +21,13 @@ FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。G
 
 ## 编译进应用的 Go 模块
 
-清单来自 `go version -m FreeView.exe`（nsgo v0.5.0，2026-12-09）。许可按各模块自带的许可文件判断；nsgo v0.5.0 的 LICENSE 与此前相同，NOTICE 已按 v0.5.0 原文更新。
+清单来自 `go version -m FreeView.exe`（nsgo v0.6.0，2026-12-12）。许可按各模块自带的许可文件判断；nsgo v0.6.0 的 LICENSE 与此前相同，NOTICE 已按 v0.6.0 原文更新。
 
 nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因见[界面设计规范](../docs/ui-design.md#2026-11-28-验证与依赖记录)。v0.5.0 已修复，2026-12-09 升级后私有桌面验收通过。
 
 | 模块 | 版本 | 许可 | 引入原因 |
 | --- | --- | --- | --- |
-| github.com/nsgo-dev/nsgo | v0.5.0 | Apache-2.0（[正文](licenses/nsgo-Apache-2.0.txt)、[NOTICE](notices/nsgo-NOTICE.txt)） | 原生界面引擎 |
+| github.com/nsgo-dev/nsgo | v0.6.0 | Apache-2.0（[正文](licenses/nsgo-Apache-2.0.txt)、[NOTICE](notices/nsgo-NOTICE.txt)） | 原生界面引擎 |
 | github.com/mholt/archives | v0.1.5 | MIT | 读取压缩包 |
 | github.com/gen2brain/heic | v0.7.2 | MIT；内嵌的 HEIC 解码器（Rust crate `heic` 0.1.6）为 AGPL-3.0-only，其余 Rust 依赖为 MIT/Apache-2.0/Zlib（[清单与正文](licenses/heic-wasm-notices.txt)） | Windows 缺少 HEIF/HEVC 扩展时解码 HEIC |
 | github.com/gen2brain/jpegxl | v0.6.0 | MIT；内嵌 libjxl v0.11.2（BSD-3-Clause 及专利授权）和 Highway（Apache-2.0 或 BSD-3-Clause）（[正文](licenses/jpegxl-wasm-notices.txt)） | Windows 缺少 JPEG XL 扩展时解码 JPEG XL |
@@ -77,6 +77,18 @@ JPEG、PNG、BMP、TIFF、静态 GIF/WebP、ICO、DDS、JPEG XR、HEIF/HEIC、AV
 ### Iris Image 图片转换组件
 
 固定 v1.0.2（`f8a074e990093799ecb3434e7cc5c563f2771957`），MIT，Copyright (c) 2026 VitomDev。复用 C++ 菜单、WIC/libwebp 转换引擎和原有测试，保留原始文件摘要、[许可与修改清单](iris-image/README.md)。libwebp v1.6.0 采用 BSD-3-Clause 及上游专利授权；两项许可同时随主安装包和独立 MSIX 分发。上游品牌图标没有移植。
+
+2026-12-12 起转换时压缩体积，静态链接以下编码库，许可正文见 [THIRD-PARTY-NOTICES.md](iris-image/THIRD-PARTY-NOTICES.md)：
+
+| 来源 | 用途 | 固定依据 | 许可 |
+| --- | --- | --- | --- |
+| [mozjpeg](https://github.com/mozilla/mozjpeg) | JPG 编码 | v4.1.5 归档 SHA-256 `9fcbb7171f6ac383f5b391175d6fb3acde5e64c4c4727274eade84ed0998fcc1` | IJG、BSD-3-Clause、zlib |
+| [libimagequant](https://github.com/ImageOptim/libimagequant) | PNG 调色板量化 | crate 4.4.1，`iris-image/png/Cargo.lock` | GPL-3.0-or-later；因此转换程序整体按 FreeView 的 GPL-3.0 分发 |
+| [oxipng](https://github.com/oxipng/oxipng) | PNG 无损重编码 | crate 10.2.1，同上 | MIT |
+| libdeflate / libdeflater | oxipng 的 DEFLATE | crate 1.27.0，同上 | MIT / Apache-2.0 |
+| 其余 Rust crate 与标准库 1.100.1 | 运行时依赖 | 同上 | MIT（可选 Apache-2.0） |
+
+构建工具 NASM 3.02、Rust 1.100.1（rustup 1.29.3）只在本地构建时下载并校验 SHA-256，不分发。
 
 `tools/prepare_image_conversion.py` 只构建独立 MSIX，不在开发机注册；用户在设置中启用后，Windows 管理组件本体及卸载。转换独立于看图进程，默认关闭，最多两个低优先级线程。当前组件未签名，启用需要管理员确认。
 
