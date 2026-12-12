@@ -44,6 +44,8 @@
 - Release 安装器附件不设置额外显示标签，不在文件名后显示源码提交号；来源提交与校验值留在本地交付记录
 - 设计文件预览与资源管理器扩展分别启用，默认关闭；Ghostscript 等独立组件仅在用户点击安装按钮后下载并打开安装向导。构建只提取并校验组件，不在开发机安装或注册它们
 - 右键图片转换独立启用，默认不注册；复用 `third_party/iris-image/`，原生测试用 `python tools/prepare_image_conversion.py --test` 在私有桌面运行。组件由 Windows 单独管理，关闭开关或从已安装的应用移除；测试 MSIX 未签名，需要管理员确认，禁止自动退回旧菜单
+- 转换组件的 MSIX 版本由组件源码摘要生成，升级 FreeView 不会替换已注册的旧组件，要在设置中点“更新”（UAC）。验证系统实际注册的组件时，给原生测试加 `--packaged`（`python tools/run_private.py .local/image-conversion/build/ConversionTests.exe .local/image-conversion/build/FreeViewConvert.exe --packaged`），不要只测开发目录的 DLL
+- 压缩参数以“画质不低于关闭压缩时的输出”为底线：改参数前后用 SSIMULACRA2 对照片、截图、线稿样本比较体积与分数，并确认关闭压缩时输出与旧转换程序逐字节一致
 - ai-psd-thumbnails 安装向导按 Windows 当前用户的显示语言选择：中文系统使用简体中文，其他语言使用英文，不跟随 FreeView 的界面语言；安装与维护均保留原版格式选择逻辑
 - 设置页英文深色截图：临时在 `preferences.Render` 开头加 `cx.SetAppearance(core.AppearanceDark); cx.SetLocale("en")`，构建到 `_temp/` 后立即还原源码，再用 deskrun 截图；不要提交这行。
 - `tools/deskrun` 的 `mem` 打印进程内存和 CPU 时间，`omouse`、`oshot` 操作和截图设置窗口等第二个窗口。
