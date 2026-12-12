@@ -13,8 +13,9 @@
 - 使用 FreeView 自有图标、产品名和独立 COM CLSID；不使用上游品牌素材
 - 菜单标题与通知根据 Windows 显示语言提供简体中文或英文；文案不使用句末句号
 - 转换进程名改为 `FreeViewConvert.exe`，菜单 DLL 改为 `FreeViewConvertShell.dll`，最多两个低优先级转换线程
-- 转换时压缩：JPG 用 mozjpeg（PSNR 调校，质量 80，渐进式），WebP 用 libwebp method 6、质量 88，PNG 用 libimagequant 调色板（质量下限 70）加 oxipng；16 位 PNG 与 ICO 图层只做无损重编码。Rust 代码在 `png/`，C 接口见 `src/core/png_compress.h`
-- PNG、JPG、WebP 选同格式时菜单显示“压缩 PNG”等，生成更小的新文件；结果不比原图小时不写文件并通知；BMP、GIF、TIFF、ICO 同格式仍隐藏/跳过
+- 可选压缩，默认关闭：菜单 DLL 读取 `HKCU\Software\FreeView\ImageConversion\Compress`，打开时给转换程序加 `--compress`；关闭时保留上游编码器和同格式隐藏/跳过
+- 压缩打开时：JPG 用 mozjpeg（PSNR 调校，质量 80，渐进式），WebP 用 libwebp method 6、质量 88，PNG 用 libimagequant 调色板（质量下限 70）加 oxipng；16 位 PNG 与 ICO 图层只做无损重编码。Rust 代码在 `png/`，C 接口见 `src/core/png_compress.h`
+- 压缩打开且 PNG、JPG、WebP 选同格式时，菜单显示“压缩 PNG”等，生成更小的新文件；结果不比原图小时不写文件并通知；BMP、GIF、TIFF、ICO 同格式仍隐藏/跳过
 - 调色板带透明的 PNG/GIF 按透明图处理（上游按不透明处理）
 - 自包含 MSIX 拥有组件二进制，避免主程序升级时锁定 DLL；不注册传统菜单、不修改开发者模式、不导入证书
 - 测试更新产品标识、语言断言与相对夹具路径；由私有桌面运行，真实调用 DLL 和转换进程

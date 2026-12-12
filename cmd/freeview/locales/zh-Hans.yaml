@@ -324,3 +324,5 @@ conversionEnabled: 已启用 · JPG、PNG、WebP、BMP、GIF、TIFF、ICO
 conversionDisabled: 已关闭
 conversionUnavailable: 注册异常，请关闭后重新启用
 conversionHint: 在 Windows 11 右键菜单添加 FreeView 格式转换，转换结果保存在原目录，不覆盖已有文件；动图只取首帧，多页 TIFF 只取第一页；启用此测试组件需要管理员确认，卸载 FreeView 不会移除此独立组件，请关闭开关或在 Windows 已安装的应用中卸载
+conversionCompressTitle: 转换时压缩图片
+conversionCompressHint: 默认关闭，关闭时保持原有转换方式；开启后 JPG 用 mozjpeg，WebP 用最高压缩档，PNG 用 libimagequant 调色板加 oxipng，体积更小但转换更慢且有损；选中的全是 PNG、JPG 或 WebP 时菜单显示“压缩”项，结果另存为新文件，压缩后不更小则不保存；需要先启用图片格式转换

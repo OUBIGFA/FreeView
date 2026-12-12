@@ -16,6 +16,73 @@ import (
 // package query is exercised separately by internal/imageconversion tests.
 func init() {
 	conversionStateQuery = func() (imageconversion.Status, error) { return imageconversion.Status{}, nil }
+	// The compression switch lives in HKCU; UI tests must never read or write it.
+	compressionQuery = func() (bool, error) { return false, nil }
+	changeCompression = func(bool) error { return nil }
+}
+
+// The compression switch starts off, stays locked until the menu component is
+// ready, and writes only when the user flips it.
+func TestCompressionSwitchIsOptIn(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	oldQuery, oldChange := conversionStateQuery, changeConversion
+	oldCompress, oldSetCompress := compressionQuery, changeCompression
+	defer func() {
+		conversionStateQuery, changeConversion = oldQuery, oldChange
+		compressionQuery, changeCompression = oldCompress, oldSetCompress
+	}()
+	var mu sync.Mutex
+	installed, stored := false, false
+	var writes []bool
+	conversionStateQuery = func() (imageconversion.Status, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return imageconversion.Status{Installed: installed, Ready: installed}, nil
+	}
+	changeConversion = func(on bool) error {
+		mu.Lock()
+		defer mu.Unlock()
+		installed = on
+		return nil
+	}
+	compressionQuery = func() (bool, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return stored, nil
+	}
+	changeCompression = func(on bool) error {
+		mu.Lock()
+		defer mu.Unlock()
+		stored = on
+		writes = append(writes, on)
+		return nil
+	}
+	var v *viewer
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		v = newViewer(cx)
+		return preferences{v: v}.Render(cx)
+	}, nsgotest.Size(1040, 700))
+	t.Cleanup(func() { waitViewerSettingsSaved(t, app, v) })
+	app.Press("id:settings-nav-files")
+	app.WaitUntil(time.Second, func() bool { return v.conversionState.Get().loaded })
+	// Locked while conversion is off; nsgotest refuses to press a disabled view.
+	if app.Enabled("id:image-compression") || v.conversionCompress.Get() || len(writes) != 0 {
+		t.Fatal("compression changed before the conversion component was enabled")
+	}
+	app.Press("id:image-conversion")
+	app.WaitUntil(time.Second, func() bool { return !v.conversionBusy.Get() && v.conversionState.Get().status.Ready })
+	if !app.Enabled("id:image-compression") || v.conversionCompress.Get() {
+		t.Fatal("enabling conversion must unlock compression and leave it off")
+	}
+	app.Press("id:image-compression")
+	app.WaitUntil(time.Second, func() bool { return v.conversionCompress.Get() })
+	app.Press("id:image-compression")
+	app.WaitUntil(time.Second, func() bool { return !v.conversionCompress.Get() })
+	mu.Lock()
+	defer mu.Unlock()
+	if len(writes) != 2 || !writes[0] || writes[1] || stored {
+		t.Fatalf("unexpected compression writes: %v", writes)
+	}
 }
 
 // The external package manager is replaced at its action boundary. Rendering,

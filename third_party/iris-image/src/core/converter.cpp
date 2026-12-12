@@ -40,13 +40,15 @@ HRESULT IsSmallerThanSource(IStream* compressed, const std::wstring& sourcePath,
     return S_OK;
 }
 
-FileResult ConvertWithFactory(IWICImagingFactory* factory, const std::wstring& sourcePath, Format target) {
+FileResult ConvertWithFactory(IWICImagingFactory* factory, const std::wstring& sourcePath, Format target,
+                              bool compress) {
     Image image;
     HRESULT hr = DecodeImage(factory, sourcePath, image);
     if (FAILED(hr)) return Failure(hr);
-    // PNG, JPG and WebP are also compressed into their own format; the rest are skipped.
+    // With compression on, PNG, JPG and WebP are also compressed into their own
+    // format. Everything else already in the target format is skipped.
     const bool sameFormat = IsInFormat(image, target);
-    if (sameFormat && !SupportsCompression(target)) {
+    if (sameFormat && !(compress && SupportsCompression(target))) {
         FileResult result;
         result.outcome = Outcome::AlreadyInFormat;
         return result;
@@ -56,7 +58,7 @@ FileResult ConvertWithFactory(IWICImagingFactory* factory, const std::wstring& s
     {
         ComPtr<IStream> stream;
         hr = output.Create(sourcePath, stream);
-        if (SUCCEEDED(hr)) hr = EncodeImage(factory, image, target, stream.Get());
+        if (SUCCEEDED(hr)) hr = EncodeImage(factory, image, target, compress, stream.Get());
         if (SUCCEEDED(hr)) hr = stream->Commit(STGC_DEFAULT);
         if (SUCCEEDED(hr) && sameFormat) {
             bool smaller = false;
@@ -84,14 +86,14 @@ HRESULT CreateFactory(ComPtr<IWICImagingFactory>& factory) {
 
 }  // namespace
 
-FileResult ConvertFile(const std::wstring& sourcePath, Format target) {
+FileResult ConvertFile(const std::wstring& sourcePath, Format target, bool compress) {
     ComPtr<IWICImagingFactory> factory;
     const HRESULT hr = CreateFactory(factory);
     if (FAILED(hr)) return Failure(hr);
-    return ConvertWithFactory(factory.Get(), sourcePath, target);
+    return ConvertWithFactory(factory.Get(), sourcePath, target, compress);
 }
 
-std::vector<FileResult> ConvertFiles(const std::vector<std::wstring>& sourcePaths, Format target) {
+std::vector<FileResult> ConvertFiles(const std::vector<std::wstring>& sourcePaths, Format target, bool compress) {
     std::vector<FileResult> results(sourcePaths.size());
     std::atomic<size_t> next{0};
 
@@ -101,7 +103,7 @@ std::vector<FileResult> ConvertFiles(const std::vector<std::wstring>& sourcePath
         // RPC_E_CHANGED_MODE: the caller's thread already has COM in another mode.
         const HRESULT hr = FAILED(init) && init != RPC_E_CHANGED_MODE ? init : CreateFactory(factory);
         for (size_t i = next++; i < sourcePaths.size(); i = next++) {
-            results[i] = SUCCEEDED(hr) ? ConvertWithFactory(factory.Get(), sourcePaths[i], target) : Failure(hr);
+            results[i] = SUCCEEDED(hr) ? ConvertWithFactory(factory.Get(), sourcePaths[i], target, compress) : Failure(hr);
         }
         factory.Reset();
         if (SUCCEEDED(init)) CoUninitialize();

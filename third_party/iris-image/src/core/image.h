@@ -29,7 +29,9 @@ HRESULT DecodeImage(IWICImagingFactory* factory, const std::wstring& path, Image
 // True when the file content is already in the given format.
 bool IsInFormat(const Image& image, Format format);
 
-// Encodes the image into the stream using the Iris defaults for the format.
-HRESULT EncodeImage(IWICImagingFactory* factory, const Image& image, Format format, IStream* output);
+// Encodes the image into the stream. Without `compress` every format keeps the
+// encoder settings Iris shipped with; with it JPG, PNG, WebP and ICO use the
+// compressing encoders (mozjpeg, libimagequant + oxipng, libwebp method 6).
+HRESULT EncodeImage(IWICImagingFactory* factory, const Image& image, Format format, bool compress, IStream* output);
 
 }  // namespace iris

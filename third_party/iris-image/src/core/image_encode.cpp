@@ -1,6 +1,8 @@
-// Encoding: mozjpeg for JPEG; libimagequant + oxipng (Rust, png_compress.h) for
-// PNG; libwebp for WebP (WIC has no WebP encoder); WIC for BMP, GIF and TIFF.
-// ICO is written here as a multi-size icon with oxipng-optimized PNG entries.
+// Encoding: WIC for PNG, JPEG, BMP, GIF and TIFF; libwebp for WebP (WIC has no
+// WebP encoder); ICO is written here as a multi-size icon with PNG entries.
+// FreeView's optional compression switches JPEG to mozjpeg and PNG to
+// libimagequant + oxipng (Rust, png_compress.h), raises libwebp's effort and
+// optimizes the ICO entries with oxipng.
 
 #include <shlwapi.h>
 #include <webp/encode.h>
@@ -26,7 +28,11 @@ using Microsoft::WRL::ComPtr;
 namespace iris {
 namespace {
 
-// Lossy quality 0-100 (both were 90 with plainer encoder settings before).
+// Without compression: Iris' original settings, WIC JPEG at 0.90 and libwebp
+// at quality 90 with its default effort.
+constexpr float kPlainJpegQuality = 0.90f;
+constexpr float kPlainWebPQuality = 90.0f;
+// With compression, lossy quality 0-100.
 // Measured on photos, line art and UI screenshots: mozjpeg tuned for PSNR at
 // 80 and libwebp method 6 at 88 keep the old PSNR within about 1 dB while
 // most files get 5-45% smaller.
@@ -311,6 +317,19 @@ HRESULT FlattenOnWhite(IWICImagingFactory* factory, const Image& image, ComPtr<I
     return S_OK;
 }
 
+// The JPEG encoder used without compression, as Iris shipped it.
+HRESULT EncodeJpegWithWic(IWICImagingFactory* factory, const Image& image, IStream* output) {
+    FrameSettings settings{GUID_ContainerFormatJpeg, GUID_WICPixelFormat24bppBGR};
+    settings.optionName = L"ImageQuality";
+    settings.optionValue.vt = VT_R4;
+    settings.optionValue.fltVal = kPlainJpegQuality;
+    settings.embedProfile = true;
+    ComPtr<IWICBitmapSource> source = image.pixels;
+    HRESULT hr = image.hasAlpha ? FlattenOnWhite(factory, image, source) : S_OK;
+    if (SUCCEEDED(hr)) hr = WriteFrame(factory, source.Get(), image, settings, output);
+    return hr;
+}
+
 HRESULT EncodeJpeg(IWICImagingFactory* factory, const Image& image, IStream* output) {
     ComPtr<IWICBitmapSource> source = image.pixels;
     HRESULT hr = image.hasAlpha ? FlattenOnWhite(factory, image, source) : S_OK;
@@ -376,7 +395,7 @@ HRESULT WriteAll(IStream* output, const void* data, size_t size) {
     return S_OK;
 }
 
-HRESULT EncodeWebP(IWICImagingFactory* factory, const Image& image, IStream* output) {
+HRESULT EncodeWebP(IWICImagingFactory* factory, const Image& image, bool compress, IStream* output) {
     UINT width = 0;
     UINT height = 0;
     HRESULT hr = image.pixels->GetSize(&width, &height);
@@ -385,10 +404,11 @@ HRESULT EncodeWebP(IWICImagingFactory* factory, const Image& image, IStream* out
 
     WebPConfig config;
     WebPPicture picture;
-    if (!WebPConfigPreset(&config, WEBP_PRESET_DEFAULT, kWebPQuality) || !WebPPictureInit(&picture)) {
+    if (!WebPConfigPreset(&config, WEBP_PRESET_DEFAULT, compress ? kWebPQuality : kPlainWebPQuality) ||
+        !WebPPictureInit(&picture)) {
         return E_UNEXPECTED;
     }
-    config.method = kWebPMethod;
+    if (compress) config.method = kWebPMethod;  // Otherwise the preset's default effort, as before.
     if (!WebPValidateConfig(&config)) return E_UNEXPECTED;
     picture.width = static_cast<int>(width);
     picture.height = static_cast<int>(height);
@@ -543,7 +563,8 @@ HRESULT EncodePng(IWICImagingFactory* factory, const Image& image, IStream* outp
 }
 
 // Renders one square icon entry: the image scaled to fit, centered on transparency.
-HRESULT RenderIconEntry(IWICImagingFactory* factory, IWICBitmap* source, UINT size, std::vector<BYTE>& png) {
+HRESULT RenderIconEntry(IWICImagingFactory* factory, IWICBitmap* source, UINT size, bool compress,
+                        std::vector<BYTE>& png) {
     UINT width = 0;
     UINT height = 0;
     HRESULT hr = source->GetSize(&width, &height);
@@ -577,7 +598,7 @@ HRESULT RenderIconEntry(IWICImagingFactory* factory, IWICBitmap* source, UINT si
                              FrameSettings{GUID_ContainerFormatPng, GUID_WICPixelFormat32bppBGRA}, png);
     }
     // Icon entries stay lossless 32-bit RGBA; only their PNG encoding is optimized.
-    if (SUCCEEDED(hr)) hr = OptimizePng(png, true);
+    if (SUCCEEDED(hr) && compress) hr = OptimizePng(png, true);
     return hr;
 }
 
@@ -601,7 +622,7 @@ struct IconDirectoryEntry {
 
 // Writes a standard .ico with the common Windows icon sizes up to the size of
 // the source (never upscaled), each stored as a 32-bit PNG entry.
-HRESULT EncodeIco(IWICImagingFactory* factory, const Image& image, IStream* output) {
+HRESULT EncodeIco(IWICImagingFactory* factory, const Image& image, bool compress, IStream* output) {
     ComPtr<IWICBitmap> bitmap;
     UINT width = 0;
     UINT height = 0;
@@ -618,7 +639,7 @@ HRESULT EncodeIco(IWICImagingFactory* factory, const Image& image, IStream* outp
 
     std::vector<std::vector<BYTE>> entries(sizes.size());
     for (size_t i = 0; i < sizes.size() && SUCCEEDED(hr); ++i) {
-        hr = RenderIconEntry(factory, bitmap.Get(), sizes[i], entries[i]);
+        hr = RenderIconEntry(factory, bitmap.Get(), sizes[i], compress, entries[i]);
     }
     if (FAILED(hr)) return hr;
 
@@ -640,9 +661,14 @@ HRESULT EncodeIco(IWICImagingFactory* factory, const Image& image, IStream* outp
 
 }  // namespace
 
-HRESULT EncodeImage(IWICImagingFactory* factory, const Image& image, Format format, IStream* output) {
+HRESULT EncodeImage(IWICImagingFactory* factory, const Image& image, Format format, bool compress, IStream* output) {
     switch (format) {
-        case Format::Png: return EncodePng(factory, image, output);
+        case Format::Png: {
+            if (compress) return EncodePng(factory, image, output);
+            FrameSettings settings{GUID_ContainerFormatPng, PreferredPixelFormat(factory, image, true)};
+            settings.embedProfile = true;
+            return WriteFrame(factory, image.pixels.Get(), image, settings, output);
+        }
         case Format::Tiff: {
             FrameSettings settings{GUID_ContainerFormatTiff, PreferredPixelFormat(factory, image, true)};
             settings.optionName = L"TiffCompressionMethod";
@@ -660,10 +686,10 @@ HRESULT EncodeImage(IWICImagingFactory* factory, const Image& image, Format form
             }
             return WriteFrame(factory, image.pixels.Get(), image, settings, output);
         }
-        case Format::Jpeg: return EncodeJpeg(factory, image, output);
+        case Format::Jpeg: return compress ? EncodeJpeg(factory, image, output) : EncodeJpegWithWic(factory, image, output);
         case Format::Gif: return EncodeGif(factory, image, output);
-        case Format::WebP: return EncodeWebP(factory, image, output);
-        case Format::Ico: return EncodeIco(factory, image, output);
+        case Format::WebP: return EncodeWebP(factory, image, compress, output);
+        case Format::Ico: return EncodeIco(factory, image, compress, output);
     }
     return E_INVALIDARG;
 }

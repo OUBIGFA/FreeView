@@ -176,7 +176,8 @@ def build(test=False):
         codecs = [lib, jpeg_lib, png_lib, *RUST_SYSTEM_LIBS]
         run([*link, "/SUBSYSTEM:WINDOWS", f"/OUT:{OUT / 'FreeViewConvert.exe'}", *app, OUT / "app.res", *core, *codecs, *system], env=env)
         run([*link, "/DLL", f"/DEF:{SOURCE / 'src/shell/IrisShell.def'}", f"/OUT:{OUT / 'FreeViewConvertShell.dll'}",
-             *shell, OUT / "shell.res", "ole32.lib", "shell32.lib", "shlwapi.lib", "user32.lib", "runtimeobject.lib"], env=env)
+             *shell, OUT / "shell.res", "ole32.lib", "shell32.lib", "shlwapi.lib", "user32.lib", "runtimeobject.lib",
+             "advapi32.lib"], env=env)  # advapi32: the menu reads FreeView's compression switch from HKCU
         run([*link, "/SUBSYSTEM:CONSOLE", f"/OUT:{OUT / 'ConversionTests.exe'}", *tests, *core, *codecs, *system, "advapi32.lib"], env=env)
         layout = OUT / "package"
         (layout / "Assets").mkdir(parents=True, exist_ok=True)

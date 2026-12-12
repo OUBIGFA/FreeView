@@ -12,6 +12,8 @@ import (
 
 var conversionStateQuery = imageconversion.State
 var changeConversion = imageconversion.SetEnabled
+var compressionQuery = imageconversion.Compression
+var changeCompression = imageconversion.SetCompression
 var conversionWorking atomic.Bool
 
 type conversionSnapshot struct {
@@ -22,15 +24,32 @@ type conversionSnapshot struct {
 
 func (v *viewer) refreshConversion() {
 	v.conversionSeq++
-	seq, query := v.conversionSeq, conversionStateQuery
+	seq, query, compression := v.conversionSeq, conversionStateQuery, compressionQuery
 	go func() {
 		state, err := query()
+		compress, compressErr := compression()
+		if err == nil {
+			err = compressErr // shown on the conversion row, which then stays locked
+		}
 		v.cx.Post(func() {
 			if v.conversionSeq == seq {
 				v.conversionState.Set(conversionSnapshot{state, err, true})
+				v.conversionCompress.Set(compress)
 			}
 		})
 	}()
+}
+
+// setCompression writes one registry value, fast enough for the UI thread.
+// The bumped sequence discards a status read that started before the write.
+func (v *viewer) setCompression(on bool) {
+	v.conversionSeq++
+	if err := changeCompression(on); err != nil {
+		v.showAlert(core.AlertConfig{Title: locales.ConversionCompressTitle(v.cx), Message: locales.DesignInstallFailed(v.cx, err.Error()), Cancelable: true,
+			Actions: []core.AlertAction{{Label: locales.UpdateOk(v.cx), Role: core.AlertDefault}}}, func(int) {})
+		return
+	}
+	v.conversionCompress.Set(on)
 }
 
 func (v *viewer) setConversion(on bool) {
@@ -84,4 +103,18 @@ func (p preferences) conversionItem(cx *core.Scope) ui.SettingsItem {
 				return v.conversionBusy.Get() || !v.conversionState.Get().loaded || v.conversionState.Get().err != nil
 			},
 			OnChange: v.setConversion})}
+}
+
+// compressionItem is off by default; off keeps the original conversion. It can
+// change only while the menu component is installed and ready.
+func (p preferences) compressionItem(cx *core.Scope) ui.SettingsItem {
+	v := p.v
+	return ui.SettingsItem{ID: "image-compression", Title: locales.ConversionCompressTitle(cx),
+		Control: withTip(locales.ConversionCompressHint(cx), ui.Switch{TestID: "image-compression",
+			Checked: v.conversionCompress.Get,
+			Disabled: func() bool {
+				s := v.conversionState.Get()
+				return v.conversionBusy.Get() || !s.loaded || s.err != nil || !s.status.Ready
+			},
+			OnChange: v.setCompression})}
 }

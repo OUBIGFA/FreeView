@@ -3,6 +3,7 @@
 //   Iris.exe convert <format> <image>...
 //   Iris.exe convert <format> --list <file>   (UTF-16 file, one path per line;
 //                                             deleted after reading)
+//   Iris.exe convert <format> --compress ...  (FreeView's opt-in compression)
 //
 // It converts the images, reports failures with a notification and exits.
 
@@ -116,15 +117,24 @@ int Run(int argc, wchar_t** argv) {
         return kExitUsage;
     }
 
+    // The menu passes --compress only when FreeView's switch is on.
+    bool compress = false;
+    int first = 3;
+    if (lstrcmpW(argv[first], L"--compress") == 0) {
+        compress = true;
+        ++first;
+    }
+    if (first >= argc) return kExitUsage;
+
     std::vector<std::wstring> paths;
-    if (lstrcmpW(argv[3], L"--list") == 0) {
-        if (argc != 5 || !ReadPathList(argv[4], paths)) return kExitUsage;
+    if (lstrcmpW(argv[first], L"--list") == 0) {
+        if (argc != first + 2 || !ReadPathList(argv[first + 1], paths)) return kExitUsage;
     } else {
-        paths.assign(argv + 3, argv + argc);
+        paths.assign(argv + first, argv + argc);
     }
     if (paths.empty()) return kExitUsage;
 
-    const std::vector<iris::FileResult> results = iris::ConvertFiles(paths, target);
+    const std::vector<iris::FileResult> results = iris::ConvertFiles(paths, target, compress);
     ReportResults(paths, results, target);
     for (const iris::FileResult& result : results) {
         if (result.outcome == iris::Outcome::Failed) return kExitFailures;

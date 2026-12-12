@@ -226,7 +226,7 @@ void SaveImage(IWICBitmapSource* source, Format format, const std::wstring& path
     ComPtr<IStream> stream;
     CHECK_HR(SHCreateStreamOnFileEx(iris::ToApiPath(path).c_str(), STGM_WRITE | STGM_CREATE, FILE_ATTRIBUTE_NORMAL,
                                     TRUE, nullptr, &stream));
-    CHECK_HR(iris::EncodeImage(Factory().Get(), image, format, stream.Get()));
+    CHECK_HR(iris::EncodeImage(Factory().Get(), image, format, false, stream.Get()));
     CHECK_HR(stream->Commit(STGC_DEFAULT));
 }
 
@@ -275,8 +275,9 @@ bool Exists(const std::wstring& path) {
     return GetFileAttributesW(iris::ToApiPath(path).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
-iris::FileResult Convert(const std::wstring& path, Format format) {
-    return iris::ConvertFile(path, format);
+// Compression is FreeView's opt-in and off by default, as in the menu.
+iris::FileResult Convert(const std::wstring& path, Format format, bool compress = false) {
+    return iris::ConvertFile(path, format, compress);
 }
 
 void CheckPixel(const Pixels& p, UINT x, UINT y, Bgra expected, int tolerance) {
@@ -298,10 +299,10 @@ void CheckQuadrants(const Pixels& p, Bgra topLeft, Bgra topRight, Bgra bottomLef
 }
 
 // Converts a quadrant image saved as `from` into `to` and checks the result.
-Pixels RoundTrip(const TempDir& dir, Format from, Format to, bool alpha) {
+Pixels RoundTrip(const TempDir& dir, Format from, Format to, bool alpha, bool compress = false) {
     const std::wstring source = dir / (std::wstring(L"source") + iris::FormatExtension(from));
     SaveImage(Quadrants(64, 48, alpha).Get(), from, source);
-    const iris::FileResult result = Convert(source, to);
+    const iris::FileResult result = Convert(source, to, compress);
     CHECK(result.outcome == Outcome::Converted);
     CHECK(result.outputPath == dir / (std::wstring(L"source") + iris::FormatExtension(to)));
     Pixels pixels = Load(result.outputPath);
@@ -554,27 +555,47 @@ TEST(SameFormatIsSkippedWithoutCompression) {
     TempDir dir;
     const std::wstring source = dir / L"photo.bmp";
     SaveImage(Quadrants(8, 8).Get(), Format::Bmp, source);
-    CHECK(Convert(source, Format::Bmp).outcome == Outcome::AlreadyInFormat);
+    CHECK(Convert(source, Format::Bmp, true).outcome == Outcome::AlreadyInFormat);
     CHECK(dir.Files().size() == 1);
+}
+
+TEST(SamePngIsSkippedWhenCompressionIsOff) {
+    TempDir dir;
+    const std::wstring source = dir / L"flat.png";
+    SaveWithWic(Quadrants(256, 256).Get(), GUID_ContainerFormatPng, source);
+    CHECK(Convert(source, Format::Png).outcome == Outcome::AlreadyInFormat);
+    CHECK(dir.Files().size() == 1);
+}
+
+TEST(JpegWithoutCompressionStaysBaselineWic) {
+    TempDir dir;
+    const std::wstring source = dir / L"photo.png";
+    SaveImage(Quadrants(64, 64).Get(), Format::Png, source);
+    const iris::FileResult result = Convert(source, Format::Jpeg);
+    CHECK(result.outcome == Outcome::Converted);
+    const std::vector<BYTE> bytes = ReadBytes(result.outputPath);
+    bool progressive = false;  // mozjpeg writes SOF2; Iris' WIC encoder writes baseline SOF0.
+    for (size_t i = 0; i + 1 < bytes.size(); ++i) progressive = progressive || (bytes[i] == 0xFF && bytes[i + 1] == 0xC2);
+    CHECK(!progressive);
 }
 
 TEST(SamePngIsCompressedOnce) {
     TempDir dir;
     const std::wstring source = dir / L"flat.png";
     SaveWithWic(Quadrants(256, 256).Get(), GUID_ContainerFormatPng, source);
-    const iris::FileResult result = Convert(source, Format::Png);
+    const iris::FileResult result = Convert(source, Format::Png, true);
     CHECK(result.outcome == Outcome::Converted);
     CHECK(result.outputPath == dir / L"flat (1).png");
     CHECK(ReadBytes(result.outputPath).size() < ReadBytes(source).size());
     CheckQuadrants(Load(result.outputPath), kRed, kGreen, kBlue, kYellow, 0);
     // Compressing the result again cannot make it smaller, so nothing is written.
-    CHECK(Convert(result.outputPath, Format::Png).outcome == Outcome::NotSmaller);
+    CHECK(Convert(result.outputPath, Format::Png, true).outcome == Outcome::NotSmaller);
     CHECK(dir.Files().size() == 2);
 }
 
 TEST(CompressedPngKeepsTransparency) {
     TempDir dir;
-    const Pixels p = RoundTrip(dir, Format::Bmp, Format::Png, true);
+    const Pixels p = RoundTrip(dir, Format::Bmp, Format::Png, true, true);
     CHECK(p.At(48, 36).a == 0);
     CHECK(Near(p.At(16, 12), kRed, 0));
     CHECK(Near(p.At(48, 12), kGreen, 0));
@@ -584,7 +605,7 @@ TEST(JpegUsesProgressiveMozjpegScans) {
     TempDir dir;
     const std::wstring source = dir / L"photo.png";
     SaveImage(Quadrants(64, 64).Get(), Format::Png, source);
-    const iris::FileResult result = Convert(source, Format::Jpeg);
+    const iris::FileResult result = Convert(source, Format::Jpeg, true);
     CHECK(result.outcome == Outcome::Converted);
     const std::vector<BYTE> bytes = ReadBytes(result.outputPath);
     bool progressive = false;  // SOF2 marker; the WIC encoder only writes baseline SOF0.
@@ -608,7 +629,7 @@ TEST(SixteenBitImageStaysLosslessInPng) {
                                                reinterpret_cast<BYTE*>(data.data()), &bitmap));
     const std::wstring source = dir / L"deep.tiff";
     SaveWithWic(bitmap.Get(), GUID_ContainerFormatTiff, source, 0, GUID_WICPixelFormat64bppRGBA);
-    const iris::FileResult result = Convert(source, Format::Png);
+    const iris::FileResult result = Convert(source, Format::Png, true);
     CHECK(result.outcome == Outcome::Converted);
 
     ComPtr<IWICImagingFactory> factory = Factory();
@@ -689,7 +710,7 @@ TEST(ConcurrentConversionsGetDistinctNames) {
     for (int i = 0; i < kThreads; ++i) {
         threads.emplace_back([&, i] {
             CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-            outputs[i] = iris::ConvertFile(source, Format::Jpeg).outputPath;
+            outputs[i] = iris::ConvertFile(source, Format::Jpeg, false).outputPath;
             CoUninitialize();
         });
     }
@@ -750,7 +771,7 @@ TEST(BatchContinuesAfterFailures) {
     paths.insert(paths.begin() + 5, dir / L"bad.png");
     paths.push_back(dir / L"image3.png");  // Selected twice: gets its own name.
 
-    const std::vector<iris::FileResult> results = iris::ConvertFiles(paths, Format::WebP);
+    const std::vector<iris::FileResult> results = iris::ConvertFiles(paths, Format::WebP, false);
     CHECK(results.size() == paths.size());
     int converted = 0;
     for (size_t i = 0; i < results.size(); ++i) {
@@ -813,6 +834,16 @@ TEST(WorkerRejectsBadArguments) {
     CHECK(RunWorker(L"") == 2);
     CHECK(RunWorker(L"convert avif x.png") == 2);
     CHECK(RunWorker(L"delete png x.png") == 2);
+    CHECK(RunWorker(L"convert png --compress") == 2);
+}
+
+TEST(WorkerCompressesWithFlag) {
+    if (g_worker.empty()) return;
+    TempDir dir;
+    SaveWithWic(Quadrants(256, 256).Get(), GUID_ContainerFormatPng, dir / L"flat.png");
+    CHECK(RunWorker(L"convert png --compress \"" + (dir / L"flat.png") + L"\"") == 0);
+    CHECK(Exists(dir / L"flat (1).png"));
+    CHECK(ReadBytes(dir / L"flat (1).png").size() < ReadBytes(dir / L"flat.png").size());
 }
 
 
@@ -878,6 +909,38 @@ EXPCMDSTATE State(IExplorerCommand* command, IShellItemArray* items) {
     return state;
 }
 
+// FreeView's compression switch, read by the menu DLL (shell_extension.cpp).
+constexpr wchar_t kSettingsKey[] = L"Software\\FreeView\\ImageConversion";
+
+// Sets the switch for one test and restores the user's own value afterwards,
+// because the menu DLL only reads this fixed per-user key.
+class CompressionSetting {
+public:
+    explicit CompressionSetting(bool on) {
+        DWORD size = sizeof(previous_);
+        had_ = RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, L"Compress", RRF_RT_REG_DWORD, nullptr, &previous_,
+                            &size) == ERROR_SUCCESS;
+        CHECK(Write(on ? 1 : 0));
+    }
+    ~CompressionSetting() {
+        if (had_) {
+            Write(previous_);
+        } else {
+            RegDeleteKeyValueW(HKEY_CURRENT_USER, kSettingsKey, L"Compress");
+        }
+    }
+    CompressionSetting(const CompressionSetting&) = delete;
+    CompressionSetting& operator=(const CompressionSetting&) = delete;
+
+private:
+    static bool Write(DWORD value) {
+        return RegSetKeyValueW(HKEY_CURRENT_USER, kSettingsKey, L"Compress", REG_DWORD, &value, sizeof(value)) ==
+               ERROR_SUCCESS;
+    }
+    DWORD previous_ = 0;
+    bool had_ = false;
+};
+
 TEST(ShellMenuStructure) {
     if (g_worker.empty()) return;
     const ComPtr<IExplorerCommand> root = LoadRootCommand();
@@ -899,6 +962,27 @@ std::wstring TitleFor(IExplorerCommand* command, IShellItemArray* items) {
     return title;
 }
 
+// With the switch off the menu keeps Iris' behavior: an entry for the format
+// the whole selection already uses is hidden, and titles stay plain.
+TEST(ShellHidesOwnFormatWithoutCompression) {
+    if (g_worker.empty()) return;
+    TempDir dir;
+    for (const wchar_t* name : {L"a.png", L"b.PNG", L"c.jpeg"}) {
+        SaveImage(Quadrants(8, 8).Get(), name[2] == L'j' ? Format::Jpeg : Format::Png, dir / name);
+    }
+    const CompressionSetting off(false);
+    const std::vector<ComPtr<IExplorerCommand>> commands = SubCommands(LoadRootCommand().Get());
+    const ComPtr<IShellItemArray> pngs = ItemArray({dir / L"a.png", dir / L"b.PNG"});
+    const ComPtr<IShellItemArray> mixed = ItemArray({dir / L"a.png", dir / L"c.jpeg"});
+    const ComPtr<IShellItemArray> jpeg = ItemArray({dir / L"c.jpeg"});
+    CHECK(State(commands[0].Get(), pngs.Get()) == ECS_HIDDEN);   // PNG
+    CHECK(TitleFor(commands[0].Get(), pngs.Get()) == L"PNG");
+    CHECK(State(commands[1].Get(), pngs.Get()) == ECS_ENABLED);  // JPG
+    CHECK(State(commands[0].Get(), mixed.Get()) == ECS_ENABLED);
+    CHECK(State(commands[1].Get(), mixed.Get()) == ECS_ENABLED);
+    CHECK(State(commands[1].Get(), jpeg.Get()) == ECS_HIDDEN);   // .jpeg counts as JPG
+}
+
 TEST(ShellOffersCompressionForOwnFormat) {
     if (g_worker.empty()) return;
     TempDir dir;
@@ -906,6 +990,7 @@ TEST(ShellOffersCompressionForOwnFormat) {
         const Format format = name[2] == L'j' ? Format::Jpeg : name[2] == L'b' ? Format::Bmp : Format::Png;
         SaveImage(Quadrants(8, 8).Get(), format, dir / name);
     }
+    const CompressionSetting on(true);
     const std::vector<ComPtr<IExplorerCommand>> commands = SubCommands(LoadRootCommand().Get());
     const ComPtr<IShellItemArray> pngs = ItemArray({dir / L"a.png", dir / L"b.PNG"});
     const ComPtr<IShellItemArray> mixed = ItemArray({dir / L"a.png", dir / L"c.jpeg"});

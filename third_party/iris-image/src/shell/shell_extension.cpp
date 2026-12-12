@@ -36,6 +36,18 @@ const wchar_t* MenuTitle() {
 constexpr DWORD kMaxItemsToInspect = 512;
 // CreateProcess accepts 32767 characters; longer selections go through a file.
 constexpr size_t kMaxCommandLine = 30000;
+// FreeView's "compress images when converting" switch (internal/imageconversion).
+// Off or missing means the menu and conversions behave as before compression
+// existed. HKCU reads from the packaged surrogate see the real user hive.
+constexpr wchar_t kSettingsKey[] = L"Software\\FreeView\\ImageConversion";
+
+bool CompressionEnabled() {
+    DWORD value = 0;
+    DWORD size = sizeof(value);
+    return RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, L"Compress", RRF_RT_REG_DWORD, nullptr, &value, &size) ==
+               ERROR_SUCCESS &&
+           value != 0;
+}
 
 std::wstring ModuleDirectory() {
     std::wstring path(MAX_PATH, L'\0');
@@ -95,17 +107,19 @@ HRESULT WriteListFile(const std::vector<std::wstring>& paths, std::wstring& list
     return S_OK;
 }
 
-HRESULT LaunchWorker(iris::Format format, const std::vector<std::wstring>& paths) {
+HRESULT LaunchWorker(iris::Format format, bool compress, const std::vector<std::wstring>& paths) {
     // Windows paths cannot contain quotes, so quoting each argument is enough.
     const std::wstring worker = WorkerPath();
-    std::wstring commandLine = L"\"" + worker + L"\" convert " + iris::FormatId(format);
+    const std::wstring command =
+        L"\"" + worker + L"\" convert " + iris::FormatId(format) + (compress ? L" --compress" : L"");
+    std::wstring commandLine = command;
     for (const std::wstring& path : paths) commandLine += L" \"" + path + L"\"";
 
     std::wstring listPath;
     if (commandLine.size() > kMaxCommandLine) {
         const HRESULT hr = WriteListFile(paths, listPath);
         if (FAILED(hr)) return hr;
-        commandLine = L"\"" + worker + L"\" convert " + iris::FormatId(format) + L" --list \"" + listPath + L"\"";
+        commandLine = command + L" --list \"" + listPath + L"\"";
     }
 
     STARTUPINFOW startup{sizeof(startup)};
@@ -144,11 +158,14 @@ HRESULT ReturnString(const wchar_t* text, LPWSTR* result) { return SHStrDupW(tex
 
 class FormatCommand final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IExplorerCommand> {
 public:
-    explicit FormatCommand(iris::Format format) : format_(format) {}
+    // `compress` is read once when the menu is built, so the titles, the
+    // visible entries and the started conversion always agree.
+    FormatCommand(iris::Format format, bool compress) : format_(format), compress_(compress) {}
 
     IFACEMETHODIMP GetTitle(IShellItemArray* items, LPWSTR* title) override {
-        // A selection already in PNG, JPG or WebP gets a compress entry for its own format.
-        if (iris::SupportsCompression(format_) && AllItemsInFormat(items, format_)) {
+        // With compression on, a selection already in PNG, JPG or WebP gets a
+        // compress entry for its own format.
+        if (OffersCompression() && AllItemsInFormat(items, format_)) {
             const bool zh = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
             const std::wstring text = (zh ? L"压缩 " : L"Compress ") + std::wstring(iris::FormatLabel(format_));
             return ReturnString(text.c_str(), title);
@@ -168,16 +185,17 @@ public:
         return E_NOTIMPL;
     }
     IFACEMETHODIMP GetState(IShellItemArray* items, BOOL, EXPCMDSTATE* state) override {
-        // PNG, JPG and WebP also compress files already in that format. The other
-        // entries are hidden when the whole selection already uses the format; for
-        // mixed selections FreeViewConvert.exe skips those files instead.
-        *state = !iris::SupportsCompression(format_) && AllItemsInFormat(items, format_) ? ECS_HIDDEN : ECS_ENABLED;
+        // With compression on, PNG, JPG and WebP also compress files already in
+        // that format. Otherwise an entry is hidden when the whole selection
+        // already uses its format; for mixed selections FreeViewConvert.exe
+        // skips those files instead.
+        *state = !OffersCompression() && AllItemsInFormat(items, format_) ? ECS_HIDDEN : ECS_ENABLED;
         return S_OK;
     }
     IFACEMETHODIMP Invoke(IShellItemArray* items, IBindCtx*) override try {
         std::vector<std::wstring> paths;
         HRESULT hr = SelectedPaths(items, paths);
-        if (SUCCEEDED(hr) && !paths.empty()) hr = LaunchWorker(format_, paths);
+        if (SUCCEEDED(hr) && !paths.empty()) hr = LaunchWorker(format_, compress_, paths);
         return hr;
     } catch (...) {
         return E_UNEXPECTED;
@@ -192,14 +210,18 @@ public:
     }
 
 private:
+    bool OffersCompression() const { return compress_ && iris::SupportsCompression(format_); }
+
     iris::Format format_;
+    bool compress_;
 };
 
 class CommandEnumerator final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IEnumExplorerCommand> {
 public:
     HRESULT RuntimeClassInitialize() {
+        const bool compress = CompressionEnabled();
         for (iris::Format format : iris::kAllFormats) {
-            ComPtr<FormatCommand> command = Make<FormatCommand>(format);
+            ComPtr<FormatCommand> command = Make<FormatCommand>(format, compress);
             if (!command) return E_OUTOFMEMORY;
             commands_.push_back(command);
         }

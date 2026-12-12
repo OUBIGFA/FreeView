@@ -78,7 +78,7 @@ JPEG、PNG、BMP、TIFF、静态 GIF/WebP、ICO、DDS、JPEG XR、HEIF/HEIC、AV
 
 固定 v1.0.2（`f8a074e990093799ecb3434e7cc5c563f2771957`），MIT，Copyright (c) 2026 VitomDev。复用 C++ 菜单、WIC/libwebp 转换引擎和原有测试，保留原始文件摘要、[许可与修改清单](iris-image/README.md)。libwebp v1.6.0 采用 BSD-3-Clause 及上游专利授权；两项许可同时随主安装包和独立 MSIX 分发。上游品牌图标没有移植。
 
-2026-12-12 起转换时压缩体积，静态链接以下编码库，许可正文见 [THIRD-PARTY-NOTICES.md](iris-image/THIRD-PARTY-NOTICES.md)：
+2026-12-12 起转换组件提供可选压缩（默认关闭），为此静态链接以下编码库，许可正文见 [THIRD-PARTY-NOTICES.md](iris-image/THIRD-PARTY-NOTICES.md)：
 
 | 来源 | 用途 | 固定依据 | 许可 |
 | --- | --- | --- | --- |

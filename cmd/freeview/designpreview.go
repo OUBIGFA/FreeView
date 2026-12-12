@@ -159,6 +159,7 @@ func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 		}},
 		{ID: "explorer", Title: locales.DesignExplorer(cx), Items: []ui.SettingsItem{
 			p.conversionItem(cx),
+			p.compressionItem(cx),
 			{ID: "design-shell", Title: locales.DesignShell(cx), Control: withValue(locales.DesignShellHint(cx), shellState, shellControls)},
 		}},
 		{ID: "overlays", Title: locales.DesignOverlays(cx), Actions: []core.Node{headingTip{infoTip(cx, "tip-design-overlays", locales.DesignOverlaysHint(cx))}}, Items: []ui.SettingsItem{
