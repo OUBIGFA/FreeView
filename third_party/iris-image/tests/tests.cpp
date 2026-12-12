@@ -1061,6 +1061,31 @@ TEST(ShellOffersCompressionForOwnFormat) {
     CHECK(State(commands[3].Get(), bmp.Get()) == ECS_HIDDEN);    // BMP is never recompressed
 }
 
+// Compressing is what the user picks every time, so with the switch on the
+// selection's own format moves to the top; otherwise the order stays.
+TEST(ShellPutsCompressionFirst) {
+    if (g_worker.empty()) return;
+    TempDir dir;
+    SaveImage(Quadrants(8, 8).Get(), Format::Jpeg, dir / L"a.jpg");
+    SaveImage(Quadrants(8, 8).Get(), Format::Png, dir / L"b.png");
+    SaveImage(Quadrants(8, 8).Get(), Format::Bmp, dir / L"c.bmp");
+    const bool zh = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+    const auto titles = [&](bool on, const std::vector<std::wstring>& paths) {
+        const CompressionSetting setting(on);
+        const ComPtr<IExplorerCommand> root = LoadRootCommand();
+        const ComPtr<IShellItemArray> items = ItemArray(paths);
+        State(root.Get(), items.Get());  // What Explorer asks before expanding the menu.
+        std::vector<std::wstring> result;
+        for (const ComPtr<IExplorerCommand>& command : SubCommands(root.Get())) result.push_back(TitleFor(command.Get(), items.Get()));
+        return result;
+    };
+    const std::vector<std::wstring> jpeg = titles(true, {dir / L"a.jpg"});
+    CHECK(jpeg.size() == 7 && jpeg[0] == (zh ? L"压缩 JPG" : L"Compress JPG") && jpeg[1] == L"PNG" && jpeg[2] == L"WebP");
+    const std::vector<std::wstring> plain[] = {titles(false, {dir / L"a.jpg"}), titles(true, {dir / L"a.jpg", dir / L"b.png"}),
+                                               titles(true, {dir / L"c.bmp"})};
+    for (const std::vector<std::wstring>& list : plain) CHECK(list.size() == 7 && list[0] == L"PNG" && list[1] == L"JPG");
+}
+
 TEST(ShellMenuIsFastForLargeSelections) {
     if (g_worker.empty()) return;
     TempDir dir;

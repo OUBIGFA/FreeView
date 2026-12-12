@@ -154,6 +154,19 @@ bool AllItemsInFormat(IShellItemArray* items, iris::Format format) {
     return true;
 }
 
+// True when every selected file is in one format that can be compressed into
+// itself (PNG, JPG, WebP); `format` is then that format.
+bool CompressibleSelection(IShellItemArray* items, iris::Format& format) {
+    ComPtr<IShellItem> item;
+    PWSTR name = nullptr;
+    if (!items || FAILED(items->GetItemAt(0, &item)) || FAILED(item->GetDisplayName(SIGDN_PARENTRELATIVEPARSING, &name))) {
+        return false;
+    }
+    const bool known = iris::FormatFromExtension(iris::PathExtension(name), format);
+    CoTaskMemFree(name);
+    return known && iris::SupportsCompression(format) && AllItemsInFormat(items, format);
+}
+
 HRESULT ReturnString(const wchar_t* text, LPWSTR* result) { return SHStrDupW(text, result); }
 
 class FormatCommand final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IExplorerCommand> {
@@ -218,9 +231,15 @@ private:
 
 class CommandEnumerator final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IEnumExplorerCommand> {
 public:
-    HRESULT RuntimeClassInitialize() {
-        const bool compress = CompressionEnabled();
+    // `first`, when set, is the format the selection is compressed into; it
+    // leads the list so compressing is always the first entry.
+    HRESULT RuntimeClassInitialize(bool compress, const iris::Format* first) {
+        std::vector<iris::Format> order;
+        if (first) order.push_back(*first);
         for (iris::Format format : iris::kAllFormats) {
+            if (!first || format != *first) order.push_back(format);
+        }
+        for (iris::Format format : order) {
             ComPtr<FormatCommand> command = Make<FormatCommand>(format, compress);
             if (!command) return E_OUTOFMEMORY;
             commands_.push_back(command);
@@ -271,7 +290,13 @@ public:
         *name = __uuidof(RootCommand);
         return S_OK;
     }
-    IFACEMETHODIMP GetState(IShellItemArray*, BOOL, EXPCMDSTATE* state) override {
+    // EnumSubCommands gets no selection, so the root remembers what Explorer
+    // asked about here, just before it expands the menu: the switch and, when
+    // the whole selection is one compressible format, that format.
+    IFACEMETHODIMP GetState(IShellItemArray* items, BOOL, EXPCMDSTATE* state) override {
+        asked_ = true;
+        compress_ = CompressionEnabled();
+        hasFirst_ = compress_ && CompressibleSelection(items, first_);
         *state = ECS_ENABLED;
         return S_OK;
     }
@@ -281,8 +306,16 @@ public:
         return S_OK;
     }
     IFACEMETHODIMP EnumSubCommands(IEnumExplorerCommand** commands) override {
-        return MakeAndInitialize<CommandEnumerator>(commands);
+        // Without a GetState first the order and switch are the plain ones.
+        const bool compress = asked_ ? compress_ : CompressionEnabled();
+        return MakeAndInitialize<CommandEnumerator>(commands, compress, hasFirst_ ? &first_ : nullptr);
     }
+
+private:
+    bool asked_ = false;
+    bool compress_ = false;
+    bool hasFirst_ = false;
+    iris::Format first_{};
 };
 
 CoCreatableClass(RootCommand);
