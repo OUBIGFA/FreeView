@@ -61,20 +61,38 @@ func State() (Status, error) {
 		}
 		return Status{}, fmt.Errorf("query image conversion: %w: %s", err, strings.TrimSpace(string(data)))
 	}
-	return parseStatus(data)
+	status, err := parseStatus(data)
+	if err != nil {
+		return Status{}, err
+	}
+	bundle, err := bundledPackage()
+	if err != nil {
+		return Status{}, err
+	}
+	return markOutdated(status, bundle)
 }
 
-// SetEnabled is called only by the settings switch. The system package owns its
-// binaries so updating/removing the viewer cannot leave a dangling Explorer DLL.
+// bundledPackage is the component the FreeView installer puts beside the app.
+func bundledPackage() (string, error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(executable), "image-conversion", "FreeView.ImageConversion.msix"), nil
+}
+
+// SetEnabled is called only by the settings switch and its update button;
+// enabling over an outdated registration replaces it with the bundled build.
+// The system package owns its binaries so updating/removing the viewer cannot
+// leave a dangling Explorer DLL.
 func SetEnabled(enabled bool) error {
 	operation, path := "disable", ""
 	if enabled {
 		operation = "enable"
-		executable, err := os.Executable()
-		if err != nil {
+		var err error
+		if path, err = bundledPackage(); err != nil {
 			return err
 		}
-		path = filepath.Join(filepath.Dir(executable), "image-conversion", "FreeView.ImageConversion.msix")
 		if _, err := os.Stat(path); err != nil {
 			return fmt.Errorf("image conversion component is missing: %w", err)
 		}
@@ -105,7 +123,7 @@ func SetEnabled(enabled bool) error {
 	if err != nil {
 		return err
 	}
-	if enabled && !state.Ready || !enabled && state.Installed {
+	if enabled && (!state.Ready || state.Outdated) || !enabled && state.Installed {
 		return fmt.Errorf("Windows did not apply the image conversion change")
 	}
 	return nil

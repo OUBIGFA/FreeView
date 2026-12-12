@@ -1,8 +1,8 @@
 // Encoding: WIC for PNG, JPEG, BMP, GIF and TIFF; libwebp for WebP (WIC has no
 // WebP encoder); ICO is written here as a multi-size icon with PNG entries.
-// FreeView's optional compression switches JPEG to mozjpeg and PNG to
+// FreeView's optional compression switches JPEG to jpegli and PNG to
 // libimagequant + oxipng (Rust, png_compress.h), raises libwebp's effort and
-// optimizes the ICO entries with oxipng.
+// tries lossless WebP for graphics, and optimizes the ICO entries with oxipng.
 
 #include <shlwapi.h>
 #include <webp/encode.h>
@@ -14,10 +14,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <unordered_set>
 
-// jpeglib.h needs FILE and size_t declared first.
-#include <jpeglib.h>
-#include <jerror.h>
+// jpegli's libjpeg-style API (jpegli_* functions on libjpeg's structs).
+#include "lib/jpegli/encode.h"
 
 #include "errors.h"
 #include "image.h"
@@ -31,16 +31,22 @@ namespace {
 // Without compression: Iris' original settings, WIC JPEG at 0.90 and libwebp
 // at quality 90 with its default effort.
 constexpr float kPlainJpegQuality = 0.90f;
-constexpr float kPlainWebPQuality = 90.0f;
-// With compression, lossy quality 0-100.
-// Measured on photos, line art and UI screenshots: mozjpeg tuned for PSNR at
-// 80 and libwebp method 6 at 88 keep the old PSNR within about 1 dB while
-// most files get 5-45% smaller.
-constexpr int kJpegQuality = 80;
-constexpr float kWebPQuality = 88.0f;
+constexpr float kWebPQuality = 90.0f;
+// With compression the target is "no worse than the plain conversion, but
+// smaller", checked with SSIMULACRA2 on photos, UI screenshots and line art
+// (docs/image-conversion.md):
+// - jpegli at butteraugli distance 1.0, its own "visually lossless" default,
+//   scored at least the WIC output on every sample at 0.62-1.00x the size.
+//   Higher distances, or mozjpeg at the same size, lost detail in photos.
+// - libwebp keeps quality 90; lower settings visibly lost quality, so the
+//   saving comes from effort 6 and, for graphics, lossless WebP.
+constexpr float kJpegDistance = 1.0f;
 // libwebp effort 0-6: 6 tries the most encoding choices for the smallest file.
 constexpr int kWebPMethod = 6;
-// mozjpeg reads the image in strips of this many rows.
+// Lossless preset 0-9. Level 8 was within 2% of level 9's size on the
+// screenshots at about a seventeenth of its time.
+constexpr int kWebPLosslessLevel = 8;
+// jpegli reads the image in strips of this many rows.
 constexpr UINT kJpegStripRows = 16;
 constexpr int kWebPMaxDimension = 16383;
 constexpr UINT kIconSizes[] = {16, 24, 32, 48, 64, 128, 256};
@@ -179,12 +185,13 @@ HRESULT LockPixels(IWICBitmap* bitmap, ComPtr<IWICBitmapLock>& lock, UINT& strid
 
 HRESULT WriteAll(IStream* output, const void* data, size_t size);
 
-// --- JPEG (mozjpeg) ----------------------------------------------------------
+// --- JPEG (jpegli) -----------------------------------------------------------
 
 // libjpeg hands these back to the callbacks as their first member.
 struct JpegErrors {
     jpeg_error_mgr base;
     std::jmp_buf* jump;
+    bool outOfMemory;  // Set by the output callbacks; jpegli has no shared error codes.
 };
 
 // Growable output buffer, freed with std::free by its owner.
@@ -198,11 +205,17 @@ void JpegFail(j_common_ptr cinfo) { std::longjmp(*reinterpret_cast<JpegErrors*>(
 
 void JpegIgnoreMessage(j_common_ptr) {}
 
+void JpegOutOfMemory(j_compress_ptr cinfo) {
+    reinterpret_cast<JpegErrors*>(cinfo->err)->outOfMemory = true;
+    cinfo->err->error_exit(reinterpret_cast<j_common_ptr>(cinfo));
+}
+
+// jpegli_mem_dest does not check its allocations, so the output stays ours.
 void JpegStartOutput(j_compress_ptr cinfo) {
     JpegOutput* out = reinterpret_cast<JpegOutput*>(cinfo->dest);
     out->capacity = 1 << 16;
     out->data = static_cast<JOCTET*>(std::malloc(out->capacity));
-    if (!out->data) ERREXIT(cinfo, JERR_OUT_OF_MEMORY);
+    if (!out->data) JpegOutOfMemory(cinfo);
     out->base.next_output_byte = out->data;
     out->base.free_in_buffer = out->capacity;
 }
@@ -211,7 +224,7 @@ void JpegStartOutput(j_compress_ptr cinfo) {
 boolean JpegGrowOutput(j_compress_ptr cinfo) {
     JpegOutput* out = reinterpret_cast<JpegOutput*>(cinfo->dest);
     JOCTET* larger = static_cast<JOCTET*>(std::realloc(out->data, out->capacity * 2));
-    if (!larger) ERREXIT(cinfo, JERR_OUT_OF_MEMORY);
+    if (!larger) JpegOutOfMemory(cinfo);
     out->data = larger;
     out->base.next_output_byte = larger + out->capacity;
     out->base.free_in_buffer = out->capacity;
@@ -230,18 +243,18 @@ UINT16 DensityValue(double dpi) { return static_cast<UINT16>(std::clamp(std::lro
 HRESULT CompressJpeg(IWICBitmapSource* bgr, UINT width, UINT height, const Image& image, BYTE* strip,
                      JpegOutput* output) {
     jpeg_compress_struct cinfo;
-    JpegErrors errors;
+    JpegErrors errors{};
     std::jmp_buf jump;
     std::memset(&cinfo, 0, sizeof(cinfo));
-    cinfo.err = jpeg_std_error(&errors.base);
+    cinfo.err = jpegli_std_error(&errors.base);
     errors.base.error_exit = JpegFail;
     errors.base.output_message = JpegIgnoreMessage;
     errors.jump = &jump;
     if (setjmp(jump)) {
-        jpeg_destroy_compress(&cinfo);
-        return errors.base.msg_code == JERR_OUT_OF_MEMORY ? E_OUTOFMEMORY : E_FAIL;
+        jpegli_destroy_compress(&cinfo);
+        return errors.outOfMemory ? E_OUTOFMEMORY : E_FAIL;
     }
-    jpeg_create_compress(&cinfo);
+    jpegli_create_compress(&cinfo);
     output->base.init_destination = JpegStartOutput;
     output->base.empty_output_buffer = JpegGrowOutput;
     output->base.term_destination = JpegEndOutput;
@@ -250,21 +263,23 @@ HRESULT CompressJpeg(IWICBitmapSource* bgr, UINT width, UINT height, const Image
     cinfo.image_height = height;
     cinfo.input_components = 3;
     cinfo.in_color_space = JCS_EXT_BGR;
-    // mozjpeg's defaults: progressive scans, trellis quantization, optimized Huffman tables.
-    jpeg_set_defaults(&cinfo);
-    // cjpeg -tune-psnr: the default PSNR-HVS tuning blurred sharp edges in line
-    // art and screenshots (up to 11 dB lower PSNR than the old WIC output).
-    jpeg_c_set_int_param(&cinfo, JINT_BASE_QUANT_TBL_IDX, 1);
-    jpeg_c_set_float_param(&cinfo, JFLOAT_LAMBDA_LOG_SCALE1, 9.0f);
-    jpeg_c_set_float_param(&cinfo, JFLOAT_LAMBDA_LOG_SCALE2, 0.0f);
-    jpeg_c_set_bool_param(&cinfo, JBOOLEAN_USE_LAMBDA_WEIGHT_TBL, FALSE);
-    jpeg_set_quality(&cinfo, kJpegQuality, TRUE);
+    jpegli_set_defaults(&cinfo);
+    // cjpegli's defaults: full-resolution chroma (4:4:4) keeps colored text and
+    // edges sharp, then the distance target, progressive scans and optimized
+    // Huffman tables. jpegli's adaptive quantization stays on.
+    for (int i = 0; i < cinfo.num_components; ++i) {
+        cinfo.comp_info[i].h_samp_factor = 1;
+        cinfo.comp_info[i].v_samp_factor = 1;
+    }
+    jpegli_set_distance(&cinfo, kJpegDistance, TRUE);
+    jpegli_set_progressive_level(&cinfo, 2);
+    cinfo.optimize_coding = TRUE;
     cinfo.density_unit = 1;  // Dots per inch.
     cinfo.X_density = DensityValue(image.dpiX);
     cinfo.Y_density = DensityValue(image.dpiY);
-    jpeg_start_compress(&cinfo, TRUE);
+    jpegli_start_compress(&cinfo, TRUE);
     if (!image.rgbProfile.empty()) {
-        jpeg_write_icc_profile(&cinfo, image.rgbProfile.data(), static_cast<unsigned int>(image.rgbProfile.size()));
+        jpegli_write_icc_profile(&cinfo, image.rgbProfile.data(), static_cast<unsigned int>(image.rgbProfile.size()));
     }
     const UINT stride = width * 3;
     JSAMPROW rows[kJpegStripRows];
@@ -274,15 +289,15 @@ HRESULT CompressJpeg(IWICBitmapSource* bgr, UINT width, UINT height, const Image
         const WICRect rect{0, static_cast<INT>(first), static_cast<INT>(width), static_cast<INT>(count)};
         const HRESULT hr = bgr->CopyPixels(&rect, stride, stride * count, strip);
         if (FAILED(hr)) {
-            jpeg_destroy_compress(&cinfo);
+            jpegli_destroy_compress(&cinfo);
             return hr;
         }
         for (UINT i = 0; i < count; ++i) rows[i] = strip + static_cast<size_t>(i) * stride;
         UINT written = 0;
-        while (written < count) written += jpeg_write_scanlines(&cinfo, rows + written, count - written);
+        while (written < count) written += jpegli_write_scanlines(&cinfo, rows + written, count - written);
     }
-    jpeg_finish_compress(&cinfo);
-    jpeg_destroy_compress(&cinfo);
+    jpegli_finish_compress(&cinfo);
+    jpegli_destroy_compress(&cinfo);
     return S_OK;
 }
 #pragma warning(pop)
@@ -395,6 +410,32 @@ HRESULT WriteAll(IStream* output, const void* data, size_t size) {
     return S_OK;
 }
 
+// Screenshots, diagrams and line art use few distinct colors; photos, and
+// screenshots that show photos, use many. On the tuning samples graphics had
+// at most 0.003 distinct colors per pixel and photos at least 0.049.
+// Graphics get much smaller as a palette PNG or as lossless WebP with no
+// visible change, while a palette visibly dithers photos and lossless coding
+// makes them several times larger.
+bool HasFewColors(const BYTE* pixels, size_t count, UINT bytesPerPixel) {
+    const size_t limit = std::max<size_t>(256, count / 64);
+    std::unordered_set<UINT32> colors;
+    colors.reserve(std::min<size_t>(limit + 1, size_t{1} << 16));
+    for (size_t i = 0; i < count; ++i, pixels += bytesPerPixel) {
+        UINT32 color = 0;
+        std::memcpy(&color, pixels, bytesPerPixel);
+        if (colors.insert(color).second && colors.size() > limit) return false;
+    }
+    return true;
+}
+
+// Encodes into `writer`, which the caller clears.
+HRESULT EncodeWebPPicture(const WebPConfig& config, WebPPicture& picture, WebPMemoryWriter& writer) {
+    picture.writer = WebPMemoryWrite;
+    picture.custom_ptr = &writer;
+    if (WebPEncode(&config, &picture)) return S_OK;
+    return picture.error_code == VP8_ENC_ERROR_OUT_OF_MEMORY ? E_OUTOFMEMORY : E_FAIL;
+}
+
 HRESULT EncodeWebP(IWICImagingFactory* factory, const Image& image, bool compress, IStream* output) {
     UINT width = 0;
     UINT height = 0;
@@ -404,19 +445,22 @@ HRESULT EncodeWebP(IWICImagingFactory* factory, const Image& image, bool compres
 
     WebPConfig config;
     WebPPicture picture;
-    if (!WebPConfigPreset(&config, WEBP_PRESET_DEFAULT, compress ? kWebPQuality : kPlainWebPQuality) ||
-        !WebPPictureInit(&picture)) {
+    WebPPicture graphic;  // Lossless candidate, used only for compressed graphics.
+    if (!WebPConfigPreset(&config, WEBP_PRESET_DEFAULT, kWebPQuality) || !WebPPictureInit(&picture) ||
+        !WebPPictureInit(&graphic)) {
         return E_UNEXPECTED;
     }
     if (compress) config.method = kWebPMethod;  // Otherwise the preset's default effort, as before.
     if (!WebPValidateConfig(&config)) return E_UNEXPECTED;
-    picture.width = static_cast<int>(width);
-    picture.height = static_cast<int>(height);
+    picture.width = graphic.width = static_cast<int>(width);
+    picture.height = graphic.height = static_cast<int>(height);
+    graphic.use_argb = 1;  // Lossless WebP codes ARGB rather than YUV.
 
+    bool tryLossless = false;
     {
         // Lossy WebP is YUV inside: importing BGR(A) converts straight into it,
-        // so this temporary buffer is the only full-size BGR copy and is freed
-        // before encoding starts.
+        // so this temporary buffer is the only full-size BGR copy (plus an ARGB
+        // copy for a graphic) and is freed before encoding starts.
         const UINT bytesPerPixel = image.hasAlpha ? 4 : 3;
         const UINT stride = width * bytesPerPixel;
         ComPtr<IWICBitmapSource> pixels;
@@ -427,22 +471,37 @@ HRESULT EncodeWebP(IWICImagingFactory* factory, const Image& image, bool compres
         std::vector<BYTE> buffer(static_cast<size_t>(stride) * height);
         hr = pixels->CopyPixels(nullptr, stride, static_cast<UINT>(buffer.size()), buffer.data());
         if (FAILED(hr)) return hr;
-        const int imported = image.hasAlpha
-                                 ? WebPPictureImportBGRA(&picture, buffer.data(), static_cast<int>(stride))
-                                 : WebPPictureImportBGR(&picture, buffer.data(), static_cast<int>(stride));
-        if (!imported) return E_OUTOFMEMORY;
+        const auto import = [&](WebPPicture& target) {
+            return image.hasAlpha ? WebPPictureImportBGRA(&target, buffer.data(), static_cast<int>(stride))
+                                  : WebPPictureImportBGR(&target, buffer.data(), static_cast<int>(stride));
+        };
+        tryLossless = compress && HasFewColors(buffer.data(), static_cast<size_t>(width) * height, bytesPerPixel);
+        if (!import(picture) || (tryLossless && !import(graphic))) {
+            WebPPictureFree(&picture);
+            WebPPictureFree(&graphic);
+            return E_OUTOFMEMORY;
+        }
     }
 
     WebPMemoryWriter writer;
     WebPMemoryWriterInit(&writer);
-    picture.writer = WebPMemoryWrite;
-    picture.custom_ptr = &writer;
-    const int encoded = WebPEncode(&config, &picture);
-    const WebPEncodingError encodeError = picture.error_code;
+    hr = EncodeWebPPicture(config, picture, writer);
     WebPPictureFree(&picture);
-    if (!encoded) {
+    if (SUCCEEDED(hr) && tryLossless) {
+        // Lossless is exact, so whichever is smaller wins: on screenshots and
+        // diagrams lossless was 0.36-0.81x the lossy size.
+        WebPConfig lossless;
+        WebPMemoryWriter candidate;
+        WebPMemoryWriterInit(&candidate);
+        hr = WebPConfigInit(&lossless) && WebPConfigLosslessPreset(&lossless, kWebPLosslessLevel) ? S_OK : E_UNEXPECTED;
+        if (SUCCEEDED(hr)) hr = EncodeWebPPicture(lossless, graphic, candidate);
+        if (SUCCEEDED(hr) && candidate.size < writer.size) std::swap(writer, candidate);
+        WebPMemoryWriterClear(&candidate);
+    }
+    WebPPictureFree(&graphic);
+    if (FAILED(hr)) {
         WebPMemoryWriterClear(&writer);
-        return encodeError == VP8_ENC_ERROR_OUT_OF_MEMORY ? E_OUTOFMEMORY : E_FAIL;
+        return hr;
     }
 
     if (image.rgbProfile.empty()) {
@@ -554,8 +613,11 @@ HRESULT EncodePng(IWICImagingFactory* factory, const Image& image, IStream* outp
     hr = rgba->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data());
     if (FAILED(hr)) return hr;
     rgba.Reset();
+    // Only graphics may become a palette; photos stay full color and are
+    // compressed losslessly, since 256 colors visibly dither them.
+    const bool palette = HasFewColors(pixels.data(), static_cast<size_t>(width) * height, 4);
     RustPng png;
-    hr = PngResult(freeview_png_compress(pixels.data(), width, height, 1, image.rgbProfile.data(),
+    hr = PngResult(freeview_png_compress(pixels.data(), width, height, palette ? 1 : 0, image.rgbProfile.data(),
                                          image.rgbProfile.size(), PixelsPerMeter(image.dpiX),
                                          PixelsPerMeter(image.dpiY), &png.data, &png.size));
     if (SUCCEEDED(hr)) hr = WriteAll(output, png.data, png.size);

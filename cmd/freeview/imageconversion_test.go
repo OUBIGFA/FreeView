@@ -85,6 +85,51 @@ func TestCompressionSwitchIsOptIn(t *testing.T) {
 	}
 }
 
+// An older registered component (one that predates the bundled build, like
+// the pre-compression menu that ignored the switch) is not shown as working:
+// compression stays locked and one Update press re-registers the bundle.
+func TestOutdatedConversionOffersUpdate(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	oldQuery, oldChange := conversionStateQuery, changeConversion
+	defer func() { conversionStateQuery, changeConversion = oldQuery, oldChange }()
+	var mu sync.Mutex
+	outdated := true
+	var calls []bool
+	conversionStateQuery = func() (imageconversion.Status, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return imageconversion.Status{Installed: true, Ready: true, Version: "1.0.2.0", Outdated: outdated}, nil
+	}
+	changeConversion = func(on bool) error {
+		mu.Lock()
+		defer mu.Unlock()
+		calls = append(calls, on)
+		outdated = false
+		return nil
+	}
+	var v *viewer
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		v = newViewer(cx)
+		return preferences{v: v}.Render(cx)
+	}, nsgotest.Size(1040, 700))
+	t.Cleanup(func() { waitViewerSettingsSaved(t, app, v) })
+	app.Press("id:settings-nav-files")
+	app.WaitUntil(time.Second, func() bool { return v.conversionState.Get().loaded })
+	if !app.Exists("id:image-conversion-update") || app.Enabled("id:image-compression") {
+		t.Fatal("an outdated component must offer Update and lock compression")
+	}
+	app.Press("id:image-conversion-update")
+	app.WaitUntil(time.Second, func() bool { return !v.conversionBusy.Get() && !v.conversionState.Get().status.Outdated })
+	if app.Exists("id:image-conversion-update") || !app.Enabled("id:image-compression") {
+		t.Fatal("after the update the button must go and compression unlock")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(calls) != 1 || !calls[0] {
+		t.Fatalf("update must enable the bundled component once, got %v", calls)
+	}
+}
+
 // The external package manager is replaced at its action boundary. Rendering,
 // asynchronous completion, switches and error presentation remain real.
 func TestImageConversionOnlyChangesAfterClick(t *testing.T) {

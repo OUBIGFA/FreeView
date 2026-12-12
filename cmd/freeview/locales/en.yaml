@@ -323,6 +323,8 @@ conversionTitle: Image format conversion
 conversionEnabled: Enabled · JPG, PNG, WebP, BMP, GIF, TIFF, ICO
 conversionDisabled: Off
 conversionUnavailable: Registration needs repair, turn off and enable again
+conversionOutdated: The registered component is an older build without newer features such as compression; select Update, which requires administrator approval
+conversionUpdate: Update
 conversionHint: Adds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed apps
 conversionCompressTitle: Compress images when converting
-conversionCompressHint: Off by default, which keeps the original conversion; when on, JPG uses mozjpeg, WebP its highest effort and PNG a libimagequant palette plus oxipng, so files get smaller but conversion is slower and lossy; selections of only PNG, JPG or WebP get a Compress entry that saves a new file, skipped when it is not smaller; requires image format conversion
+conversionCompressHint: Off by default, which keeps the original conversion; when on, files get smaller without falling below the original conversion's quality; JPG uses jpegli, WebP its highest effort and lossless coding for screenshots and other images with few colors, PNG a libimagequant palette for such images while photos keep full color, all optimized with oxipng; conversion is slower; selections of only PNG, JPG or WebP get a Compress entry that saves a new file, skipped when it is not smaller; requires image format conversion

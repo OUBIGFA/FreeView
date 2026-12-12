@@ -14,6 +14,7 @@
 #include <wincodec.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -574,7 +575,7 @@ TEST(JpegWithoutCompressionStaysBaselineWic) {
     const iris::FileResult result = Convert(source, Format::Jpeg);
     CHECK(result.outcome == Outcome::Converted);
     const std::vector<BYTE> bytes = ReadBytes(result.outputPath);
-    bool progressive = false;  // mozjpeg writes SOF2; Iris' WIC encoder writes baseline SOF0.
+    bool progressive = false;  // jpegli writes SOF2; Iris' WIC encoder writes baseline SOF0.
     for (size_t i = 0; i + 1 < bytes.size(); ++i) progressive = progressive || (bytes[i] == 0xFF && bytes[i + 1] == 0xC2);
     CHECK(!progressive);
 }
@@ -601,7 +602,7 @@ TEST(CompressedPngKeepsTransparency) {
     CHECK(Near(p.At(48, 12), kGreen, 0));
 }
 
-TEST(JpegUsesProgressiveMozjpegScans) {
+TEST(JpegUsesProgressiveJpegliScans) {
     TempDir dir;
     const std::wstring source = dir / L"photo.png";
     SaveImage(Quadrants(64, 64).Get(), Format::Png, source);
@@ -611,6 +612,57 @@ TEST(JpegUsesProgressiveMozjpegScans) {
     bool progressive = false;  // SOF2 marker; the WIC encoder only writes baseline SOF0.
     for (size_t i = 0; i + 1 < bytes.size(); ++i) progressive = progressive || (bytes[i] == 0xFF && bytes[i + 1] == 0xC2);
     CHECK(progressive);
+    CheckQuadrants(Load(result.outputPath), kRed, kGreen, kBlue, kYellow, 24);
+}
+
+bool HasChunk(const std::vector<BYTE>& bytes, const char (&tag)[5]) {
+    return std::search(bytes.begin(), bytes.end(), tag, tag + 4) != bytes.end();
+}
+
+// PNG color type, byte 25 of the IHDR chunk; 3 means a palette.
+BYTE PngColorType(const std::vector<BYTE>& png) { return png.size() > 25 ? png[25] : 0; }
+
+// Every pixel a different color, like a photo.
+Bgra PhotoLike(UINT x, UINT y) { return Bgra{static_cast<BYTE>(x * 7 + y), static_cast<BYTE>(y), static_cast<BYTE>(x), 255}; }
+
+// A graphic (few distinct colors) may become an exact palette PNG and is also
+// tried as lossless WebP, which is exact and smaller here. Without
+// compression WebP stays lossy, as before.
+TEST(CompressedGraphicUsesPaletteAndLosslessWebP) {
+    TempDir dir;
+    const std::wstring source = dir / L"flat.bmp";
+    SaveImage(Quadrants(256, 256).Get(), Format::Bmp, source);
+    const iris::FileResult png = Convert(source, Format::Png, true);
+    CHECK(png.outcome == Outcome::Converted);
+    CHECK(PngColorType(ReadBytes(png.outputPath)) == 3);
+    CheckQuadrants(Load(png.outputPath), kRed, kGreen, kBlue, kYellow, 0);
+
+    const iris::FileResult plain = Convert(source, Format::WebP);
+    const iris::FileResult compressed = Convert(source, Format::WebP, true);
+    CHECK(plain.outcome == Outcome::Converted && compressed.outcome == Outcome::Converted);
+    const std::vector<BYTE> plainBytes = ReadBytes(plain.outputPath);
+    const std::vector<BYTE> compressedBytes = ReadBytes(compressed.outputPath);
+    CHECK(!HasChunk(plainBytes, "VP8L") && HasChunk(compressedBytes, "VP8L"));
+    CHECK(compressedBytes.size() < plainBytes.size());
+    CheckQuadrants(Load(compressed.outputPath), kRed, kGreen, kBlue, kYellow, 0);
+}
+
+// A photo stays full color and lossless in PNG, since a palette would dither
+// it, and stays lossy in WebP, where lossless would be several times larger.
+TEST(CompressedPhotoKeepsFullColorPng) {
+    TempDir dir;
+    const std::wstring source = dir / L"photo.bmp";
+    SaveImage(MakeBitmap(256, 256, PhotoLike).Get(), Format::Bmp, source);
+    const iris::FileResult png = Convert(source, Format::Png, true);
+    CHECK(png.outcome == Outcome::Converted);
+    CHECK(PngColorType(ReadBytes(png.outputPath)) != 3);
+    const Pixels p = Load(png.outputPath);
+    for (UINT y = 0; y < 256; y += 17) {
+        for (UINT x = 0; x < 256; x += 13) CheckPixel(p, x, y, PhotoLike(x, y), 0);
+    }
+    const iris::FileResult webp = Convert(source, Format::WebP, true);
+    CHECK(webp.outcome == Outcome::Converted);
+    CHECK(!HasChunk(ReadBytes(webp.outputPath), "VP8L"));
 }
 
 TEST(SixteenBitImageStaysLosslessInPng) {

@@ -21,7 +21,10 @@ try {
     } elseif ($Operation -eq 'enable') {
         # Unsigned packages are confined to local test installers. This does not
         # import a certificate, enable Developer Mode, or register a legacy verb.
-        Add-AppxPackage -Path $PackagePath -AllowUnsigned -ForceUpdateFromAnyVersion -ErrorAction Stop
+        # An update replaces files the menu's COM surrogate may still hold;
+        # ForceApplicationShutdown stops only this package's own processes,
+        # never Explorer, which hosts the menu out of process.
+        Add-AppxPackage -Path $PackagePath -AllowUnsigned -ForceUpdateFromAnyVersion -ForceApplicationShutdown -ErrorAction Stop
     } else {
         foreach ($package in $packages) {
             Remove-AppxPackage -Package $package.PackageFullName -ErrorAction Stop

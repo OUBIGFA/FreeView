@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EMBEDDED = {
     "Iris Image conversion components (MIT)": "third_party/iris-image/LICENSE",
-    "Image conversion codecs: libwebp, mozjpeg, libimagequant, oxipng and Rust crates": "third_party/iris-image/THIRD-PARTY-NOTICES.md",
+    "Image conversion codecs: libwebp, jpegli, Highway, libimagequant, oxipng and Rust crates": "third_party/iris-image/THIRD-PARTY-NOTICES.md",
     "ai-psd-thumbnails and PDFium (optional design previews)": "third_party/licenses/ai-psd-thumbnails-pdfium.txt",
     "ai-psd-thumbnails Rust dependencies": "third_party/licenses/ai-psd-thumbnails-rust.txt",
     "HEIC decoder (gen2brain/heic, embedded Rust heic and dependencies)": "third_party/licenses/heic-wasm-notices.txt",

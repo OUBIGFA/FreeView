@@ -88,6 +88,8 @@ func (p preferences) conversionItem(cx *core.Scope) ui.SettingsItem {
 			return locales.DesignChecking(cx)
 		case s.err != nil:
 			return locales.DesignInstallFailed(cx, s.err.Error())
+		case s.status.Outdated:
+			return locales.ConversionOutdated(cx)
 		case s.status.Ready:
 			return locales.ConversionEnabled(cx)
 		case s.status.Installed:
@@ -96,17 +98,31 @@ func (p preferences) conversionItem(cx *core.Scope) ui.SettingsItem {
 			return locales.ConversionDisabled(cx)
 		}
 	}
+	toggle := ui.Switch{TestID: "image-conversion",
+		Checked: func() bool { return v.conversionState.Get().status.Installed },
+		Disabled: func() bool {
+			return v.conversionBusy.Get() || !v.conversionState.Get().loaded || v.conversionState.Get().err != nil
+		},
+		OnChange: v.setConversion}
+	// A FreeView update ships a new component but cannot register it without
+	// administrator approval, so an older registration gets an explicit
+	// update button; it re-runs the enable operation with the bundled build.
+	controls := core.Dynamic(func(cx *core.Scope) core.Node {
+		if !v.conversionState.Get().status.Outdated {
+			return toggle
+		}
+		update := ui.Button{TestID: "image-conversion-update", Text: locales.ConversionUpdate(cx), Variant: ui.ButtonOutline,
+			TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(), Disabled: v.conversionBusy.Get,
+			OnPress: func() { v.setConversion(true) }}
+		return ui.HStack{Gap: 8, Children: []core.Node{update, toggle}}
+	})
 	return ui.SettingsItem{ID: "image-conversion", Title: locales.ConversionTitle(cx),
-		Control: withValue(locales.ConversionHint(cx), value, ui.Switch{TestID: "image-conversion",
-			Checked: func() bool { return v.conversionState.Get().status.Installed },
-			Disabled: func() bool {
-				return v.conversionBusy.Get() || !v.conversionState.Get().loaded || v.conversionState.Get().err != nil
-			},
-			OnChange: v.setConversion})}
+		Control: withValue(locales.ConversionHint(cx), value, controls)}
 }
 
 // compressionItem is off by default; off keeps the original conversion. It can
-// change only while the menu component is installed and ready.
+// change only while the registered menu component is ready and current: an
+// outdated one may predate compression and would ignore the switch.
 func (p preferences) compressionItem(cx *core.Scope) ui.SettingsItem {
 	v := p.v
 	return ui.SettingsItem{ID: "image-compression", Title: locales.ConversionCompressTitle(cx),
@@ -114,7 +130,7 @@ func (p preferences) compressionItem(cx *core.Scope) ui.SettingsItem {
 			Checked: v.conversionCompress.Get,
 			Disabled: func() bool {
 				s := v.conversionState.Get()
-				return v.conversionBusy.Get() || !s.loaded || s.err != nil || !s.status.Ready
+				return v.conversionBusy.Get() || !s.loaded || s.err != nil || !s.status.Ready || s.status.Outdated
 			},
 			OnChange: v.setCompression})}
 }

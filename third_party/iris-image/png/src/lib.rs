@@ -6,25 +6,28 @@
 
 use std::{ptr, slice};
 
-use oxipng::{BitDepth, ColorType, Options, RawImage, StripChunks, RGBA8};
+use oxipng::{BitDepth, ColorType, Deflater, FilterStrategy, Options, RawImage, StripChunks, RGBA8};
 
 /// The palette must reach at least this libimagequant quality (0-100, the
 /// scale of pngquant's --quality). Below it the PNG is kept in full color and
-/// only compressed losslessly, so photos never get visible banding.
-const QUALITY_MIN: u8 = 70;
+/// only compressed losslessly. The caller asks for a palette only for
+/// graphics (few distinct colors); there 85-98 scored at least 89 in
+/// SSIMULACRA2 (90 is visually lossless) where 70-90 dropped to 72.
+const QUALITY_MIN: u8 = 85;
 /// libimagequant stops refining the palette once this quality is reached.
-const QUALITY_TARGET: u8 = 90;
+const QUALITY_TARGET: u8 = 98;
 /// 1 is slowest, 10 fastest. libimagequant's default 4 reached the same quality
 /// as 3 on photos and screenshots and quantized a 12-megapixel photo 35% faster.
 const QUANTIZE_SPEED: i32 = 4;
 /// oxipng's level (0-6); 2 is oxipng's own default. Level 4 made a 12-megapixel
 /// photo take about 14 s on one thread for a few percent less size.
 const OXIPNG_PRESET: u8 = 2;
-/// Above this many pixels level 1 is used: on a 12-megapixel photo level 2 took
-/// 5.0 s instead of 2.5 s for 0.4% less size, while on 0.7-megapixel
-/// screenshots it saved about 10% in 0.1 s.
+/// Full-color images above this many pixels (photos, in practice) skip the
+/// slowest steps. On a 12-megapixel photo level 1 took 10.7 s for 19% less
+/// than WIC's PNG; the Bigrams filter alone at libdeflate level 8 took 4.1 s
+/// for 12% less. Palette images are a quarter of the data and keep level 2.
 const LARGE_PIXELS: u64 = 4_000_000;
-const OXIPNG_PRESET_LARGE: u8 = 1;
+const LARGE_DEFLATE_LEVEL: u8 = 8;
 
 pub const FREEVIEW_PNG_OK: i32 = 0;
 pub const FREEVIEW_PNG_INVALID: i32 = 1;
@@ -91,7 +94,8 @@ pub unsafe extern "C" fn freeview_png_optimize(png: *const u8, png_len: usize, k
         return FREEVIEW_PNG_INVALID;
     }
     let data = slice::from_raw_parts(png, png_len);
-    let mut options = options(png_pixels(data));
+    // 16-bit images and icon entries are full color.
+    let mut options = options(png_pixels(data), true);
     if keep_rgba != 0 {
         options.bit_depth_reduction = false;
         options.color_type_reduction = false;
@@ -121,9 +125,12 @@ fn png_pixels(png: &[u8]) -> u64 {
     width * height
 }
 
-fn options(pixels: u64) -> Options {
-    let preset = if pixels > LARGE_PIXELS { OXIPNG_PRESET_LARGE } else { OXIPNG_PRESET };
-    let mut options = Options::from_preset(preset);
+fn options(pixels: u64, full_color: bool) -> Options {
+    let mut options = Options::from_preset(OXIPNG_PRESET);
+    if full_color && pixels > LARGE_PIXELS {
+        options.filters = [FilterStrategy::Bigrams].into_iter().collect();
+        options.deflater = Deflater::Libdeflater { compression: LARGE_DEFLATE_LEVEL };
+    }
     // Keep only what changes how the image looks (color profile, resolution).
     options.strip = StripChunks::Safe;
     // optimize_alpha stays off: programs that ignore alpha (and later BMP or
@@ -133,6 +140,7 @@ fn options(pixels: u64) -> Options {
 
 fn compress(pixels: &[u8], width: u32, height: u32, lossy: bool, profile: &[u8], ppm_x: u32, ppm_y: u32) -> Result<Vec<u8>, ()> {
     let palette = if lossy { quantize(pixels, width as usize, height as usize)? } else { None };
+    let options = options(width as u64 * height as u64, palette.is_none());
     let mut image = match palette {
         Some((palette, indices)) => RawImage::new(width, height, ColorType::Indexed { palette }, BitDepth::Eight, indices),
         None => RawImage::new(width, height, ColorType::RGBA, BitDepth::Eight, pixels.to_vec()),
@@ -148,7 +156,7 @@ fn compress(pixels: &[u8], width: u32, height: u32, lossy: bool, profile: &[u8],
         phys.push(1); // Unit: meter.
         image.add_png_chunk(*b"pHYs", phys);
     }
-    image.create_optimized_png(&options(width as u64 * height as u64)).map_err(|_| ())
+    image.create_optimized_png(&options).map_err(|_| ())
 }
 
 /// Returns `None` when 256 colors cannot reach `QUALITY_MIN`.

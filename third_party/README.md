@@ -82,13 +82,15 @@ JPEG、PNG、BMP、TIFF、静态 GIF/WebP、ICO、DDS、JPEG XR、HEIF/HEIC、AV
 
 | 来源 | 用途 | 固定依据 | 许可 |
 | --- | --- | --- | --- |
-| [mozjpeg](https://github.com/mozilla/mozjpeg) | JPG 编码 | v4.1.5 归档 SHA-256 `9fcbb7171f6ac383f5b391175d6fb3acde5e64c4c4727274eade84ed0998fcc1` | IJG、BSD-3-Clause、zlib |
+| [jpegli](https://github.com/google/jpegli) | JPG 编码 | 无正式发布版，固定提交 `c7d342c25d3587ac0110c915989ad94f414b6c8d`，归档 SHA-256 `ba9ffab3d55b75c853c385b01ec1b1537845263267ca3094f3ecc8e86c5d0c32` | BSD-3-Clause 及 Google 专利授权 |
+| [Highway](https://github.com/google/highway) | jpegli 的 SIMD 库 | 按 jpegli `deps.sh` 固定提交 `271a9a0ed9de1232d9117f1572c3fe28f8542ec1`，归档 SHA-256 `c42bcfe44d100223ea0043acb3da6de703103ca44bfb1d46b577c90939177f5f` | Apache-2.0 或 BSD-3-Clause |
+| [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) 头文件 | jpegli 使用的 libjpeg 结构定义 | 2.1.5.1，提交 `8ecba3647edb6dd940463fedf38ca33a8e2a73d1`，归档 SHA-256 `ed729127097af5000bfeddc6b3e679c4363bb1618ebfc07efb6b47f576471b4b` | IJG、BSD-3-Clause、zlib |
 | [libimagequant](https://github.com/ImageOptim/libimagequant) | PNG 调色板量化 | crate 4.4.1，`iris-image/png/Cargo.lock` | GPL-3.0-or-later；因此转换程序整体按 FreeView 的 GPL-3.0 分发 |
 | [oxipng](https://github.com/oxipng/oxipng) | PNG 无损重编码 | crate 10.2.1，同上 | MIT |
 | libdeflate / libdeflater | oxipng 的 DEFLATE | crate 1.27.0，同上 | MIT / Apache-2.0 |
 | 其余 Rust crate 与标准库 1.100.1 | 运行时依赖 | 同上 | MIT（可选 Apache-2.0） |
 
-构建工具 NASM 3.02、Rust 1.100.1（rustup 1.29.3）只在本地构建时下载并校验 SHA-256，不分发。
+构建工具 Rust 1.100.1（rustup 1.29.3）只在本地构建时下载并校验 SHA-256，不分发。
 
 `tools/prepare_image_conversion.py` 只构建独立 MSIX，不在开发机注册；用户在设置中启用后，Windows 管理组件本体及卸载。转换独立于看图进程，默认关闭，最多两个低优先级线程。当前组件未签名，启用需要管理员确认。
 

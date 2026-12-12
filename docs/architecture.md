@@ -18,7 +18,7 @@ FreeView 是一个 Go/nsgo Windows 应用。界面线程持有可变状态，后
 | 设置 | `preferences.go`、`internal/settings/` | 界面按事件顺序保存快照；存储层串行替换并使用独立临时文件 |
 | 设计文件预览 | `designpreview.go`、`internal/designpreview/`、`internal/thumbs/provider_windows.go` | 应用预览默认关闭；子进程复用固定上游 DLL，受两线程后台队列与取消控制；原版 MSI、Ghostscript 仅由安装按钮启动 |
 | 资源管理器状态与角标 | `designshell.go`、`internal/designpreview/shell_windows.go`、`overlay_windows.go` | 后台只读实际关联；角标按扩展名显式修改并保存原值，恢复保留外部更改；`shellSeq` 丢弃过期查询，不参与图片加载 |
-| 右键图片转换 | `imageconversion.go`、`internal/imageconversion/`、`third_party/iris-image/` | 默认不注册；设置读取 Windows 包状态，显式开关执行安装/移除；可选压缩开关写 HKCU，由菜单 DLL 读取；独立 C++ 工作进程转换原图，不参与看图缓存和缩略图队列 |
+| 右键图片转换 | `imageconversion.go`、`internal/imageconversion/`、`third_party/iris-image/` | 默认不注册；设置读取 Windows 包状态并与安装目录中 MSIX 的版本比较，显式开关或更新按钮执行安装/更新/移除；可选压缩开关写 HKCU，由菜单 DLL 读取；独立 C++ 工作进程转换原图，不参与看图缓存和缩略图队列 |
 | 更新与安装器 | `updates.go`、`internal/update/`、`tools/build_installer.py` | 更新协议、下载校验、随包许可分别验证；构建不等于发布 |
 | Windows 适配 | `internal/winmouse/`、各 `*_windows.go` | 原生接口和临时兼容代码留在适配边界；打开图片的一次性激活在窗口线程完成，前台窗口已改变时丢弃请求 |
 

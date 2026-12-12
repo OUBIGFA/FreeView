@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -21,10 +22,19 @@ OUT = CACHE / "build"
 # (archive, URL, SHA-256) of the pinned build inputs; downloads stay in CACHE.
 WEBP = ("libwebp-1.6.0.tar.gz", "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz",
         "93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136")
-MOZJPEG = ("mozjpeg-4.1.5.tar.gz", "https://github.com/mozilla/mozjpeg/archive/refs/tags/v4.1.5.tar.gz",
-           "9fcbb7171f6ac383f5b391175d6fb3acde5e64c4c4727274eade84ed0998fcc1")
-NASM = ("nasm-3.02-win64.zip", "https://www.nasm.us/pub/nasm/releasebuilds/3.02/win64/nasm-3.02-win64.zip",
-        "161d0bfaff53c2f9e9f3e69fd0672323ebabafd1268976a5cec11be92a19aee7")
+# jpegli publishes no tagged releases (libjxl dropped it after v0.11), so it is
+# pinned to a main-branch commit, built with the Highway and libjpeg-turbo
+# revisions that commit's deps.sh and submodules name.
+JPEGLI_COMMIT = "c7d342c25d3587ac0110c915989ad94f414b6c8d"
+HIGHWAY_COMMIT = "271a9a0ed9de1232d9117f1572c3fe28f8542ec1"  # v1.3.1-snapshot
+TURBO_COMMIT = "8ecba3647edb6dd940463fedf38ca33a8e2a73d1"  # libjpeg-turbo 2.1.5.1, public headers only
+JPEGLI = (f"jpegli-{JPEGLI_COMMIT[:12]}.tar.gz", f"https://github.com/google/jpegli/archive/{JPEGLI_COMMIT}.tar.gz",
+          "ba9ffab3d55b75c853c385b01ec1b1537845263267ca3094f3ecc8e86c5d0c32")
+HIGHWAY = (f"highway-{HIGHWAY_COMMIT[:12]}.tar.gz", f"https://github.com/google/highway/archive/{HIGHWAY_COMMIT}.tar.gz",
+           "c42bcfe44d100223ea0043acb3da6de703103ca44bfb1d46b577c90939177f5f")
+TURBO = (f"libjpeg-turbo-{TURBO_COMMIT[:12]}.tar.gz",
+         f"https://github.com/libjpeg-turbo/libjpeg-turbo/archive/{TURBO_COMMIT}.tar.gz",
+         "ed729127097af5000bfeddc6b3e679c4363bb1618ebfc07efb6b47f576471b4b")
 RUSTUP = ("rustup-init.exe", "https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-pc-windows-msvc/rustup-init.exe",
           "38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db")
 RUST = "1.100.1"
@@ -90,23 +100,65 @@ def webp():
     return unpack(fetch(*WEBP), "libwebp-1.6.0")
 
 
-def mozjpeg(env):
-    """Builds the static mozjpeg library once; returns its include folders and .lib."""
-    source = unpack(fetch(*MOZJPEG), "mozjpeg-4.1.5")
-    nasm = unpack(fetch(*NASM), "nasm-3.02") / "nasm.exe"
-    build = CACHE / "target-mozjpeg"
-    lib = build / "jpeg-static.lib"
+def compile_objects(env, dest, files, flags):
+    dest.mkdir(parents=True, exist_ok=True)
+    run(["cl.exe", *flags, f"/Fo{dest}\\", *files], env=env, cwd=dest)
+    return [dest / (Path(p).stem + ".obj") for p in files]
+
+
+def jpegli(env):
+    """Builds jpegli with Highway once as one static library; returns its include folders and .lib.
+
+    jpegli's CMake project also configures its tools, color management and
+    test dependencies, so only the library target's inputs are compiled here:
+    the sources jpegli_lists.cmake names, Highway's runtime-dispatch library
+    and the jconfig.h that lib/jpegli.cmake generates.
+    """
+    source = unpack(fetch(*JPEGLI), f"jpegli-{JPEGLI_COMMIT}")
+    highway = unpack(fetch(*HIGHWAY), f"highway-{HIGHWAY_COMMIT}")
+    turbo = unpack(fetch(*TURBO), f"libjpeg-turbo-{TURBO_COMMIT}")
+    build = CACHE / f"target-jpegli-{JPEGLI_COMMIT[:12]}"
+    lib = build / "jpegli.lib"
+    headers = build / "include/jpegli"
     if not lib.exists():
-        # CMake and Ninja ship with Visual Studio; vcvars64.bat is <install>/VC/Auxiliary/Build.
-        install = Path(json.loads((CACHE / "toolchain.json").read_text())["vcvars"]).parents[3]
-        tools = install / "Common7/IDE/CommonExtensions/Microsoft/CMake"
-        cmake_env = dict(env, PATH=os.pathsep.join([str(tools / "CMake/bin"), str(tools / "Ninja"), env["PATH"]]))
-        run(["cmake", "-S", source, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
-             "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
-             "-DENABLE_SHARED=0", "-DENABLE_STATIC=1", "-DPNG_SUPPORTED=0", "-DWITH_TURBOJPEG=0",
-             "-DWITH_CRT_DLL=0", "-DREQUIRE_SIMD=1", f"-DCMAKE_ASM_NASM_COMPILER={nasm}"], env=cmake_env)
-        run(["cmake", "--build", build, "--target", "jpeg-static"], env=cmake_env)
-    return [source, build], lib
+        headers.mkdir(parents=True, exist_ok=True)
+        for name in ["jpeglib.h", "jmorecfg.h"]:
+            shutil.copyfile(turbo / name, headers / name)
+        # configure_file() with jpegli.cmake's values: the libjpeg 6.2 API with
+        # 8-bit samples and memory source/destination; other options stay off.
+        # libjpeg-turbo's Windows template also makes `boolean` unsigned char
+        # as rpcndr.h does, so jpegli and code that includes windows.h agree
+        # on the layout of the libjpeg structs.
+        values = {"JPEG_LIB_VERSION": "62", "BITS_IN_JSAMPLE": "8", "MEM_SRCDST_SUPPORTED": "1"}
+        config = (turbo / "win/jconfig.h.in").read_text(encoding="utf-8")
+        config = re.sub(r"#cmakedefine (\w+)( 1)?", lambda m: f"#define {m[1]} 1" if m[1] in values else f"/* #undef {m[1]} */", config)
+        (headers / "jconfig.h").write_text(re.sub(r"@(\w+)@", lambda m: values.get(m[1], ""), config), encoding="utf-8")
+        lists = (source / "lib/jpegli_lists.cmake").read_text(encoding="utf-8")
+        block = re.search(r"set\(JPEGLI_INTERNAL_JPEGLI_SOURCES\n(.*?)\)", lists, re.S)[1]
+        jpegli_sources = [source / "lib" / name for name in re.findall(r"^\s*(\S+\.cc)\s*$", block, re.M)]
+        # Highway's HWY_SOURCES (CMakeLists.txt) without the contrib modules.
+        hwy_sources = [highway / "hwy" / f"{name}.cc" for name in
+                       ["abort", "aligned_allocator", "nanobenchmark", "per_target", "perf_counters", "print",
+                        "profiler", "targets", "timer"]]
+        flags = ["/nologo", "/c", "/O2", "/Gy", "/MT", "/guard:cf", "/utf-8", "/DNDEBUG", "/std:c++17", "/EHsc",
+                 "/W0", "/MP", "/DHWY_STATIC_DEFINE", "/D_CRT_SECURE_NO_WARNINGS", "/DNOMINMAX",
+                 f"/I{source}", f"/I{highway}", f"/I{headers}"]
+        objs = compile_objects(env, build / "obj-hwy", hwy_sources, flags)
+        objs += compile_objects(env, build / "obj-jpegli", jpegli_sources, flags)
+        run(["lib.exe", "/nologo", f"/OUT:{lib}", *objs], env=env)
+    return [source, headers], lib
+
+
+def package_version(digest):
+    """MSIX identity version for one set of component sources.
+
+    Windows replaces a registered package only when the version differs, and
+    FreeView offers an update when the registered version is not the bundled
+    one. Two 16-bit parts of the source digest give every changed component a
+    new version while rebuilds of the same sources keep theirs.
+    """
+    value = int(digest[:8], 16)
+    return f"1.0.{value >> 16}.{value & 0xFFFF}"
 
 
 def rust_png(env):
@@ -130,7 +182,7 @@ def build(test=False):
     CACHE.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(exist_ok=True)
     env, libsource = toolchain(), webp()
-    jpeg_include, jpeg_lib = mozjpeg(env)
+    jpeg_include, jpeg_lib = jpegli(env)
     png_lib = rust_png(env)
     inputs = sorted(p for p in SOURCE.rglob("*") if p.is_file() and
                     (p.suffix in {".cpp", ".h", ".rc", ".def", ".manifest", ".xml", ".rs", ".toml", ".lock"} or
@@ -143,17 +195,16 @@ def build(test=False):
     digest.update((ROOT / "LICENSE").read_bytes())
     stamp = OUT / "source.sha256"
     package = OUT / "FreeView.ImageConversion.msix"
+    version = package_version(digest.hexdigest())
     if not (stamp.exists() and stamp.read_text() == digest.hexdigest() and package.exists()):
         common = ["/nologo", "/c", "/O2", "/Gy", "/MT", "/guard:cf", "/utf-8", "/DNDEBUG",
                   "/DUNICODE", "/D_UNICODE", "/DNOMINMAX", "/D_WIN32_WINNT=0x0A00", "/DWINVER=0x0A00"]
+        # jpegli's headers are included with quotes, so they are marked external by folder.
         cpp = common + ["/std:c++20", "/EHsc", "/W4", "/WX", "/permissive-", "/sdl", "/MP2",
                         "/external:anglebrackets", "/external:W0", f"/I{libsource / 'src'}", f"/I{SOURCE / 'src'}",
-                        *(f"/I{folder}" for folder in jpeg_include)]
+                        *(f"/external:I{folder}" for folder in jpeg_include)]
         def objects(name, files, flags):
-            dest = OUT / "obj" / name
-            dest.mkdir(parents=True, exist_ok=True)
-            run(["cl.exe", *flags, f"/Fo{dest}\\", *files], env=env, cwd=OUT)
-            return [dest / (Path(p).stem + ".obj") for p in files]
+            return compile_objects(env, OUT / "obj" / name, files, flags)
         lib = OUT / "libwebp.lib"
         if not lib.exists():
             objs = []
@@ -187,7 +238,11 @@ def build(test=False):
             shutil.copyfile(SOURCE / filename, layout / filename)
         # libimagequant is GPL-3.0-or-later, so the worker as a whole ships under FreeView's GPL-3.0.
         shutil.copyfile(ROOT / "LICENSE", layout / "COPYING")
-        shutil.copyfile(SOURCE / "AppxManifest.xml", layout / "AppxManifest.xml")
+        manifest, count = re.subn(r'(<Identity\b[^>]*?\bVersion=")[^"]*"', rf'\g<1>{version}"',
+                                  (SOURCE / "AppxManifest.xml").read_text(encoding="utf-8"))
+        if count != 1:
+            raise RuntimeError("AppxManifest.xml needs exactly one Identity Version")
+        (layout / "AppxManifest.xml").write_text(manifest, encoding="utf-8", newline="")
         with Image.open(ROOT / "assets/branding/FreeView_logo.png") as im:
             for size in [44, 150]:
                 im.resize((size, size), Image.Resampling.LANCZOS).save(layout / f"Assets/Logo{size}.png")
@@ -199,6 +254,8 @@ def build(test=False):
         for name in ["FreeViewConvert.exe", "FreeViewConvertShell.dll"]:
             if archive.read(name) != (OUT / name).read_bytes():
                 raise RuntimeError(f"MSIX has a stale {name}")
+        if f'Version="{version}"' not in archive.read("AppxManifest.xml").decode("utf-8"):
+            raise RuntimeError("MSIX does not carry the version of its sources")
         if archive.testzip() is not None:
             raise RuntimeError("MSIX checksum failure")
     return {"image-conversion/FreeView.ImageConversion.msix": package.read_bytes()}

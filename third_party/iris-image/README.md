@@ -14,15 +14,16 @@
 - 菜单标题与通知根据 Windows 显示语言提供简体中文或英文；文案不使用句末句号
 - 转换进程名改为 `FreeViewConvert.exe`，菜单 DLL 改为 `FreeViewConvertShell.dll`，最多两个低优先级转换线程
 - 可选压缩，默认关闭：菜单 DLL 读取 `HKCU\Software\FreeView\ImageConversion\Compress`，打开时给转换程序加 `--compress`；关闭时保留上游编码器和同格式隐藏/跳过
-- 压缩打开时：JPG 用 mozjpeg（PSNR 调校，质量 80，渐进式），WebP 用 libwebp method 6、质量 88，PNG 用 libimagequant 调色板（质量下限 70）加 oxipng；16 位 PNG 与 ICO 图层只做无损重编码。Rust 代码在 `png/`，C 接口见 `src/core/png_compress.h`
+- 压缩打开时：JPG 用 jpegli（距离 1.0，4:4:4，渐进式），WebP 用 libwebp 质量 90、method 6，少色图片另试无损 WebP 取较小者；PNG 只对少色图片用 libimagequant 调色板（质量 85–98），多色图片保持全彩，二者都经 oxipng；16 位 PNG 与 ICO 图层只做无损重编码。Rust 代码在 `png/`，C 接口见 `src/core/png_compress.h`
 - 压缩打开且 PNG、JPG、WebP 选同格式时，菜单显示“压缩 PNG”等，生成更小的新文件；结果不比原图小时不写文件并通知；BMP、GIF、TIFF、ICO 同格式仍隐藏/跳过
 - 调色板带透明的 PNG/GIF 按透明图处理（上游按不透明处理）
 - 自包含 MSIX 拥有组件二进制，避免主程序升级时锁定 DLL；不注册传统菜单、不修改开发者模式、不导入证书
+- `AppxManifest.xml` 的 Identity Version 由构建脚本按组件源码摘要生成（`1.0.<摘要>`），源码变化即换版本，FreeView 据此发现并更新旧注册
 - 测试更新产品标识、语言断言与相对夹具路径；由私有桌面运行，真实调用 DLL 和转换进程
 - `src/version.h` 保留上游组件版本；FreeView 应用版本仍只由 `cmd/freeview/nsgo.yaml` 管理
 
 构建与测试：根目录运行 `python tools/prepare_image_conversion.py --test`。本地编译器路径缓存于忽略的 `.local/image-conversion/toolchain.json`；源码、锁定依赖归档、产物与测试日志分别管理，不提交生成二进制。
 
-36 项测试覆盖转换、压缩、损坏输入、透明度、16 位无损、方向、长路径、并发重名、批量继续、菜单枚举与执行。它们不证明 Windows 已完成包注册或资源管理器实际显示了首层菜单；后两项需要系统安装验收。
+42 项测试覆盖转换、压缩、损坏输入、透明度、16 位无损、方向、长路径、并发重名、批量继续、菜单枚举与执行。它们不证明 Windows 已完成包注册或资源管理器实际显示了首层菜单；后两项需要系统安装验收。
 
 详见[功能边界与验证](../../docs/image-conversion.md)。
