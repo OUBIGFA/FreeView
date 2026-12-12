@@ -76,7 +76,8 @@
 - 速度：1200 万像素照片转 PNG 3.5 秒（全彩时只用 Bigrams 滤波与 libdeflate 8 级，oxipng 1 级需 10.7 秒），转 JPG 0.45 秒、WebP 2.8 秒；关闭压缩时分别为 1.2、0.13、1.4 秒
 - 关闭压缩时，新转换程序对 PNG、JPG、WebP、BMP、GIF、TIFF、ICO 的输出与接入压缩前的转换程序逐字节一致（3 张样本 × 7 种格式）
 - 42 项原生测试在私有桌面通过，新增覆盖：jpegli 渐进式输出与颜色、少色图片的调色板 PNG 与无损 WebP、多色图片保持全彩 PNG 与有损 WebP
-- 尚未在资源管理器实窗中点击“压缩”菜单；系统注册组件的验证见下方记录
+- 私有桌面中的真实设置页已显示“已注册的组件是旧版本”和“更新”按钮（本机注册的是 1.0.2.0，自带 1.0.6641.54856）
+- 未验证：替换旧注册需要用户确认 UAC，系统注册的新组件尚未用 `--packaged` 模式复测，也未在资源管理器实窗中点击“压缩”菜单。复测方法：在设置中点“更新”后，运行 `python tools/run_private.py .local/image-conversion/build/ConversionTests.exe .local/image-conversion/build/FreeViewConvert.exe --packaged`
 
 ## 分发边界
 
