@@ -74,7 +74,12 @@ func App(app *core.Scope) {
 	ensureEmbeddedFonts(app)
 	app.SetTheme(lightboxTheme())
 	desktop.SetShutdownMode(app, desktop.ShutdownOnMainWindowClose)
-	opts := desktop.WindowOptions{Hidden: true, Constraints: core.WindowConstraints{MinWidth: 320, MinHeight: 240}}
+	opts := desktop.WindowOptions{
+		Hidden:      true,
+		TitleBar:    pick(startCfg.ShowTitleBar, desktop.TitleBarDefault, desktop.TitleBarHidden),
+		Maximized:   startCfg.OpenMaximized || startCfg.RememberWindow && frames.maximized("main"),
+		Constraints: core.WindowConstraints{MinWidth: 320, MinHeight: 240},
+	}
 	if f, ok := frames.frame("main"); ok && startCfg.RememberWindow {
 		opts.Frame = f
 	}

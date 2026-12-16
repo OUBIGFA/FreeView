@@ -227,6 +227,12 @@ func newViewer(cx *core.Scope) *viewer {
 		v.flash(locales.PrefsLoadFailed(cx, frames.loadErr.Error()))
 	}
 	frames.remember(cx, "main", func(err error) { v.flash(locales.PrefsSaveFailed(cx, err.Error())) })
+	desktop.OnReopen(cx, func() {
+		if v.revealed {
+			winmouse.RequestActivation()
+			desktop.CurrentWindow(cx).Focus()
+		}
+	})
 	desktop.OnOpenFiles(cx, func(paths []string) {
 		if len(paths) > 0 {
 			if v.revealed {

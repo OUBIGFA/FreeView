@@ -33,6 +33,7 @@ const (
 )
 
 const (
+	wmShowWindow  = 0x0018
 	wmMButtonDown = 0x0207
 	wmMButtonUp   = 0x0208
 	wmXButtonDown = 0x020B
@@ -50,6 +51,7 @@ var (
 	procGetWindowThreadPID  = user32.NewProc("GetWindowThreadProcessId")
 	procGetClassName        = user32.NewProc("GetClassNameW")
 	procIsWindowVisible     = user32.NewProc("IsWindowVisible")
+	procGetWindowLongPtr    = user32.NewProc("GetWindowLongPtrW")
 	procSetWindowLongPtr    = user32.NewProc("SetWindowLongPtrW")
 	procCallWindowProc      = user32.NewProc("CallWindowProcW")
 	procGetCurrentProcessID = kernel32.NewProc("GetCurrentProcessId")
@@ -58,6 +60,7 @@ var (
 	procDefWindowProc       = user32.NewProc("DefWindowProcW")
 	procRegisterMessage     = user32.NewProc("RegisterWindowMessageW")
 	attached                atomic.Uintptr // the subclassed window
+	attachMu                sync.Mutex
 	// msgDrag asks the window's own thread to start the move: only the
 	// thread holding the mouse capture can release it.
 	msgDrag = func() uint32 {
@@ -70,32 +73,64 @@ var (
 		r, _, _ := procRegisterMessage.Call(uintptr(unsafe.Pointer(name)))
 		return uint32(r)
 	}()
-	original        uintptr
+	original        atomic.Uintptr
 	report          func(Button)
 	middleDown      bool
 	wndProcCallback = syscall.NewCallback(wndProc)
 )
+
+// ErrAlreadyAttached is returned when Attach or AttachHandle is called after
+// another window has already been subclassed.
+var ErrAlreadyAttached = errors.New("winmouse: already attached")
+
+// AttachHandle subclasses hwnd directly, even while it is still hidden, so
+// middle/side buttons and first-show activation are active before reveal.
+func AttachHandle(hwnd uintptr, fn func(Button)) error {
+	if hwnd == 0 {
+		return errors.New("winmouse: empty window handle")
+	}
+	attachMu.Lock()
+	defer attachMu.Unlock()
+	if current := attached.Load(); current != 0 {
+		if current == hwnd {
+			return nil
+		}
+		return ErrAlreadyAttached
+	}
+	report = fn
+	// Seed original before swapping GWLP_WNDPROC so a message arriving on the
+	// UI thread before SetWindowLongPtrW returns still forwards cleanly.
+	if existing, _, _ := procGetWindowLongPtr.Call(hwnd, gwlpWndProc); existing != 0 {
+		original.Store(existing)
+	}
+	prev, _, err := procSetWindowLongPtr.Call(hwnd, gwlpWndProc, wndProcCallback)
+	if prev == 0 {
+		original.Store(0)
+		return err
+	}
+	original.Store(prev)
+	attached.Store(hwnd)
+	if visible, _, _ := procIsWindowVisible.Call(hwnd); visible != 0 {
+		postActivation(hwnd)
+	}
+	return nil
+}
 
 // Attach waits for the process's first visible nsgo window and reports
 // clicks of the middle and side buttons over it to fn, on the window's
 // thread; fn must hand the work to the engine (core.Scope.Post). It
 // gives up after timeout.
 func Attach(timeout time.Duration, fn func(Button)) error {
-	if original != 0 {
-		return errors.New("winmouse: already attached")
+	if attached.Load() != 0 {
+		return ErrAlreadyAttached
 	}
 	deadline := time.Now().Add(timeout)
 	for {
-		if hwnd := findWindow(); hwnd != 0 {
-			report = fn
-			prev, _, err := procSetWindowLongPtr.Call(hwnd, gwlpWndProc, wndProcCallback)
-			if prev == 0 {
-				return err
-			}
-			original = prev
-			attached.Store(hwnd)
-			postActivation(hwnd)
+		if attached.Load() != 0 {
 			return nil
+		}
+		if hwnd := findWindow(); hwnd != 0 {
+			return AttachHandle(hwnd, fn)
 		}
 		if time.Now().After(deadline) {
 			return errors.New("winmouse: no window to attach to")
@@ -171,6 +206,10 @@ func wndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case msgQuiet:
 		disableTransitions(hwnd)
 		return 0
+	case wmShowWindow:
+		if wParam != 0 {
+			postActivation(hwnd)
+		}
 	case wmClose:
 		disableTransitions(hwnd)
 	case wmNCMouseMove:
@@ -207,6 +246,10 @@ func wndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 1
 	}
-	r, _, _ := procCallWindowProc.Call(original, hwnd, uintptr(msg), wParam, lParam)
+	if orig := original.Load(); orig != 0 {
+		r, _, _ := procCallWindowProc.Call(orig, hwnd, uintptr(msg), wParam, lParam)
+		return r
+	}
+	r, _, _ := procDefWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
 	return r
 }

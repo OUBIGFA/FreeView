@@ -50,6 +50,131 @@ func TestActivationRestoresMinimizedWindow(t *testing.T) {
 	})
 }
 
+func TestActivationFollowsDismissedLauncherWindow(t *testing.T) {
+	onActivationDesktop(t, func(hwnd uintptr) {
+		class, _ := syscall.UTF16PtrFromString("STATIC")
+		launcher, _, err := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), 0,
+			0x80000000, 0, 0, 120, 80, 0, 0, 0, 0)
+		if launcher == 0 {
+			t.Fatal(err)
+		}
+		user32.NewProc("ShowWindow").Call(launcher, swShow)
+		user32.NewProc("DestroyWindow").Call(launcher)
+		user32.NewProc("SetFocus").Call(0)
+
+		activateWindow(hwnd, launcher)
+		focus, _, _ := user32.NewProc("GetFocus").Call()
+		if focus != hwnd {
+			t.Fatalf("focus=%d, want %d after dismissed launcher", focus, hwnd)
+		}
+	})
+}
+
+func TestActivationFollowsHiddenLauncherWindow(t *testing.T) {
+	onActivationDesktop(t, func(hwnd uintptr) {
+		class, _ := syscall.UTF16PtrFromString("STATIC")
+		launcher, _, err := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), 0,
+			0x80000000, 0, 0, 120, 80, 0, 0, 0, 0)
+		if launcher == 0 {
+			t.Fatal(err)
+		}
+		defer user32.NewProc("DestroyWindow").Call(launcher)
+		user32.NewProc("SetFocus").Call(0)
+
+		activateWindow(hwnd, launcher)
+		focus, _, _ := user32.NewProc("GetFocus").Call()
+		if focus != hwnd {
+			t.Fatalf("focus=%d, want %d after hidden launcher", focus, hwnd)
+		}
+	})
+}
+
+func TestTransientShellClasses(t *testing.T) {
+	for _, cls := range []string{"Shell_TrayWnd", "Progman", "WorkerW", "Windows.UI.Core.CoreWindow", "Xaml_WindowedPopupClass", "#32768"} {
+		if !isTransientShellClass(cls) {
+			t.Fatalf("%q should be classified as transient shell", cls)
+		}
+	}
+	for _, cls := range []string{"CabinetWClass", "Chrome_WidgetWin_1", "STATIC", "NsgoWindow"} {
+		if isTransientShellClass(cls) {
+			t.Fatalf("%q should not be classified as transient shell", cls)
+		}
+	}
+}
+
+func TestKeyboardInputLayoutSize(t *testing.T) {
+	want := uintptr(40)
+	if unsafe.Sizeof(uintptr(0)) == 4 {
+		want = 28
+	}
+	if got := unsafe.Sizeof(kbdInput{}); got != want {
+		t.Fatalf("sizeof(kbdInput) = %d, want %d", got, want)
+	}
+}
+
+func TestAttachHandleActivatesOnFirstShow(t *testing.T) {
+	onActivationDesktop(t, func(visible uintptr) {
+		class, _ := syscall.UTF16PtrFromString("STATIC")
+		hidden, _, err := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), 0,
+			0x80000000, 0, 0, 200, 100, 0, 0, 0, 0)
+		if hidden == 0 {
+			t.Fatal(err)
+		}
+		defer user32.NewProc("DestroyWindow").Call(hidden)
+
+		prevAttached := attached.Swap(0)
+		prevOriginal := original.Swap(0)
+		prevReport := report
+		pendingActivation.Store(nil)
+		defer func() {
+			if orig := original.Load(); orig != 0 {
+				procSetWindowLongPtr.Call(hidden, gwlpWndProc, orig)
+			}
+			attached.Store(prevAttached)
+			original.Store(prevOriginal)
+			report = prevReport
+			pendingActivation.Store(nil)
+		}()
+
+		RequestActivation()
+		if err := AttachHandle(hidden, func(Button) {}); err != nil {
+			t.Fatalf("AttachHandle: %v", err)
+		}
+		if pendingActivation.Load() == nil {
+			t.Fatal("pending activation was consumed while window was still hidden")
+		}
+
+		user32.NewProc("SetFocus").Call(0)
+		procShowWindow.Call(hidden, swShow)
+		// Clear focus again to prove the queued msgActivate from WM_SHOWWINDOW restores it.
+		user32.NewProc("SetFocus").Call(0)
+		var message struct {
+			hwnd    uintptr
+			msg     uint32
+			wParam  uintptr
+			lParam  uintptr
+			time    uint32
+			pt      [2]int32
+			private uint32
+		}
+		peek := user32.NewProc("PeekMessageW")
+		dispatch := user32.NewProc("DispatchMessageW")
+		for range 32 {
+			ok, _, _ := peek.Call(uintptr(unsafe.Pointer(&message)), hidden, 0, 0, 1)
+			if ok == 0 {
+				break
+			}
+			dispatch.Call(uintptr(unsafe.Pointer(&message)))
+		}
+		active, _, _ := user32.NewProc("GetActiveWindow").Call()
+		focus, _, _ := user32.NewProc("GetFocus").Call()
+		if active != hidden || focus != hidden {
+			t.Fatalf("active=%d focus=%d, want %d after WM_SHOWWINDOW activation", active, focus, hidden)
+		}
+		_ = visible
+	})
+}
+
 func onActivationDesktop(t *testing.T, run func(uintptr)) {
 	t.Helper()
 	// Win32 may create thread-owned helper windows during activation.

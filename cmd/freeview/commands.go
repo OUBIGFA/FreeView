@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -47,13 +48,32 @@ func (v *viewer) keyBindings() core.Node {
 // of the window.
 func attachMouse(v *viewer) {
 	winmouse.WatchTop(func(over bool) { v.cx.Post(func() { v.hoverTop(over) }) })
+	onButton := func(b winmouse.Button) {
+		g := map[winmouse.Button]settings.Gesture{winmouse.Middle: settings.MiddleClick,
+			winmouse.Back: settings.BackButton, winmouse.Forward: settings.ForwardButton}[b]
+		v.cx.Post(func() { at := v.pointer; v.gesture(g, &at) })
+	}
+	attached := false
+	v.cx.Effect(func() {
+		if attached {
+			return
+		}
+		w := desktop.CurrentWindow(v.cx)
+		if w == nil {
+			return
+		}
+		h, ok := w.NativeHandle()
+		if !ok || h.Kind != core.NativeHandleWin32 || h.Handle == 0 {
+			return
+		}
+		attached = true
+		if err := winmouse.AttachHandle(h.Handle, onButton); err != nil && !errors.Is(err, winmouse.ErrAlreadyAttached) {
+			v.flash(err.Error())
+		}
+	})
 	go func() {
-		err := winmouse.Attach(10*time.Second, func(b winmouse.Button) {
-			g := map[winmouse.Button]settings.Gesture{winmouse.Middle: settings.MiddleClick,
-				winmouse.Back: settings.BackButton, winmouse.Forward: settings.ForwardButton}[b]
-			v.cx.Post(func() { at := v.pointer; v.gesture(g, &at) })
-		})
-		if err != nil {
+		err := winmouse.Attach(10*time.Second, onButton)
+		if err != nil && !errors.Is(err, winmouse.ErrAlreadyAttached) {
 			v.cx.Post(func() { v.flash(err.Error()) })
 		}
 	}()
