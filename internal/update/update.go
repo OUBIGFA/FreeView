@@ -5,6 +5,7 @@
 package update
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -17,7 +18,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Masterminds/semver/v3"
@@ -44,11 +47,15 @@ type Client struct {
 	API  string
 }
 
+var sharedHTTPClient = sync.OnceValue(func() *http.Client {
+	return NewHTTPClient()
+})
+
 func (c Client) client() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return http.DefaultClient
+	return sharedHTTPClient()
 }
 
 func (c Client) api() string {
@@ -82,6 +89,7 @@ func (c Client) Latest(ctx context.Context, current string) (Release, bool, erro
 		return Release{}, false, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "FreeView-Updater")
 	resp, err := c.client().Do(req)
 	if err != nil {
 		return Release{}, false, err
@@ -120,54 +128,229 @@ func (c Client) Latest(ctx context.Context, current string) (Release, bool, erro
 // the installer. Concurrent windows and failed downloads cannot truncate
 // a previously verified installer.
 func (c Client) Download(ctx context.Context, r Release, dir string) (string, error) {
+	return c.DownloadProgress(ctx, r, dir, nil)
+}
+
+// DownloadProgress downloads r into dir, reusing an already-verified installer
+// or resuming an interrupted partial download via HTTP Range when possible.
+func (c Client) DownloadProgress(ctx context.Context, r Release, dir string, progress func(downloaded, total int64)) (string, error) {
 	if r.Size <= 0 || r.Size == math.MaxInt64 {
 		return "", errors.New("invalid installer size")
+	}
+	if r.Version == "" || strings.ContainsAny(r.Version, `/\`) {
+		return "", errors.New("invalid release version")
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
+	cleanupStaleTemps(dir, time.Now())
+	path := filepath.Join(dir, "FreeView-"+r.Version+".exe")
+	if verifyInstallerFile(path, r.Size, r.SHA256) == nil {
+		if progress != nil {
+			progress(r.Size, r.Size)
+		}
+		return path, nil
+	}
+
+	part := path + ".part"
+	for attempt := 0; attempt < 2; attempt++ {
+		var offset int64
+		if attempt == 0 {
+			if info, err := os.Stat(part); err == nil && info.Mode().IsRegular() {
+				if info.Size() > 0 && info.Size() < r.Size {
+					offset = info.Size()
+				} else if info.Size() == r.Size && verifyInstallerFile(part, r.Size, r.SHA256) == nil {
+					if err := os.Rename(part, path); err != nil {
+						return "", err
+					}
+					if progress != nil {
+						progress(r.Size, r.Size)
+					}
+					return path, nil
+				} else {
+					_ = os.Remove(part)
+				}
+			}
+		}
+
+		resumed, err := c.fetchToPart(ctx, r, part, offset, progress)
+		if err != nil {
+			if resumed && attempt == 0 && ctx.Err() == nil {
+				_ = os.Remove(part)
+				continue
+			}
+			return "", err
+		}
+		if err := verifyInstallerFile(part, r.Size, r.SHA256); err != nil {
+			_ = os.Remove(part)
+			if resumed && attempt == 0 && ctx.Err() == nil {
+				continue
+			}
+			return "", err
+		}
+		if err := os.Rename(part, path); err != nil {
+			return "", err
+		}
+		return path, nil
+	}
+	return "", errors.New("the installer download failed verification")
+}
+
+func (c Client) fetchToPart(ctx context.Context, r Release, part string, offset int64, progress func(downloaded, total int64)) (bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.URL, nil)
 	if err != nil {
-		return "", err
+		return false, err
+	}
+	req.Header.Set("User-Agent", "FreeView-Updater")
+	if offset > 0 {
+		req.Header.Set("Range", "bytes="+strconv.FormatInt(offset, 10)+"-")
 	}
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return "", err
+		return offset > 0, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("GitHub answered %s", resp.Status)
+
+	resumed := false
+	flags := os.O_CREATE | os.O_WRONLY | os.O_TRUNC
+	switch resp.StatusCode {
+	case http.StatusOK:
+		offset = 0
+	case http.StatusPartialContent:
+		if offset == 0 || !validContentRange(resp.Header.Get("Content-Range"), offset, r.Size) {
+			return true, errors.New("unexpected partial response range")
+		}
+		resumed = true
+		flags = os.O_CREATE | os.O_WRONLY | os.O_APPEND
+	case http.StatusRequestedRangeNotSatisfiable:
+		return true, fmt.Errorf("GitHub answered %s", resp.Status)
+	default:
+		return offset > 0, fmt.Errorf("GitHub answered %s", resp.Status)
 	}
-	path := filepath.Join(dir, "FreeView-"+r.Version+".exe")
-	file, err := os.CreateTemp(dir, ".freeview-download-*.tmp")
+
+	file, err := os.OpenFile(part, flags, 0o600)
 	if err != nil {
-		return "", err
+		return resumed, err
 	}
+	if progress != nil {
+		progress(offset, r.Size)
+	}
+
+	written := offset
+	buf := make([]byte, 64<<10)
+	remaining := r.Size - offset + 1
+	reader := io.LimitReader(resp.Body, remaining)
+	lastReport := time.Now()
+	for {
+		n, readErr := reader.Read(buf)
+		if n > 0 {
+			if _, writeErr := file.Write(buf[:n]); writeErr != nil {
+				_ = file.Close()
+				return resumed, writeErr
+			}
+			written += int64(n)
+			if progress != nil && (written >= r.Size || time.Since(lastReport) >= 100*time.Millisecond) {
+				progress(min(written, r.Size), r.Size)
+				lastReport = time.Now()
+			}
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			_ = file.Close()
+			return resumed, readErr
+		}
+	}
+	if err := file.Close(); err != nil {
+		return resumed, err
+	}
+	if written != r.Size {
+		return resumed, errors.New("the installer's size does not match the release")
+	}
+	if progress != nil {
+		progress(r.Size, r.Size)
+	}
+	return resumed, nil
+}
+
+func validContentRange(header string, offset, total int64) bool {
+	prefix := "bytes " + strconv.FormatInt(offset, 10) + "-"
+	if !strings.HasPrefix(header, prefix) {
+		return false
+	}
+	rest := header[len(prefix):]
+	_, totalPart, ok := strings.Cut(rest, "/")
+	if !ok {
+		return false
+	}
+	return totalPart == strconv.FormatInt(total, 10)
+}
+
+func verifyInstallerFile(path string, size int64, expectedSHA256 string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() != size {
+		return errors.New("the installer's size does not match the release")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
 	sum := sha256.New()
-	defer os.Remove(file.Name())
-	n, err := io.Copy(io.MultiWriter(file, sum), io.LimitReader(resp.Body, r.Size+1))
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
+	if _, err := io.Copy(sum, file); err != nil {
+		return err
 	}
-	if err == nil && n != r.Size {
-		err = errors.New("the installer's size does not match the release")
+	if !strings.EqualFold(hex.EncodeToString(sum.Sum(nil)), expectedSHA256) {
+		return errors.New("the installer's SHA-256 does not match the release")
 	}
-	if err == nil && !strings.EqualFold(hex.EncodeToString(sum.Sum(nil)), r.SHA256) {
-		err = errors.New("the installer's SHA-256 does not match the release")
-	}
+	return nil
+}
+
+func cleanupStaleTemps(dir string, now time.Time) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return "", err
+		return
 	}
-	if err := os.Rename(file.Name(), path); err != nil {
-		return "", err
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, ".freeview-download-") && strings.HasSuffix(name, ".tmp") {
+			if info, err := entry.Info(); err == nil && now.Sub(info.ModTime()) > 5*time.Minute {
+				_ = os.Remove(filepath.Join(dir, name))
+			}
+		}
 	}
-	return path, nil
 }
 
 // Launch starts the installer silently. It quits the running FreeView,
 // installs the new version and opens it again.
 func Launch(path string) error {
 	cmd := exec.Command(path, "/S", "/RELAUNCH")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	if err := cmd.Wait(); err != nil {
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return fmt.Errorf("%w: %s", err, msg)
+		}
+		return err
+	}
+	return nil
+}
+
+// LaunchSilent starts the installer in silent mode without relaunching
+// FreeView. Call this after the application exits so the update completes in
+// the background and takes effect on the next startup.
+func LaunchSilent(path string) error {
+	cmd := exec.Command(path, "/S")
 	if err := cmd.Start(); err != nil {
 		return err
 	}

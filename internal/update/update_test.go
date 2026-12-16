@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -117,5 +119,144 @@ func TestCheckSchedule(t *testing.T) {
 		if got := Due(path, now.Add(at)); got != want {
 			t.Errorf("Due after %v = %v, want %v", at, got, want)
 		}
+	}
+}
+
+func TestDownloadReusesVerifiedAndResumesPartial(t *testing.T) {
+	payload := bytes.Repeat([]byte("0123456789abcdef"), 1024)
+	digest := digestOf(payload)
+	var requests atomic.Int32
+	var sawRange atomic.Bool
+	mux := http.NewServeMux()
+	var base string
+	mux.HandleFunc("/repos/"+Repository+"/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"tag_name":"v0.2.0","assets":[{"name":"FreeView-0.2.0.exe","browser_download_url":%q,"digest":%q,"size":%d}]}`,
+			base+"/download", "sha256:"+digest, len(payload))
+	})
+	mux.HandleFunc("/download", func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if rng := r.Header.Get("Range"); strings.HasPrefix(rng, "bytes=") {
+			sawRange.Store(true)
+			var start int
+			fmt.Sscanf(rng, "bytes=%d-", &start)
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, len(payload)-1, len(payload)))
+			w.WriteHeader(http.StatusPartialContent)
+			w.Write(payload[start:])
+			return
+		}
+		w.Write(payload)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	base = srv.URL
+	client := Client{API: srv.URL, HTTP: srv.Client()}
+	rel, ok, err := client.Latest(context.Background(), "0.1.0")
+	if err != nil || !ok {
+		t.Fatalf("Latest failed: %v %v", ok, err)
+	}
+
+	dir := t.TempDir()
+	part := filepath.Join(dir, "FreeView-0.2.0.exe.part")
+	if err := os.WriteFile(part, payload[:4096], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var lastDownloaded, lastTotal int64
+	path, err := client.DownloadProgress(context.Background(), rel, dir, func(d, tot int64) {
+		lastDownloaded, lastTotal = d, tot
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sawRange.Load() {
+		t.Fatal("DownloadProgress did not send Range header to resume partial file")
+	}
+	if lastDownloaded != int64(len(payload)) || lastTotal != int64(len(payload)) {
+		t.Fatalf("progress = %d/%d, want %d/%d", lastDownloaded, lastTotal, len(payload), len(payload))
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatal("resumed file content mismatch")
+	}
+	// Calling DownloadProgress again must reuse the verified file without downloading.
+	before := requests.Load()
+	if _, err := client.DownloadProgress(context.Background(), rel, dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if requests.Load() != before {
+		t.Fatal("verified installer was downloaded again")
+	}
+}
+
+func TestDownloadRecoversFromCorruptPartial(t *testing.T) {
+	payload := bytes.Repeat([]byte("abcdefgh"), 512)
+	digest := digestOf(payload)
+	client := server(t, "v0.2.0", "FreeView-0.2.0.exe", "sha256:"+digest, payload)
+	rel, ok, err := client.Latest(context.Background(), "0.1.0")
+	if err != nil || !ok {
+		t.Fatalf("Latest failed: %v %v", ok, err)
+	}
+	dir := t.TempDir()
+	part := filepath.Join(dir, "FreeView-0.2.0.exe.part")
+	if err := os.WriteFile(part, bytes.Repeat([]byte("X"), 512), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path, err := client.Download(context.Background(), rel, dir)
+	if err != nil {
+		t.Fatalf("failed to recover from corrupt partial: %v", err)
+	}
+	if got, _ := os.ReadFile(path); !bytes.Equal(got, payload) {
+		t.Fatal("recovered file content mismatch")
+	}
+}
+
+func TestStageAndLoadLifecycle(t *testing.T) {
+	dir := t.TempDir()
+	oldFile := filepath.Join(dir, "FreeView-0.1.5.exe")
+	if err := os.WriteFile(oldFile, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	client := server(t, "v0.2.0", "FreeView-0.2.0.exe", "sha256:"+digestOf(installer), installer)
+	rel, _, _ := client.Latest(context.Background(), "0.1.2")
+	path, err := client.Download(context.Background(), rel, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged, err := Stage(dir, rel, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(oldFile); !os.IsNotExist(err) {
+		t.Error("Stage did not clean up older installer")
+	}
+	loaded, ok := LoadStaged(dir, "0.1.2")
+	if !ok || loaded.Version != "0.2.0" || loaded.Path != staged.Path {
+		t.Fatalf("LoadStaged(0.1.2) = %+v, %v", loaded, ok)
+	}
+	// Once running the new version, LoadStaged cleans up the manifest and file.
+	if _, ok := LoadStaged(dir, "0.2.0"); ok {
+		t.Fatal("LoadStaged returned already-installed version")
+	}
+	if _, err := os.Stat(staged.Path); !os.IsNotExist(err) {
+		t.Error("LoadStaged did not clean up applied installer")
+	}
+}
+
+func TestWindowsProxyParsingAndBypass(t *testing.T) {
+	if u, err := parseWindowsProxyList("127.0.0.1:3067", "https"); err != nil || u == nil || u.String() != "http://127.0.0.1:3067" {
+		t.Fatalf("bare proxy = %v, %v", u, err)
+	}
+	if u, err := parseWindowsProxyList("http=10.0.0.1:8080;https=10.0.0.2:8443", "https"); err != nil || u == nil || u.String() != "http://10.0.0.2:8443" {
+		t.Fatalf("per-scheme proxy = %v, %v", u, err)
+	}
+	if u, err := parseWinHTTPProxyInfo("PROXY 127.0.0.1:7890; DIRECT", "https"); err != nil || u == nil || u.String() != "http://127.0.0.1:7890" {
+		t.Fatalf("winhttp proxy = %v, %v", u, err)
+	}
+	uLocal, _ := url.Parse("http://intranet/path")
+	uGitHub, _ := url.Parse("https://api.github.com/repos")
+	if !matchesProxyBypass("<local>;*.corp.example", uLocal) {
+		t.Fatal("<local> should bypass single-label host")
+	}
+	if matchesProxyBypass("<local>;*.corp.example", uGitHub) {
+		t.Fatal("api.github.com should not match bypass")
 	}
 }

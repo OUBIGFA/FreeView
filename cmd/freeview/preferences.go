@@ -20,6 +20,10 @@ import (
 func (v *viewer) setConfig(next settings.Config) {
 	prev := v.cfg.Get()
 	v.cfg.Set(next)
+	updateAutoEnabled.Store(next.AutoUpdate)
+	if prev.AutoUpdate && !next.AutoUpdate {
+		cancelAutoUpdateDownload()
+	}
 	if prev.DesignPreviews != next.DesignPreviews {
 		v.reloadDesignCatalog()
 	}
@@ -168,24 +172,6 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 			Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(40)},
 				Children: []core.Node{ui.Icon(c.Icon, 20, colors.Muted), label}}})
 	}
-	current := func() ui.SettingsCategory {
-		for _, c := range catalog {
-			if c.ID == category.Get() {
-				return c
-			}
-		}
-		return catalog[0]
-	}
-	headingText := ui.Textf(func() string {
-		if strings.TrimSpace(query.Get()) != "" {
-			return locales.PrefsResults(cx)
-		}
-		return current().Title
-	}, textHeading, ui.Semibold, colors.Text)
-	headingText.Role, headingText.MaxLines = core.RoleHeader, 1
-	headingText.Style.LineHeight = 36
-	heading := prefsColumn(core.View{Style: core.Style{Padding: core.Edges{Top: 32, Bottom: 24}}, Children: []core.Node{headingText}})
-	heading.Style.FlexShrink = core.NoShrink
 	page := core.Dynamic(func(cx *core.Scope) core.Node {
 		resets.Get()
 		id, q := category.Get(), strings.TrimSpace(query.Get())
@@ -209,7 +195,8 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 		scroll.ScrollTo(core.Point{}, false)
 	})
 	return core.View{StyleFunc: func() core.Style {
-		return core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, Background: cx.Palette().Background, Color: colors.Text()}
+		return core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, Background: cx.Palette().Background, Color: colors.Text(),
+			FontFamily: uiFontFamily(v.cfg.Get().UIFont)}
 	}, Children: []core.Node{
 		core.View{TestID: "settings-sidebar", Style: core.Style{Width: core.Pt(prefsSidebarWidth), FlexShrink: core.NoShrink},
 			StyleFunc: func() core.Style { return core.Style{Background: cx.Palette().Colors["sidebar"]} }, Children: []core.Node{
@@ -218,9 +205,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 					OnSelect: func(id string) { category.Set(id); query.Set("") }}}},
 				core.View{Style: core.Style{Padding: core.Edges{Top: 12, Right: 12, Bottom: 16, Left: 12}}, Children: []core.Node{reset}},
 			}},
-		core.View{Style: ui.FillRest, Children: []core.Node{heading,
-			core.Scroll{Ref: scroll, TestID: "settings-page", Style: ui.FillRest, Children: []core.Node{prefsColumn(page)}},
-		}},
+		core.Scroll{Ref: scroll, TestID: "settings-page", Style: ui.FillRest, Children: []core.Node{prefsColumn(page)}},
 	}}
 }
 
@@ -363,15 +348,9 @@ func settingRow(cx *core.Scope, id string, item ui.SettingsItem) core.Node {
 // prefsRows renders each group as a heading over one panel. Content items
 // own their padding, so a table or a live list can line up with the rows.
 func prefsRows(cx *core.Scope, categories []ui.SettingsCategory, searching bool) core.Node {
-	colors := ui.ColorsOf(cx)
 	var sections []core.Node
 	for _, c := range categories {
 		var groups []core.Node
-		if searching {
-			title := ui.Text(c.Title, textSection, ui.Semibold, colors.Text)
-			title.Role, title.Style.LineHeight = core.RoleHeader, 28
-			groups = append(groups, title)
-		}
 		for _, g := range c.Groups {
 			var rows []core.Node
 			for _, item := range g.Items {
@@ -383,17 +362,25 @@ func prefsRows(cx *core.Scope, categories []ui.SettingsCategory, searching bool)
 				rows = append(rows, settingRow(cx, id, item))
 			}
 			var group []core.Node
-			if g.Title != "" || len(g.Actions) > 0 {
-				group = append(group, groupHeading(cx, g.Title, g.Actions...))
+			headingTitle := g.Title
+			if searching {
+				if headingTitle != "" {
+					headingTitle = c.Title + " · " + headingTitle
+				} else {
+					headingTitle = c.Title
+				}
+			}
+			if headingTitle != "" || len(g.Actions) > 0 {
+				group = append(group, groupHeading(cx, headingTitle, g.Actions...))
 			}
 			groups = append(groups, core.View{Children: append(group, prefsPanel(cx, rows))})
 		}
 		sections = append(sections, core.View{Style: core.Style{Gap: prefsGroupGap}, Children: groups})
 	}
 	if len(sections) == 0 {
-		sections = append(sections, ui.Text(locales.PrefsEmpty(cx), textBody, ui.Regular, colors.Muted))
+		sections = append(sections, ui.Text(locales.PrefsEmpty(cx), textBody, ui.Regular, ui.ColorsOf(cx).Muted))
 	}
-	return core.View{Style: core.Style{Gap: prefsGroupGap + 16, Padding: core.Edges{Bottom: 48}}, Children: sections}
+	return core.View{Style: core.Style{Gap: prefsGroupGap, Padding: core.Edges{Top: 24, Bottom: 48}}, Children: sections}
 }
 
 // The visible row label must also name its independent input for screen
@@ -470,8 +457,8 @@ func bottomTrigger(cx *core.Scope, v *viewer) core.Node {
 		ui.Slider{TestID: "bottom-trigger", Label: locales.PrefsBottomTrigger(cx), Min: settings.MinBottomTrigger, Max: settings.MaxBottomTrigger, Step: 4,
 			Value: value, OnChange: func(x float64) { v.update(func(c *settings.Config) { c.BottomTrigger = int(x) }) },
 			Style: core.Style{Width: core.Pt(180), FlexShrink: core.Shrink(1)}},
-		core.Text{ContentFunc: func() string { return strconv.Itoa(int(value())) },
-			Style: core.Style{FontSize: textBody, LineHeight: 20, MinWidth: core.Pt(28), TextAlign: core.TextAlignRight}, StyleFunc: ui.Colored(ui.ColorsOf(cx).Muted)},
+		ui.Tabular(core.Text{ContentFunc: func() string { return strconv.Itoa(int(value())) + " px" },
+			Style: core.Style{FontSize: textBody, LineHeight: 20, MinWidth: core.Pt(48), TextAlign: core.TextAlignRight}, StyleFunc: ui.Colored(ui.ColorsOf(cx).Muted)}),
 	}}
 }
 
@@ -720,7 +707,7 @@ func (f shortcutField) Render(cx *core.Scope) core.Node {
 			}
 			recording.Set(false)
 			return true
-		}, Children: []core.Node{ui.Button{TestID: "record-" + string(a), Variant: ui.ButtonGhost, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle().Merge(core.Style{Width: core.Pt(88)}), TextFunc: func() string {
+		}, Children: []core.Node{ui.Button{TestID: "record-" + string(a), Variant: ui.ButtonOutline, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle().Merge(core.Style{MinWidth: core.Pt(88)}), TextFunc: func() string {
 			if recording.Get() {
 				return locales.PrefsRecording(cx)
 			}

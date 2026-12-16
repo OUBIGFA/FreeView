@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -15,13 +18,56 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/update"
 )
 
+type updatePhase int
+
+const (
+	updateIdle updatePhase = iota
+	updateChecking
+	updateDownloading
+	updateStaged
+	updateInstalling
+)
+
+type updateStatus struct {
+	phase      updatePhase
+	version    string
+	downloaded int64
+	total      int64
+	path       string
+	manual     bool
+}
+
 var (
-	updateClient update.Client
-	updateApp    = core.App // build identity, replaceable in HTTP integration tests
+	updateClient          update.Client
+	updateApp             = core.App // build identity, replaceable in HTTP integration tests
+	launchUpdate          = update.Launch
+	launchSilentUpdate    = update.LaunchSilent
+	otherInstancesRunning = update.OtherInstancesRunning
+	updateExePath         = os.Executable
 	// working is set from the start of a check until its answer is dealt
 	// with, and through a download, so only one runs at a time.
-	working atomic.Bool
+	working           atomic.Bool
+	updateAutoEnabled atomic.Bool
+
+	autoDownloadMu     sync.Mutex
+	autoDownloadCancel context.CancelFunc
 )
+
+func cancelAutoUpdateDownload() {
+	autoDownloadMu.Lock()
+	cancel := autoDownloadCancel
+	autoDownloadCancel = nil
+	autoDownloadMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func setAutoDownloadCancel(cancel context.CancelFunc) {
+	autoDownloadMu.Lock()
+	autoDownloadCancel = cancel
+	autoDownloadMu.Unlock()
+}
 
 // canUpdate is false for a development build, which has no release version.
 func canUpdate() bool {
@@ -39,8 +85,50 @@ func updateDir() (dir, checked string) {
 	return dir, checked
 }
 
+// loadStagedUpdate inspects the updates directory at startup so a previously
+// downloaded update is surfaced in About, and an already-applied installer is
+// removed cleanly.
+func (v *viewer) loadStagedUpdate() {
+	if !canUpdate() {
+		return
+	}
+	cx := v.cx
+	version := updateApp().Version
+	go func() {
+		dir, _ := updateDir()
+		staged, ok := update.LoadStaged(dir, version)
+		if !ok {
+			return
+		}
+		cx.Post(func() {
+			if v.updateStatus.Get().phase == updateIdle {
+				v.updateStatus.Set(updateStatus{phase: updateStaged, version: staged.Version, path: staged.Path})
+			}
+		})
+	}()
+}
+
+// applyStagedUpdateOnExit starts a verified staged installer silently after
+// the last FreeView window closes, so the update takes effect on next launch.
+func applyStagedUpdateOnExit() {
+	if !canUpdate() || !updateAutoEnabled.Load() {
+		return
+	}
+	dir, _ := updateDir()
+	staged, ok := update.LoadStaged(dir, updateApp().Version)
+	if !ok {
+		return
+	}
+	if exe, err := updateExePath(); err == nil && otherInstancesRunning(exe) {
+		return
+	}
+	if err := launchSilentUpdate(staged.Path); err != nil {
+		log.Printf("update: silent install failed: %v", err)
+	}
+}
+
 // checkDaily checks in the background when the last check is a day old,
-// and says something only when a newer version is out.
+// and downloads and stages a newer version silently for the next launch.
 func (v *viewer) checkDaily() {
 	if !v.cfg.Get().AutoUpdate || !canUpdate() {
 		return
@@ -73,6 +161,10 @@ func (v *viewer) checkUpdates(manual bool) {
 	if !working.CompareAndSwap(false, true) {
 		return
 	}
+	prevStatus := v.updateStatus.Get()
+	if manual {
+		v.updateStatus.Set(updateStatus{phase: updateChecking, manual: true})
+	}
 	version := updateApp().Version
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -80,12 +172,21 @@ func (v *viewer) checkUpdates(manual bool) {
 		rel, found, err := updateClient.Latest(ctx, version)
 		cx.Post(func() {
 			working.Store(false)
+			restore := func() {
+				if prevStatus.phase == updateStaged {
+					v.updateStatus.Set(prevStatus)
+				} else {
+					v.updateStatus.Set(updateStatus{})
+				}
+			}
 			// Turning the switch off also suppresses a pending automatic
 			// result; a check the user explicitly requested still replies.
 			if !manual && !v.cfg.Get().AutoUpdate {
+				restore()
 				return
 			}
 			if err != nil {
+				restore()
 				log.Printf("update: %v", err)
 				if manual {
 					v.updateFailed(err)
@@ -96,11 +197,17 @@ func (v *viewer) checkUpdates(manual bool) {
 				update.Mark(checked, time.Now())
 			}
 			switch {
+			case found && !manual:
+				v.downloadUpdate(rel, false)
 			case found:
+				restore()
 				v.offerUpdate(rel)
 			case manual:
+				v.updateStatus.Set(updateStatus{})
 				v.showAlert(core.AlertConfig{Title: locales.UpdateUpToDateTitle(cx), Message: locales.UpdateUpToDateMessage(cx, version),
 					Cancelable: true, Actions: []core.AlertAction{{Label: locales.UpdateOk(cx), Role: core.AlertDefault}}}, func(int) {})
+			default:
+				restore()
 			}
 		})
 	}()
@@ -116,28 +223,133 @@ func (v *viewer) updateFailed(err error) {
 // installs and opens the new version, so nothing follows a good launch.
 func (v *viewer) offerUpdate(rel update.Release) {
 	cx := v.cx
+	st := v.updateStatus.Get()
+	message := locales.UpdateMessage(cx)
+	actionLabel := locales.UpdateInstall(cx)
+	if st.phase == updateStaged && st.version == rel.Version {
+		message = locales.UpdateReadyPrompt(cx, rel.Version)
+		actionLabel = locales.UpdateInstallNow(cx)
+	}
 	v.showAlert(core.AlertConfig{
-		Title: locales.UpdateTitle(cx, rel.Version), Message: locales.UpdateMessage(cx), Cancelable: true,
-		Actions: []core.AlertAction{{Label: locales.UpdateInstall(cx), Role: core.AlertDefault}, {Label: locales.UpdateLater(cx), Role: core.AlertCancel}},
+		Title: locales.UpdateTitle(cx, rel.Version), Message: message, Cancelable: true,
+		Actions: []core.AlertAction{{Label: actionLabel, Role: core.AlertDefault}, {Label: locales.UpdateLater(cx), Role: core.AlertCancel}},
 	}, func(i int) {
-		if i != 0 || !working.CompareAndSwap(false, true) {
+		if i != 0 {
 			return
 		}
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-			defer cancel()
-			dir, _ := updateDir()
-			path, err := updateClient.Download(ctx, rel, dir)
-			if err == nil {
-				err = update.Launch(path)
+		v.downloadUpdate(rel, true)
+	})
+}
+
+// installStagedNow runs an already-verified staged installer immediately with
+// relaunch so the user does not have to wait until closing FreeView.
+func (v *viewer) installStagedNow() {
+	st := v.updateStatus.Get()
+	if st.phase != updateStaged || st.path == "" {
+		return
+	}
+	if !working.CompareAndSwap(false, true) {
+		return
+	}
+	cx := v.cx
+	v.updateStatus.Set(updateStatus{phase: updateInstalling, version: st.version, path: st.path, manual: true})
+	go func() {
+		err := launchUpdate(st.path)
+		cx.Post(func() {
+			working.Store(false)
+			v.updateStatus.Set(st)
+			if err != nil {
+				log.Printf("update: %v", err)
+				v.updateFailed(err)
 			}
+		})
+	}()
+}
+
+// downloadUpdate downloads and verifies rel. In manual mode it shows progress
+// and launches the installer immediately; in automatic mode it stages the
+// verified installer quietly for installation on exit.
+func (v *viewer) downloadUpdate(rel update.Release, manual bool) {
+	if !working.CompareAndSwap(false, true) {
+		return
+	}
+	cx := v.cx
+	v.updateStatus.Set(updateStatus{phase: updateDownloading, version: rel.Version, total: rel.Size, manual: manual})
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+		if !manual {
+			setAutoDownloadCancel(cancel)
+			defer setAutoDownloadCancel(nil)
+		}
+		defer cancel()
+		dir, _ := updateDir()
+		path, err := updateClient.DownloadProgress(ctx, rel, dir, func(downloaded, total int64) {
 			cx.Post(func() {
-				if err != nil {
-					working.Store(false)
-					log.Printf("update: %v", err)
+				cur := v.updateStatus.Get()
+				if cur.phase == updateDownloading && cur.version == rel.Version {
+					v.updateStatus.Set(updateStatus{phase: updateDownloading, version: rel.Version, downloaded: downloaded, total: total, manual: manual})
+				}
+			})
+		})
+		var staged update.Staged
+		if err == nil {
+			staged, err = update.Stage(dir, rel, path)
+		}
+		if err != nil {
+			cx.Post(func() {
+				working.Store(false)
+				v.updateStatus.Set(updateStatus{})
+				if !manual && (errors.Is(err, context.Canceled) || !v.cfg.Get().AutoUpdate) {
+					return
+				}
+				log.Printf("update: %v", err)
+				if manual {
 					v.updateFailed(err)
 				}
 			})
-		}()
-	})
+			return
+		}
+		if !manual {
+			cx.Post(func() {
+				working.Store(false)
+				if !v.cfg.Get().AutoUpdate {
+					v.updateStatus.Set(updateStatus{})
+					return
+				}
+				v.updateStatus.Set(updateStatus{phase: updateStaged, version: staged.Version, path: staged.Path})
+			})
+			return
+		}
+		cx.Post(func() {
+			v.updateStatus.Set(updateStatus{phase: updateInstalling, version: staged.Version, path: staged.Path, manual: true})
+		})
+		err = launchUpdate(staged.Path)
+		cx.Post(func() {
+			working.Store(false)
+			v.updateStatus.Set(updateStatus{phase: updateStaged, version: staged.Version, path: staged.Path})
+			if err != nil {
+				log.Printf("update: %v", err)
+				v.updateFailed(err)
+			}
+		})
+	}()
+}
+
+func updateStatusText(cx *core.Scope, st updateStatus) string {
+	switch st.phase {
+	case updateChecking:
+		return locales.UpdateChecking(cx)
+	case updateDownloading:
+		if st.total > 0 {
+			pct := int(min(100, st.downloaded*100/st.total))
+			return locales.UpdateDownloading(cx, st.version, strconv.Itoa(pct), formatBytes(st.downloaded), formatBytes(st.total))
+		}
+		return locales.UpdateDownloadingShort(cx, st.version)
+	case updateStaged:
+		return locales.UpdateReady(cx, st.version)
+	case updateInstalling:
+		return locales.UpdateInstalling(cx, st.version)
+	default:
+		return ""
+	}
 }

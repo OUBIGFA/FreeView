@@ -1,10 +1,13 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,17 +19,38 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/update"
 )
 
+var testInstallerPayload = []byte("freeview-test-installer-payload")
+
+func testInstallerDigest() string {
+	sum := sha256.Sum256(testInstallerPayload)
+	return hex.EncodeToString(sum[:])
+}
+
 // Exercise the real HTTP client and preference state without contacting
 // GitHub or launching an installer. Only the build identity is substituted.
 func updateTestApp(t *testing.T, handler http.HandlerFunc) (*nsgotest.App, *viewer) {
 	t.Helper()
 	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir())
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	previousClient, previousApp := updateClient, updateApp
+	previousLaunch, previousSilent := launchUpdate, launchSilentUpdate
+	previousOther, previousExe := otherInstancesRunning, updateExePath
 	updateClient = update.Client{API: server.URL, HTTP: server.Client()}
 	updateApp = func() core.AppInfo { return core.AppInfo{Version: "0.0.1"} }
-	t.Cleanup(func() { updateClient, updateApp = previousClient, previousApp; working.Store(false) })
+	launchUpdate = func(string) error { return nil }
+	launchSilentUpdate = func(string) error { return nil }
+	otherInstancesRunning = func(string) bool { return false }
+	updateExePath = func() (string, error) { return "FreeView.exe", nil }
+	t.Cleanup(func() {
+		cancelAutoUpdateDownload()
+		updateClient, updateApp = previousClient, previousApp
+		launchUpdate, launchSilentUpdate = previousLaunch, previousSilent
+		otherInstancesRunning, updateExePath = previousOther, previousExe
+		working.Store(false)
+		updateAutoEnabled.Store(false)
+	})
 	var v *viewer
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		v = newViewer(cx)
@@ -35,15 +59,22 @@ func updateTestApp(t *testing.T, handler http.HandlerFunc) (*nsgotest.App, *view
 	return app, v
 }
 
-func newerRelease(w http.ResponseWriter) {
-	fmt.Fprintf(w, `{"tag_name":"v99.0.0","assets":[{"name":"FreeView-99.0.0.exe","browser_download_url":"https://example.com/FreeView-99.0.0.exe","digest":"sha256:%s","size":100}]}`, strings.Repeat("a", 64))
+func newerRelease(w http.ResponseWriter, r *http.Request) {
+	fmt.Fprintf(w, `{"tag_name":"v99.0.0","assets":[{"name":"FreeView-99.0.0.exe","browser_download_url":"http://%s/download/FreeView-99.0.0.exe","digest":"sha256:%s","size":%d}]}`,
+		r.Host, testInstallerDigest(), len(testInstallerPayload))
 }
 
 func TestAutomaticUpdatesRequireOptInAndRespectInterval(t *testing.T) {
 	var requests atomic.Int32
+	var downloads atomic.Int32
 	app, v := updateTestApp(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/download/FreeView-99.0.0.exe" {
+			downloads.Add(1)
+			w.Write(testInstallerPayload)
+			return
+		}
 		requests.Add(1)
-		newerRelease(w)
+		newerRelease(w, r)
 	})
 	app.Post(v.checkDaily)
 	app.Post(func() { v.checkUpdates(false) })
@@ -55,11 +86,33 @@ func TestAutomaticUpdatesRequireOptInAndRespectInterval(t *testing.T) {
 		v.update(func(c *settings.Config) { c.AutoUpdate = true })
 		v.checkDaily()
 	})
-	app.WaitUntil(time.Second, func() bool { return len(app.Alerts()) == 1 })
-	app.Answer(1) // decline installation
-	if requests.Load() != 1 {
-		t.Fatal("enabled automatic updates did not check once")
+	app.WaitUntil(2*time.Second, func() bool { return v.updateStatus.Get().phase == updateStaged && !working.Load() })
+	if len(app.Alerts()) != 0 {
+		t.Fatal("automatic update showed an intrusive alert instead of staging silently")
 	}
+	if requests.Load() != 1 || downloads.Load() != 1 {
+		t.Fatalf("requests=%d downloads=%d, want 1 and 1", requests.Load(), downloads.Load())
+	}
+	// Exit applies the staged installer silently when auto-update is on and no other instance runs.
+	var silentPaths []string
+	var mu sync.Mutex
+	launchSilentUpdate = func(path string) error {
+		mu.Lock()
+		silentPaths = append(silentPaths, path)
+		mu.Unlock()
+		return nil
+	}
+	otherInstancesRunning = func(string) bool { return true }
+	applyStagedUpdateOnExit()
+	if len(silentPaths) != 0 {
+		t.Fatal("silent install ran while another FreeView instance was still open")
+	}
+	otherInstancesRunning = func(string) bool { return false }
+	applyStagedUpdateOnExit()
+	if len(silentPaths) != 1 {
+		t.Fatalf("applyStagedUpdateOnExit launched %d times, want 1", len(silentPaths))
+	}
+
 	app.Post(v.checkDaily)
 	app.Settle()
 	if working.Load() || requests.Load() != 1 {
@@ -77,6 +130,32 @@ func TestAutomaticUpdatesRequireOptInAndRespectInterval(t *testing.T) {
 	app.Answer(1)
 }
 
+func TestManualInstallDownloadsShowsStatusAndReportsLaunchErrors(t *testing.T) {
+	var launched atomic.Int32
+	app, v := updateTestApp(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/download/FreeView-99.0.0.exe" {
+			w.Write(testInstallerPayload)
+			return
+		}
+		newerRelease(w, r)
+	})
+	launchUpdate = func(path string) error {
+		launched.Add(1)
+		return errors.New("installer exit status 1")
+	}
+	app.Post(func() { v.checkUpdates(true) })
+	app.WaitUntil(time.Second, func() bool { return len(app.Alerts()) == 1 })
+	app.Answer(0) // click "Download and install"
+	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 1 && !working.Load() })
+	if launched.Load() != 1 {
+		t.Fatalf("launched = %d, want 1", launched.Load())
+	}
+	if v.updateStatus.Get().phase != updateStaged {
+		t.Fatalf("after failed launch, status = %+v, want staged preserved", v.updateStatus.Get())
+	}
+	app.Answer(0) // dismiss failure alert
+}
+
 func TestDisablingAutomaticUpdatesDiscardsPendingReply(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	app, v := updateTestApp(t, func(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +165,7 @@ func TestDisablingAutomaticUpdatesDiscardsPendingReply(t *testing.T) {
 		case <-r.Context().Done():
 			return
 		}
-		newerRelease(w)
+		newerRelease(w, r)
 	})
 	defer close(release)
 	app.Post(func() {
@@ -105,5 +184,8 @@ func TestDisablingAutomaticUpdatesDiscardsPendingReply(t *testing.T) {
 	app.WaitUntil(time.Second, func() bool { return !working.Load() })
 	if len(app.Alerts()) != 0 {
 		t.Fatal("disabled automatic updates still offered a pending update")
+	}
+	if v.updateStatus.Get().phase != updateIdle {
+		t.Fatalf("disabled automatic updates left status %+v", v.updateStatus.Get())
 	}
 }

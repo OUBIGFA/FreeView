@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"image"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/settings"
+	"github.com/OUBIGFA/FreeView/internal/update"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -32,7 +32,9 @@ var installGhostscript = func() error {
 	if err != nil {
 		return err
 	}
-	path, err := designpreview.Download(ctx, &http.Client{Timeout: 15 * time.Minute}, designpreview.Components.Ghostscript, filepath.Join(dir, "FreeView", "components"))
+	client := update.NewHTTPClient()
+	client.Timeout = 15 * time.Minute
+	path, err := designpreview.Download(ctx, client, designpreview.Components.Ghostscript, filepath.Join(dir, "FreeView", "components"))
 	if err != nil {
 		return err
 	}

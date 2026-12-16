@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"go.yaml.in/yaml/v3"
@@ -177,6 +178,7 @@ type Config struct {
 	ExternalEditor   string              `yaml:"external_editor"`   // program Open with runs
 	TargetFolder     string              `yaml:"target_folder"`     // where Copy to and Move to put images; asked for when empty
 	AnimationSpeed   float64             `yaml:"animation_speed"`   // playback speed of animations, 1 is normal
+	UIFont           string              `yaml:"ui_font,omitempty"` // optional user UI font family taking precedence over the bundled default stack
 	Mouse            map[Gesture]Action  `yaml:"mouse"`
 	Keys             map[Action][]string `yaml:"keys"`
 }
@@ -316,6 +318,7 @@ func (c Config) normalized() Config {
 	if !slices.Contains(AnimationSpeeds, c.AnimationSpeed) {
 		c.AnimationSpeed = d.AnimationSpeed
 	}
+	c.UIFont = strings.TrimSpace(c.UIFont)
 	for g, a := range c.Mouse {
 		if !slices.Contains(Gestures, g) {
 			delete(c.Mouse, g)

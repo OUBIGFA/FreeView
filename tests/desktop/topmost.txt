@@ -10,16 +10,16 @@ sleep 500
 other true
 topmost false
 # Enable topmost in General, then check all open windows
-omouse 0x201 1 932 166
-omouse 0x202 0 932 166
+omouse 0x201 1 950 97
+omouse 0x202 0 950 97
 sleep 300
 topmost true
 # Open About and request an update reply without contacting GitHub
 omouse 0x201 1 55 356
 omouse 0x202 0 55 356
 sleep 300
-omouse 0x201 1 910 521
-omouse 0x202 0 910 521
+omouse 0x201 1 920 453
+omouse 0x202 0 920 453
 sleep 300
 topmost true
 oshot update-topmost.png
@@ -47,8 +47,8 @@ post 0x101 0x50 0
 sleep 400
 other true
 topmost true
-omouse 0x201 1 932 166
-omouse 0x202 0 932 166
+omouse 0x201 1 950 97
+omouse 0x202 0 950 97
 sleep 250
 topmost false
 oshot topmost-off.png

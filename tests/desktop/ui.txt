@@ -19,34 +19,34 @@ other true
 responsive other
 # The isolated test starts with multiple_windows: true; switch it back off
 # and verify that changing a preference does not close its owning window
-omouse 0x201 1 952 610
-omouse 0x202 0 952 610
+omouse 0x201 1 950 546
+omouse 0x202 0 950 546
 sleep 200
 other true
 responsive other
 oshot settings-general.png
-omouse 0x201 1 75 194
-omouse 0x202 0 75 194
+omouse 0x201 1 75 148
+omouse 0x202 0 75 148
 sleep 200
 oshot settings-display.png
-omouse 0x201 1 75 236
-omouse 0x202 0 75 236
+omouse 0x201 1 75 190
+omouse 0x202 0 75 190
 sleep 200
 oshot settings-browse.png
-omouse 0x201 1 75 278
-omouse 0x202 0 75 278
+omouse 0x201 1 75 232
+omouse 0x202 0 75 232
 sleep 200
 oshot settings-files.png
-omouse 0x201 1 75 320
-omouse 0x202 0 75 320
+omouse 0x201 1 75 274
+omouse 0x202 0 75 274
 sleep 200
 oshot settings-mouse.png
-omouse 0x201 1 75 362
-omouse 0x202 0 75 362
+omouse 0x201 1 75 316
+omouse 0x202 0 75 316
 sleep 200
 oshot settings-keyboard.png
-omouse 0x201 1 75 404
-omouse 0x202 0 75 404
+omouse 0x201 1 75 358
+omouse 0x202 0 75 358
 sleep 200
 oshot settings-about.png
 responsive main

@@ -87,7 +87,20 @@ func aboutGroups(cx *core.Scope, v *viewer) []ui.SettingsGroup {
 			{ID: "auto-update", Title: locales.AboutAutoUpdate(cx),
 				Control: withTip(locales.AboutAutoUpdateHint(cx), toggle(func(c settings.Config) bool { return c.AutoUpdate }, func(c *settings.Config, on bool) { c.AutoUpdate = on }, v, "auto-update"))},
 			{ID: "check-updates", Title: locales.AboutCheckUpdates(cx),
-				Control: withTip(locales.AboutCheckUpdatesHint(cx), button("about-check-updates", locales.AboutCheckNow(cx), func() { v.checkUpdates(true) }))},
+				Control: withValue(locales.AboutCheckUpdatesHint(cx),
+					func() string { return updateStatusText(cx, v.updateStatus.Get()) },
+					core.Dynamic(func(cx *core.Scope) core.Node {
+						st := v.updateStatus.Get()
+						busy := st.phase == updateChecking || st.phase == updateDownloading || st.phase == updateInstalling
+						checkBtn := ui.Button{Text: locales.AboutCheckNow(cx), Variant: ui.ButtonOutline, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody},
+							TestID: "about-check-updates", Disabled: func() bool { return busy }, OnPress: func() { v.checkUpdates(true) }}
+						if st.phase == updateStaged {
+							installBtn := ui.Button{Text: locales.UpdateInstallNow(cx), Variant: ui.ButtonPrimary, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody},
+								TestID: "about-install-update", OnPress: v.installStagedNow}
+							return ui.HStack{Gap: 8, Children: []core.Node{checkBtn, installBtn}}
+						}
+						return checkBtn
+					}))},
 			{ID: "releases", Title: locales.AboutReleases(cx),
 				Control: button("about-releases", locales.AboutOpen(cx), open(repositoryURL+"/releases"))},
 		}},

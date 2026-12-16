@@ -12,8 +12,8 @@ omouse 0x201 1 55 356
 omouse 0x202 0 55 356
 sleep 300
 oshot auto-update-off.png
-omouse 0x201 1 952 438
-omouse 0x202 0 952 438
+omouse 0x201 1 950 391
+omouse 0x202 0 950 391
 sleep 500
 oshot auto-update-on.png
 responsive other

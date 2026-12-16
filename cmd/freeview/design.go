@@ -31,6 +31,7 @@ const (
 
 func lightboxTheme() *core.Theme {
 	t := core.DefaultTheme().Clone()
+	t.Sans = defaultUIFontFamily
 	set := func(p *core.Palette, page, surface, text, muted, border, focus uint32) {
 		p.Background, p.Surface = core.RGB(page), core.RGB(surface)
 		p.Text, p.TextMuted, p.Border = core.RGB(text), core.RGB(muted), core.RGB(border)
@@ -73,7 +74,7 @@ func darkPrimaryStyle() core.Style {
 
 // Floating content stays legible over both bright and dark photographs.
 func overlayStyle() core.Style {
-	return core.Style{Color: core.RGB(overlayTextColor), Background: core.RGBA(overlayColor, 0.96),
+	return core.Style{Color: core.RGB(overlayTextColor), Background: core.RGB(overlayColor),
 		Padding: core.Symmetric(12, 16), CornerRadius: radiusPanel, FontSize: textBody, LineHeight: 20}
 }
 
@@ -123,7 +124,11 @@ func overlayReveal(cx *core.Scope, visible func() bool) *core.Signal[float64] {
 }
 
 func overlayMotionStyle(progress float64, interactive bool) core.Style {
-	style := core.Style{Opacity: core.Alpha(float32(progress)), Transform: core.Transform{TranslateY: core.Points(8 * (1 - progress))}}
+	var style core.Style
+	if progress < 1 {
+		style.Opacity = core.Alpha(float32(progress))
+		style.Transform = core.Transform{TranslateY: core.Points(8 * (1 - progress))}
+	}
 	if !interactive {
 		style.PointerEvents = core.PointerEventsNone
 	}

@@ -12,8 +12,8 @@ sleep 400
 oshot design-settings-off.png
 responsive other
 # The app switch only, never a component installation button
-omouse 0x201 1 952 158
-omouse 0x202 0 952 158
+omouse 0x201 1 950 97
+omouse 0x202 0 950 97
 sleep 1800
 oshot design-settings-on.png
 shot design-preview.png

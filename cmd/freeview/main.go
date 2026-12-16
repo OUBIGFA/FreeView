@@ -50,12 +50,16 @@ func main() {
 		}
 	}
 	opts := []nsgo.Option{nsgo.WindowSize(1100, 760)}
+	if fontPaths := bundledFontPaths(); len(fontPaths) > 0 {
+		opts = append(opts, nsgo.Fonts(fontPaths...))
+	}
 	// A key no other run shares gives this run its own single-instance
 	// lock: later launches neither reach this window nor hand theirs here.
 	if startCfg.MultipleWindows {
 		opts = append(opts, nsgo.InstanceKey(strconv.Itoa(os.Getpid())))
 	}
 	nsgo.Run(App, opts...)
+	applyStagedUpdateOnExit()
 }
 
 // startCfg is the configuration as FreeView starts, which decides the
@@ -67,6 +71,7 @@ var startCfg = settings.Default()
 // window opens hidden and shows once ready (viewer.reveal): shown at
 // once, it would first show its title bar and no image.
 func App(app *core.Scope) {
+	ensureEmbeddedFonts(app)
 	app.SetTheme(lightboxTheme())
 	desktop.SetShutdownMode(app, desktop.ShutdownOnMainWindowClose)
 	opts := desktop.WindowOptions{Hidden: true, Constraints: core.WindowConstraints{MinWidth: 320, MinHeight: 240}}

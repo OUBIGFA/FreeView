@@ -15,6 +15,7 @@ import sys
 from zipfile import ZipFile
 
 from generate_notices import embedded_notices
+from prepare_fonts import all_resources as font_resources
 from prepare_image_conversion import build as image_conversion_resources
 from prepare_design_preview import prepare as design_preview_resources
 
@@ -52,12 +53,16 @@ def verify_payload(installer, name, additions):
         for required in ("github.com/nsgo-dev/nsgo", "Go runtime and standard library", "480 Design", "CC BY 4.0"):
             if required not in notices:
                 sys.exit(f"generated notices have no {required}")
+        embedded = archive.read(EMBEDDED_NAME).decode("utf-8")
+        for required in ("Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
+            if required not in embedded:
+                sys.exit(f"embedded notices have no {required}")
 
 
 def main():
     version, name = setting("version"), setting("name")
     resources = APP / "resources"
-    additions = {LICENSE_NAME: (ROOT / "LICENSE").read_bytes(), EMBEDDED_NAME: embedded_notices(), **design_preview_resources(), **image_conversion_resources()}
+    additions = {LICENSE_NAME: (ROOT / "LICENSE").read_bytes(), EMBEDDED_NAME: embedded_notices(), **font_resources(), **design_preview_resources(), **image_conversion_resources()}
     # Refuse to replace user-authored resources. These generated paths
     # are ignored, and the build removes only the files it creates here.
     for filename in additions:
@@ -78,6 +83,12 @@ def main():
         design_dir = resources / "design-preview"
         if design_dir.exists() and not any(design_dir.iterdir()):
             design_dir.rmdir()
+        cjk_font_dir = resources / "fonts" / "noto-sans-sc"
+        if cjk_font_dir.exists() and not any(cjk_font_dir.iterdir()):
+            cjk_font_dir.rmdir()
+        font_dir = resources / "fonts"
+        if font_dir.exists() and not any(font_dir.iterdir()):
+            font_dir.rmdir()
         if not any(resources.iterdir()):
             resources.rmdir()
 

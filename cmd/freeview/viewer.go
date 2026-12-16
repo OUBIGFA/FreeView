@@ -82,6 +82,7 @@ type viewer struct {
 	conversionCompress *core.Signal[bool] // the opt-in compression switch, read from HKCU
 	conversionSeq      uint64
 	shellSeq           uint64 // discard reads started before a system setting changed
+	updateStatus       *core.Signal[updateStatus]
 
 	cat   *catalog.Catalog
 	index *core.Signal[int]
@@ -182,6 +183,9 @@ func newViewer(cx *core.Scope) *viewer {
 	v.conversionBusy = core.NewSignal(cx, false)
 	v.conversionCompress = core.NewSignal(cx, false)
 	v.shellState = core.NewSignalFunc(cx, shellSnapshot{}, never[shellSnapshot])
+	v.updateStatus = core.NewSignal(cx, updateStatus{})
+	updateAutoEnabled.Store(cfg.AutoUpdate)
+	v.loadStagedUpdate()
 	v.index = core.NewSignal(cx, -1)
 	v.count = core.NewSignal(cx, 0)
 	v.cacheCount = core.NewSignal(cx, 0)
@@ -423,7 +427,8 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 	return core.View{
 		TestID: "viewport", NoFocus: true,
 		StyleFunc: func() core.Style {
-			return core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Overflow: core.Hidden, Background: core.RGB(viewportColor)}
+			return core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Overflow: core.Hidden, Background: core.RGB(viewportColor),
+				FontFamily: uiFontFamily(v.cfg.Get().UIFont)}
 		},
 		OnLayout:      func(b core.Bounds) { v.viewport.Set(b.Size) },
 		OnMouseMove:   func(e core.MouseEvent) { v.pointer = e.Position; v.updateHand(); v.hoverBottom(e.Position) },
@@ -508,9 +513,13 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 							case settings.TitleCenter:
 								align = core.AlignCenter
 							}
-							return core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Top: core.Pt(0), Opacity: core.Alpha(float32(v.topReveal.Get())),
+							style := core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Top: core.Pt(0),
 								MinHeight: core.Pt(desktop.TitleBar(cx).Top), Padding: core.Symmetric(4, 16),
 								AlignItems: align, JustifyContent: core.JustifyCenter, PointerEvents: core.PointerEventsNone}
+							if reveal := v.topReveal.Get(); reveal < 1 {
+								style.Opacity = core.Alpha(float32(reveal))
+							}
+							return style
 						},
 						Children: []core.Node{core.Text{TestID: "hover-title-text", ContentFunc: v.titleText,
 							StyleFunc: func() core.Style {
@@ -532,6 +541,18 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 						return core.Style{Position: core.Absolute, Left: core.Pt(16), Right: core.Pt(16), Bottom: core.Pt(v.bottomOverlayInset()), AlignItems: core.AlignCenter, PointerEvents: core.PointerEventsNone}
 					},
 						Children: []core.Node{core.Text{TestID: "message", ContentFunc: v.message.Get, Style: overlayText(core.Style{MaxWidth: core.Pct(100)})}}}
+				},
+			},
+			core.Show{
+				When: func() bool {
+					st := v.updateStatus.Get()
+					return !v.extras.renaming.Get() && ((st.phase == updateDownloading && st.manual) || st.phase == updateInstalling)
+				},
+				Then: func(cx *core.Scope) core.Node {
+					return core.View{StyleFunc: func() core.Style {
+						return core.Style{Position: core.Absolute, Left: core.Pt(16), Right: core.Pt(16), Bottom: core.Pt(v.bottomOverlayInset()), AlignItems: core.AlignCenter, PointerEvents: core.PointerEventsNone}
+					},
+						Children: []core.Node{core.Text{TestID: "update-progress", ContentFunc: func() string { return updateStatusText(cx, v.updateStatus.Get()) }, Style: overlayText(core.Style{MaxWidth: core.Pct(100)})}}}
 				},
 			},
 		},

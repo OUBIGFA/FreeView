@@ -75,7 +75,7 @@ prefsRemoveKey: "删除 {key}"
 prefsRecording: 请按键…
 prefsView: 查看
 prefsViewGroup: 显示
-prefsBrowseGroup: 浏览
+prefsBrowseGroup: 排序与导航
 prefsFit: 缩放方式
 prefsFitShrink: 只缩小大图
 prefsFitWindow: 适应窗口
@@ -133,7 +133,7 @@ aboutFeedbackHint: 在 GitHub 上报告问题或提出建议
 aboutFeedbackButton: 反馈问题
 aboutUpdates: 软件更新
 aboutAutoUpdate: 自动更新
-aboutAutoUpdateHint: 默认关闭，开启后在启动时检查，每天最多一次；安装前会询问
+aboutAutoUpdateHint: 默认关闭，开启后在后台自动检查并下载新版本，关闭 FreeView 后自动安装，下次启动生效
 aboutCheckUpdates: 检查更新
 aboutCheckUpdatesHint: 关闭自动更新时也可立即检查；下载安装前会询问
 aboutCheckNow: 立即检查
@@ -154,7 +154,14 @@ aboutApp: 基本信息
 updateTitle: "发现新版本 {version}"
 updateMessage: 现在下载并安装吗？安装时 FreeView 会关闭，装好后自动重新打开
 updateInstall: 下载并安装
+updateInstallNow: 立即安装
 updateLater: 以后再说
+updateChecking: 正在检查更新…
+updateDownloading: "正在下载 FreeView {version}… {percent}%（{downloaded} / {total}）"
+updateDownloadingShort: "正在下载 FreeView {version}…"
+updateReady: "新版本 {version} 已下载，关闭 FreeView 后自动安装"
+updateReadyPrompt: "新版本 {version} 已下载，现在安装吗？安装时 FreeView 会关闭，装好后自动重新打开"
+updateInstalling: "正在启动 FreeView {version} 安装程序…"
 updateUpToDateTitle: 已是最新版本
 updateUpToDateMessage: "FreeView {version} 是目前最新的版本"
 updateFailedTitle: 更新失败

@@ -63,6 +63,70 @@
       "reason": "README preview of the bottom filmstrip with PSD thumbnails",
       "bytes": 1026919,
       "sha256": "0d008995977aabb83da97a985e49edfb83234f8eb9c87ad226a6941d7658cda0"
+    },
+    {
+      "path": "cmd/freeview/fonts/GoogleSansCode-Digits-Regular.ttf",
+      "source": "Digit subset (U+0030-U+0039) of Google Sans Code Proportional Regular, prepared by tools/prepare_fonts.py with private family metadata and aligned OS/2 and STAT weight 400",
+      "license": "SIL-OFL-1.1",
+      "reason": "Bundled process-private default UI digit font (Regular 400)",
+      "bytes": 5036,
+      "sha256": "d96553da1817f2fad71ba0c5b598aea39f3cad1e51a3360b131c56f1c1d552e1"
+    },
+    {
+      "path": "cmd/freeview/fonts/GoogleSansCode-Digits-Medium.ttf",
+      "source": "Digit subset (U+0030-U+0039) of Google Sans Code Proportional Medium, prepared by tools/prepare_fonts.py with private family metadata and aligned OS/2 and STAT weight 500",
+      "license": "SIL-OFL-1.1",
+      "reason": "Bundled process-private default UI digit font (Medium 500)",
+      "bytes": 5036,
+      "sha256": "3e17a0781470a536003033a51f83b666fb123f7f432b188bd8af3d0f02931041"
+    },
+    {
+      "path": "cmd/freeview/fonts/GoogleSansCode-Digits-SemiBold.ttf",
+      "source": "Digit subset (U+0030-U+0039) of Google Sans Code Proportional SemiBold, prepared by tools/prepare_fonts.py with private family metadata and aligned OS/2 and STAT weight 600",
+      "license": "SIL-OFL-1.1",
+      "reason": "Bundled process-private default UI digit font (SemiBold 600)",
+      "bytes": 5056,
+      "sha256": "c8f2c1924e13adf32977993506e189c0d2249d2ef294e832bf34fa6246a16227"
+    },
+    {
+      "path": "cmd/freeview/fonts/GoogleSansCode-Digits-Bold.ttf",
+      "source": "Digit subset (U+0030-U+0039) of Google Sans Code Proportional Bold, prepared by tools/prepare_fonts.py with private family metadata and aligned OS/2 and STAT weight 700",
+      "license": "SIL-OFL-1.1",
+      "reason": "Bundled process-private default UI digit font (Bold 700)",
+      "bytes": 5024,
+      "sha256": "e43350c80be87e7731e2dfa2f53ecfb42fca3361cedf95038ad4427b553b1b1c"
+    },
+    {
+      "path": "cmd/freeview/fonts/GoogleSans-Latin-Regular.ttf",
+      "source": "Latin and UI symbol subset (excluding U+0030-U+0039) of Google Sans Regular, prepared by tools/prepare_fonts.py with private family metadata and aligned OS/2 and STAT weight 400",
+      "license": "SIL-OFL-1.1",
+      "reason": "Bundled process-private default UI Latin font (Regular 400)",
+      "bytes": 74988,
+      "sha256": "6dc4a74a8e7cfb0cc0fc42a105436cea88ca916d559aebcb93e0e811095b9460"
+    },
+    {
+      "path": "cmd/freeview/fonts/GoogleSans-Latin-Medium.ttf",
+      "source": "Latin and UI symbol subset (excluding U+0030-U+0039) of Google Sans Medium, prepared by tools/prepare_fonts.py with private family metadata and aligned OS/2 and STAT weight 500",
+      "license": "SIL-OFL-1.1",
+      "reason": "Bundled process-private default UI Latin font (Medium 500)",
+      "bytes": 75144,
+      "sha256": "2039c84677be77c5732637c256af06e20fd15c65f3fa8f752dc94b0369f48985"
+    },
+    {
+      "path": "cmd/freeview/fonts/GoogleSans-Latin-SemiBold.ttf",
+      "source": "Latin and UI symbol subset (excluding U+0030-U+0039) of Google Sans SemiBold, prepared by tools/prepare_fonts.py with private family metadata and repaired OS/2 and STAT weight 600",
+      "license": "SIL-OFL-1.1",
+      "reason": "Bundled process-private default UI Latin font (SemiBold 600)",
+      "bytes": 75088,
+      "sha256": "86295fddf871eb329d577340b375febcfe03540028bfa0382d5029aa19b9faae"
+    },
+    {
+      "path": "cmd/freeview/fonts/GoogleSans-Latin-Bold.ttf",
+      "source": "Latin and UI symbol subset (excluding U+0030-U+0039) of Google Sans Bold, prepared by tools/prepare_fonts.py with private family metadata and aligned OS/2 and STAT weight 700",
+      "license": "SIL-OFL-1.1",
+      "reason": "Bundled process-private default UI Latin font (Bold 700)",
+      "bytes": 74936,
+      "sha256": "c518caec3e476cfca231fea7b7b85cd8949bd8c080038eb752dafab3aac23540"
     }
   ]
 }

@@ -1,0 +1,138 @@
+{
+  "embeddedDir": "cmd/freeview/fonts",
+  "cjkOutputDir": ".local/fonts/noto-sans-sc",
+  "fonts": [
+    {
+      "role": "digits",
+      "family": "FreeView Digits",
+      "postscript": "FreeViewDigits",
+      "source": "Google_Sans_Code/static/GoogleSansCode_Proportional-Regular.ttf",
+      "output": "GoogleSansCode-Digits-Regular.ttf",
+      "weight": 400,
+      "style": "Regular",
+      "sourceBytes": 99556,
+      "sourceSha256": "a6f957efc4fedf08a002a91cc832325917aff40282c1f19939e076bc77ce92a9"
+    },
+    {
+      "role": "digits",
+      "family": "FreeView Digits",
+      "postscript": "FreeViewDigits",
+      "source": "Google_Sans_Code/static/GoogleSansCode_Proportional-Medium.ttf",
+      "output": "GoogleSansCode-Digits-Medium.ttf",
+      "weight": 500,
+      "style": "Medium",
+      "sourceBytes": 99500,
+      "sourceSha256": "42ed1625fc573a44aac68710a7cf425cea09d56813ec2403faafed7ce06f373a"
+    },
+    {
+      "role": "digits",
+      "family": "FreeView Digits",
+      "postscript": "FreeViewDigits",
+      "source": "Google_Sans_Code/static/GoogleSansCode_Proportional-SemiBold.ttf",
+      "output": "GoogleSansCode-Digits-SemiBold.ttf",
+      "weight": 600,
+      "style": "SemiBold",
+      "sourceBytes": 99872,
+      "sourceSha256": "516e0f8a9a886c773f7b300763bd1f28aef18b074b0fd46e251bfc7661324544"
+    },
+    {
+      "role": "digits",
+      "family": "FreeView Digits",
+      "postscript": "FreeViewDigits",
+      "source": "Google_Sans_Code/static/GoogleSansCode_Proportional-Bold.ttf",
+      "output": "GoogleSansCode-Digits-Bold.ttf",
+      "weight": 700,
+      "style": "Bold",
+      "sourceBytes": 100104,
+      "sourceSha256": "fbd8dfd547b85571278ba824ce6dbefe318bba78d91aca8f81b02b8d4949b4c4"
+    },
+    {
+      "role": "latin",
+      "family": "FreeView Sans",
+      "postscript": "FreeViewSans",
+      "source": "Google_Sans/static/GoogleSans-Regular.ttf",
+      "output": "GoogleSans-Latin-Regular.ttf",
+      "weight": 400,
+      "style": "Regular",
+      "sourceBytes": 2110372,
+      "sourceSha256": "fd018e042be1bf3da7756a7312cdde4961dd0a031dcdd60e4e61dc404bf1cd4c"
+    },
+    {
+      "role": "latin",
+      "family": "FreeView Sans",
+      "postscript": "FreeViewSans",
+      "source": "Google_Sans/static/GoogleSans-Medium.ttf",
+      "output": "GoogleSans-Latin-Medium.ttf",
+      "weight": 500,
+      "style": "Medium",
+      "sourceBytes": 2113896,
+      "sourceSha256": "98759b03cf024f37b21f35ff63127464f8a07afdf4f29b245c1c598e743a75db"
+    },
+    {
+      "role": "latin",
+      "family": "FreeView Sans",
+      "postscript": "FreeViewSans",
+      "source": "Google_Sans/static/GoogleSans-SemiBold.ttf",
+      "output": "GoogleSans-Latin-SemiBold.ttf",
+      "weight": 600,
+      "style": "SemiBold",
+      "sourceBytes": 2114044,
+      "sourceSha256": "e7fc0ba277a7abe870aedebc4ed6aff9b2adc0a88fdf907c41ac88cb0e2eb55c"
+    },
+    {
+      "role": "latin",
+      "family": "FreeView Sans",
+      "postscript": "FreeViewSans",
+      "source": "Google_Sans/static/GoogleSans-Bold.ttf",
+      "output": "GoogleSans-Latin-Bold.ttf",
+      "weight": 700,
+      "style": "Bold",
+      "sourceBytes": 2113240,
+      "sourceSha256": "8161fd5e7991fe50cc9ef0850e6c2684486e562f51555efdc67617978f339641"
+    },
+    {
+      "role": "cjk",
+      "family": "FreeView CJK",
+      "postscript": "FreeViewCJK",
+      "source": "Noto_Sans_SC/static/NotoSansSC-Regular.ttf",
+      "output": "NotoSansSC-GB2312-Regular.ttf",
+      "weight": 400,
+      "style": "Regular",
+      "sourceBytes": 10559284,
+      "sourceSha256": "d45f67f0a7c0ca3f256950777ce6a61cc7ce5f9696d02900cbbaac25f8aa7d16"
+    },
+    {
+      "role": "cjk",
+      "family": "FreeView CJK",
+      "postscript": "FreeViewCJK",
+      "source": "Noto_Sans_SC/static/NotoSansSC-Medium.ttf",
+      "output": "NotoSansSC-GB2312-Medium.ttf",
+      "weight": 500,
+      "style": "Medium",
+      "sourceBytes": 10552448,
+      "sourceSha256": "b30853d205f3ecdde938b1488c735ee15a2e870d31331b992fdc53971e23ec4a"
+    },
+    {
+      "role": "cjk",
+      "family": "FreeView CJK",
+      "postscript": "FreeViewCJK",
+      "source": "Noto_Sans_SC/static/NotoSansSC-SemiBold.ttf",
+      "output": "NotoSansSC-GB2312-SemiBold.ttf",
+      "weight": 600,
+      "style": "SemiBold",
+      "sourceBytes": 10548948,
+      "sourceSha256": "b5eb7510dff58e0626c72c0861d83a3ed2be1d03047cf90a623682b8667bc5ff"
+    },
+    {
+      "role": "cjk",
+      "family": "FreeView CJK",
+      "postscript": "FreeViewCJK",
+      "source": "Noto_Sans_SC/static/NotoSansSC-Bold.ttf",
+      "output": "NotoSansSC-GB2312-Bold.ttf",
+      "weight": 700,
+      "style": "Bold",
+      "sourceBytes": 10549020,
+      "sourceSha256": "9a38ae0ab28cd5a256f9ea8e00dedc688aac17f7915fcb000572990afa956b96"
+    }
+  ]
+}

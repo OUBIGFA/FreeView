@@ -118,7 +118,7 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 				drag.Set(current)
 			}
 		}}
-	return core.Scroll{TestID: "info-panel", Ref: panel, OnLayout: func(b core.Bounds) { height.Set(b.Size.Height) }, StyleFunc: func() core.Style {
+	return core.View{TestID: "info-panel", Ref: panel, OnLayout: func(b core.Bounds) { height.Set(b.Size.Height) }, StyleFunc: func() core.Style {
 		pos := drag.Get()
 		if pos.Anchor == "" {
 			pos = v.cfg.Get().InfoPosition
@@ -135,11 +135,11 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		// origin can make it alternate by one pixel and keep relaying out.
 		ratio := v.ratio()
 		panelY := core.Points(math.Round(float64(top+y*dy)*ratio) / ratio)
-		return core.Style{Position: core.Absolute, Left: core.Pt(left), Top: core.Pt(panelY),
-			Width: core.Pt(width), MaxHeight: core.Pt(maxHeight), CornerRadius: radiusPanel}
-	}, Children: []core.Node{core.View{TestID: "info", StyleFunc: func() core.Style {
+		return panelStyle().Merge(core.Style{Position: core.Absolute, Left: core.Pt(left), Top: core.Pt(panelY),
+			Width: core.Pt(width), MaxHeight: core.Pt(maxHeight), Padding: core.Symmetric(4, 0)})
+	}, Children: []core.Node{core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1)}, Children: []core.Node{core.View{TestID: "info", StyleFunc: func() core.Style {
 		space := pick[core.Points](v.compactPanels(), 8, 16)
-		return panelStyle().Merge(core.Style{Padding: core.All(space), Gap: space})
+		return core.Style{Padding: core.Symmetric(space-4, space), Gap: space}
 	}, Children: []core.Node{
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			compact := v.compactPanels()
@@ -218,7 +218,7 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 				return locales.CacheTotals(cx, strconv.Itoa(s.hits), strconv.Itoa(s.reads), strconv.Itoa(s.evictions))
 			}, textSmall, ui.Regular, colors.Muted)),
 		}},
-	}}}}
+	}}}}}}
 }
 
 func (v *viewer) imageLoadState(cx *core.Scope) string {
