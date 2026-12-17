@@ -36,20 +36,24 @@ func updateTestApp(t *testing.T, handler http.HandlerFunc) (*nsgotest.App, *view
 	t.Cleanup(server.Close)
 	previousClient, previousApp := updateClient, updateApp
 	previousLaunch, previousSilent := launchUpdate, launchSilentUpdate
+	previousQuit := quitForUpdate
 	previousOther, previousExe := otherInstancesRunning, updateExePath
 	updateClient = update.Client{API: server.URL, HTTP: server.Client()}
 	updateApp = func() core.AppInfo { return core.AppInfo{Version: "0.0.1"} }
 	launchUpdate = func(string) error { return nil }
 	launchSilentUpdate = func(string) error { return nil }
+	quitForUpdate = func(*core.Scope) {}
 	otherInstancesRunning = func(string) bool { return false }
 	updateExePath = func() (string, error) { return "FreeView.exe", nil }
 	t.Cleanup(func() {
 		cancelAutoUpdateDownload()
 		updateClient, updateApp = previousClient, previousApp
 		launchUpdate, launchSilentUpdate = previousLaunch, previousSilent
+		quitForUpdate = previousQuit
 		otherInstancesRunning, updateExePath = previousOther, previousExe
 		working.Store(false)
 		updateAutoEnabled.Store(false)
+		launchedForRestart.Store(false)
 	})
 	var v *viewer
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
@@ -154,6 +158,44 @@ func TestManualInstallDownloadsShowsStatusAndReportsLaunchErrors(t *testing.T) {
 		t.Fatalf("after failed launch, status = %+v, want staged preserved", v.updateStatus.Get())
 	}
 	app.Answer(0) // dismiss failure alert
+}
+
+func TestInstallStagedNowQuitsAfterDetachedLaunchAndSkipsExitInstall(t *testing.T) {
+	var launched, quitCalls, silentCalls atomic.Int32
+	app, v := updateTestApp(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/download/FreeView-99.0.0.exe" {
+			w.Write(testInstallerPayload)
+			return
+		}
+		newerRelease(w, r)
+	})
+	launchUpdate = func(path string) error {
+		launched.Add(1)
+		return nil
+	}
+	launchSilentUpdate = func(path string) error {
+		silentCalls.Add(1)
+		return nil
+	}
+	quitForUpdate = func(*core.Scope) {
+		quitCalls.Add(1)
+	}
+	app.Post(func() {
+		v.update(func(c *settings.Config) { c.AutoUpdate = true })
+		v.checkDaily()
+	})
+	app.WaitUntil(2*time.Second, func() bool { return v.updateStatus.Get().phase == updateStaged && !working.Load() })
+	app.Post(v.installStagedNow)
+	app.WaitUntil(2*time.Second, func() bool { return quitCalls.Load() == 1 && !working.Load() })
+	if launched.Load() != 1 {
+		t.Fatalf("launched = %d, want 1", launched.Load())
+	}
+	// Because immediate install already launched the detached installer,
+	// shutdown must not launch a second silent installer.
+	applyStagedUpdateOnExit()
+	if silentCalls.Load() != 0 {
+		t.Fatalf("applyStagedUpdateOnExit ran %d times after immediate install, want 0", silentCalls.Load())
+	}
 }
 
 func TestDisablingAutomaticUpdatesDiscardsPendingReply(t *testing.T) {

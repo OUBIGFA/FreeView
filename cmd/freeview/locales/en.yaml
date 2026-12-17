@@ -335,3 +335,33 @@ conversionUpdate: Update
 conversionHint: Adds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed apps
 conversionCompressTitle: Compress images when converting
 conversionCompressHint: Off by default, which keeps the original conversion; when on, files get smaller without falling below the original conversion's quality; JPG uses jpegli, WebP its highest effort and lossless coding for screenshots and other images with few colors, PNG a libimagequant palette for such images while photos keep full color, all optimized with oxipng; conversion is slower; selections of only PNG, JPG or WebP get a Compress entry that saves a new file, skipped when it is not smaller; requires image format conversion
+mode3DScene: 3D scene
+mode3DThumbnail: Embedded preview
+mode3DGallery: Asset gallery
+shade3DPBR: PBR
+shade3DMatCap: MatCap
+shade3DPolypaint: Polypaint
+shade3DPolyGroups: PolyGroups
+shade3DWire: Edge highlight
+shade3DAlbedo: BaseColor
+shade3DNormal: Normal
+shade3DRoughness: Roughness
+shade3DMetallic: Metallic
+shade3DHeight: Height
+shade3DAO: AO
+shade3DEmissive: Emissive
+panel3DControls: 3D Inspector
+panel3DResetCamera: Reset view
+panel3DLayers: Sculpt Layers
+panel3DTextureSets: Texture Sets / SubTools
+panel3DCameras: Scene cameras
+panel3DExternalRefs: External textures and links
+panel3DRefMissing: Missing
+panel3DRefOk: Found
+panel3DRefPacked: Packed
+panel3DNoThumb: This file has no embedded preview image
+panel3DNoGallery: No gallery items in this file
+panel3DStats: "{meshes} meshes · {verts} vertices · {tris} triangles"
+panel3DHint: Drag to orbit, Shift + drag to pan, Ctrl + wheel to zoom
+empty3DTitle: Drop an image, 3D file, folder or archive here
+pickImagesAnd3D: Images, 3D files and archives

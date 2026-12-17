@@ -33,7 +33,7 @@ func OtherInstancesRunning(exePath string) bool {
 	if exePath == "" {
 		return false
 	}
-	dir := filepath.Clean(filepath.Dir(exePath))
+	dir := canonicalDir(filepath.Dir(exePath))
 	selfPID := uint32(os.Getpid())
 	snapshot, _, _ := pCreateToolhelp32Snapshot.Call(2, 0)
 	if snapshot == 0 || snapshot == ^uintptr(0) {
@@ -52,8 +52,9 @@ func OtherInstancesRunning(exePath string) bool {
 				syscall.CloseHandle(syscall.Handle(handle))
 				if queried != 0 {
 					imagePath := syscall.UTF16ToString(buf[:size])
-					rel, err := filepath.Rel(dir, imagePath)
-					if err == nil && filepath.IsLocal(rel) && !strings.EqualFold(rel, "Uninstall.exe") {
+					imgDir := canonicalDir(filepath.Dir(imagePath))
+					rel, err := filepath.Rel(dir, filepath.Join(imgDir, filepath.Base(imagePath)))
+					if err == nil && filepath.IsLocal(rel) && !strings.EqualFold(rel, "Uninstall.exe") && !strings.HasPrefix(strings.ToLower(rel), "unins") {
 						return true
 					}
 				}
@@ -62,4 +63,12 @@ func OtherInstancesRunning(exePath string) bool {
 		ok, _, _ = pProcess32NextW.Call(snapshot, uintptr(unsafe.Pointer(&entry)))
 	}
 	return false
+}
+
+func canonicalDir(dir string) string {
+	cleaned := filepath.Clean(dir)
+	if resolved, err := filepath.EvalSymlinks(cleaned); err == nil && resolved != "" {
+		return filepath.Clean(resolved)
+	}
+	return cleaned
 }

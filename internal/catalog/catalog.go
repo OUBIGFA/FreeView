@@ -23,6 +23,7 @@ import (
 	"github.com/mholt/archives"
 
 	"github.com/OUBIGFA/FreeView/internal/picture"
+	"github.com/OUBIGFA/FreeView/internal/scene3d"
 )
 
 // imageExts are the formats FreeView shows. JPEG, PNG, GIF, WebP and SVG
@@ -41,12 +42,20 @@ func ImageExtensions() []string { return slices.Clone(imageExts) }
 // DesignExtensions are additional preview formats, listed only after opt-in.
 func DesignExtensions() []string { return []string{".ai", ".eps", ".pdf"} }
 
+// Model3DExtensions are the 3D asset formats FreeView previews natively by default.
+func Model3DExtensions() []string { return scene3d.Extensions() }
+
 // ArchiveExtensions returns the archive file extensions, with their dots.
 func ArchiveExtensions() []string { return slices.Clone(archiveExts) }
 
 // IsImage reports whether name has an image extension.
 func IsImage(name string) bool {
 	return slices.Contains(imageExts, strings.ToLower(filepath.Ext(name)))
+}
+
+// IsModel3D reports whether name has a supported 3D asset extension.
+func IsModel3D(name string) bool {
+	return scene3d.IsSupported(name)
 }
 
 // IsArchive reports whether name has an archive extension.
@@ -73,7 +82,7 @@ type Order struct {
 }
 
 func (o Order) accepts(name string) bool {
-	return IsImage(name) || o.DesignPreviews && slices.Contains(DesignExtensions(), strings.ToLower(filepath.Ext(name)))
+	return IsImage(name) || IsModel3D(name) || o.DesignPreviews && slices.Contains(DesignExtensions(), strings.ToLower(filepath.Ext(name)))
 }
 
 // Catalog is the images of one folder or archive.

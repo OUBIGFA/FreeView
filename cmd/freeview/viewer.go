@@ -154,6 +154,7 @@ type viewer struct {
 	cacheRevision *core.Signal[int]    // refresh visible neighbor and file-size fields on cache changes
 	loadingName   *core.Signal[string] // selected file while the previous picture stays on screen
 	extras        extras               // the features off the fast path (extras.go)
+	view3d        state3D              // interactive 3D viewport state (view3d.go)
 }
 
 func newViewer(cx *core.Scope) *viewer {
@@ -213,6 +214,7 @@ func newViewer(cx *core.Scope) *viewer {
 	v.menuOpen = core.NewSignal(cx, false)
 	v.menuAt = core.NewSignal(cx, core.Point{})
 	v.initExtras(cx)
+	v.init3D(cx)
 	cx.Effect(v.scheduleRaster)
 	v.dockReveal = overlayReveal(cx, v.dockVisible)
 	v.stripReveal = overlayReveal(cx, v.stripVisible)
@@ -462,6 +464,7 @@ func (v *viewer) render(cx *core.Scope) core.Node {
 				}
 				return core.Group(views)
 			}),
+			core.Show{When: func() bool { return v.activeScene3D() != nil }, Then: v.render3DLayer},
 			core.Show{When: v.hasDock, Then: v.lightboxDock},
 			core.Show{When: func() bool { return !v.extras.renaming.Get() && v.navShown() && !v.img.Get().src.Empty() }, Then: v.navigator},
 			core.Show{When: v.stripMounted, Then: v.filmstrip},
@@ -590,7 +593,7 @@ func (v *viewer) renderEmpty(cx *core.Scope) core.Node {
 				ui.Icon(solar.Gallery, 32, ui.Fixed(core.RGB(overlayTextColor))),
 				core.Text{Content: locales.AppName(cx), Role: core.RoleHeader, Style: core.Style{Color: core.RGB(overlayTextColor), FontSize: textHeading, FontWeight: ui.Semibold, LineHeight: 36}},
 			}},
-			core.Text{Content: locales.EmptyTitle(cx), Style: core.Style{Color: core.RGB(overlayMutedColor),
+			core.Text{Content: locales.Empty3DTitle(cx), Style: core.Style{Color: core.RGB(overlayMutedColor),
 				FontSize: textBody, LineHeight: 20, TextAlign: core.TextAlignCenter, MaxWidth: core.Pct(100)}},
 			// The empty page has one quiet action; settings remain in the menu.
 			ui.Button{Text: locales.OpenButton(cx), TestID: "open", OnPress: v.pick, Icon: solar.FolderOpen,

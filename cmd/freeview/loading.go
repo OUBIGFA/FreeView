@@ -17,6 +17,7 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/picture"
+	"github.com/OUBIGFA/FreeView/internal/scene3d"
 )
 
 // open shows target: an image in its folder, a folder or an archive.
@@ -220,9 +221,9 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 			v.warm()
 		})
 	}
-	if design && designpreview.Supports(item.Name) {
-		// New document renders share the two low-priority enhancement workers;
-		// existing ordinary-image reads never wait for their process startup.
+	if (design && designpreview.Supports(item.Name)) || catalog.IsModel3D(item.Name) {
+		// New document and 3D renders share the two low-priority enhancement workers;
+		// existing ordinary-image reads never wait for their parsing.
 		background(ctx, load)
 	} else {
 		go load()
@@ -237,6 +238,28 @@ func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catal
 	data, err := cat.Read(item)
 	if err != nil {
 		return picture.Picture{}, err
+	}
+	if catalog.IsModel3D(item.Name) {
+		pathHint := item.Name
+		if cat != nil && cat.Archive == "" && item.Path != "" {
+			pathHint = item.Path
+		}
+		sc, err := scene3d.Parse(data, pathHint)
+		if err != nil {
+			return picture.Picture{}, err
+		}
+		thumb := sc.Thumbnail
+		if thumb == nil {
+			thumb = scene3d.DefaultClayMatCap()
+		}
+		return picture.Picture{
+			Pixels:      thumb,
+			Scene3D:     sc,
+			Width:       thumb.Bounds().Dx(),
+			Height:      thumb.Bounds().Dy(),
+			Format:      strings.ToLower(sc.Format),
+			Orientation: 1,
+		}, nil
 	}
 	// PSD/PSB retain full-image decoding; the upstream preview is a
 	// fallback, so opting in cannot replace a good original with a thumbnail.
@@ -649,6 +672,11 @@ func (v *viewer) commit(s shown, k int) {
 		v.fit.Set(v.cfg.Get().Fit)
 		v.scale.Set(1)
 		v.commitExtras(s)
+		if s.err == nil {
+			v.commit3D(s.pic.Scene3D)
+		} else {
+			v.commit3D(nil)
+		}
 	})
 	// Animations hand pixels to nsgo, never encoded playback sources. Leaving
 	// cancels the sole application timer while cached frames remain reusable.

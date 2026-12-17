@@ -260,3 +260,18 @@ func TestWindowsProxyParsingAndBypass(t *testing.T) {
 		t.Fatal("api.github.com should not match bypass")
 	}
 }
+
+func TestInstallerArgsIncludeSilentCloseAndDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "FreeView")
+	args := InstallerArgs(dir, true)
+	joined := strings.Join(args, " ")
+	for _, want := range []string{"/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS", "/RELAUNCH", "/DIR=" + dir} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("InstallerArgs(relaunch=true) = %q, missing %q", joined, want)
+		}
+	}
+	silent := strings.Join(InstallerArgs("", false), " ")
+	if strings.Contains(silent, "/RELAUNCH") || strings.Contains(silent, "/RESTARTAPPLICATIONS") {
+		t.Fatalf("InstallerArgs(relaunch=false) unexpectedly requested relaunch: %q", silent)
+	}
+}

@@ -27,6 +27,7 @@ import (
 	"github.com/rwcarlsen/goexif/exif"
 
 	"github.com/OUBIGFA/FreeView/internal/livephoto"
+	"github.com/OUBIGFA/FreeView/internal/scene3d"
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
@@ -38,6 +39,7 @@ type Picture struct {
 	name    string // decoder hint for formats without a unique signature
 	codec   Codec  // explicit Windows container, including RAW
 	Preview bool   // design-file preview pixels, not the original document dimensions
+	Scene3D *scene3d.Scene
 	Data    []byte
 	Pixels  *image.RGBA
 	// Width and Height are the stored pixel size, before Orientation.

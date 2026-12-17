@@ -42,12 +42,17 @@ var (
 	updateApp             = core.App // build identity, replaceable in HTTP integration tests
 	launchUpdate          = update.Launch
 	launchSilentUpdate    = update.LaunchSilent
+	quitForUpdate         = func(cx *core.Scope) { cx.Quit() }
 	otherInstancesRunning = update.OtherInstancesRunning
 	updateExePath         = os.Executable
 	// working is set from the start of a check until its answer is dealt
 	// with, and through a download, so only one runs at a time.
 	working           atomic.Bool
 	updateAutoEnabled atomic.Bool
+	// launchedForRestart suppresses applyStagedUpdateOnExit when the user
+	// explicitly triggered an immediate relaunch install, preventing two
+	// concurrent installers on shutdown.
+	launchedForRestart atomic.Bool
 
 	autoDownloadMu     sync.Mutex
 	autoDownloadCancel context.CancelFunc
@@ -111,7 +116,7 @@ func (v *viewer) loadStagedUpdate() {
 // applyStagedUpdateOnExit starts a verified staged installer silently after
 // the last FreeView window closes, so the update takes effect on next launch.
 func applyStagedUpdateOnExit() {
-	if !canUpdate() || !updateAutoEnabled.Load() {
+	if launchedForRestart.Load() || !canUpdate() || !updateAutoEnabled.Load() {
 		return
 	}
 	dir, _ := updateDir()
@@ -241,8 +246,9 @@ func (v *viewer) offerUpdate(rel update.Release) {
 	})
 }
 
-// installStagedNow runs an already-verified staged installer immediately with
-// relaunch so the user does not have to wait until closing FreeView.
+// installStagedNow launches an already-verified staged installer detached and
+// immediately quits FreeView so Windows releases FreeView.exe before the
+// installer writes the new version and relaunches it.
 func (v *viewer) installStagedNow() {
 	st := v.updateStatus.Get()
 	if st.phase != updateStaged || st.path == "" {
@@ -257,11 +263,14 @@ func (v *viewer) installStagedNow() {
 		err := launchUpdate(st.path)
 		cx.Post(func() {
 			working.Store(false)
-			v.updateStatus.Set(st)
 			if err != nil {
+				v.updateStatus.Set(st)
 				log.Printf("update: %v", err)
 				v.updateFailed(err)
+				return
 			}
+			launchedForRestart.Store(true)
+			quitForUpdate(cx)
 		})
 	}()
 }
@@ -326,11 +335,14 @@ func (v *viewer) downloadUpdate(rel update.Release, manual bool) {
 		err = launchUpdate(staged.Path)
 		cx.Post(func() {
 			working.Store(false)
-			v.updateStatus.Set(updateStatus{phase: updateStaged, version: staged.Version, path: staged.Path})
 			if err != nil {
+				v.updateStatus.Set(updateStatus{phase: updateStaged, version: staged.Version, path: staged.Path})
 				log.Printf("update: %v", err)
 				v.updateFailed(err)
+				return
 			}
+			launchedForRestart.Store(true)
+			quitForUpdate(cx)
 		})
 	}()
 }

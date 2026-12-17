@@ -44,10 +44,22 @@ func (v *viewer) run(action settings.Action, anchor *core.Point) {
 			v.show(len(v.cat.Items) - 1)
 		}
 	case settings.ZoomIn:
+		if v.in3DSceneMode() {
+			v.zoom3D(true)
+			return
+		}
 		v.zoomTo(v.currentScale()*step, at)
 	case settings.ZoomOut:
+		if v.in3DSceneMode() {
+			v.zoom3D(false)
+			return
+		}
 		v.zoomTo(v.currentScale()/step, at)
 	case settings.ZoomFit:
+		if v.in3DSceneMode() {
+			v.reset3DCamera()
+			return
+		}
 		mode := v.cfg.Get().Fit
 		if mode == settings.FitOriginal {
 			mode = settings.FitShrink

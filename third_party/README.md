@@ -11,7 +11,11 @@ FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。G
 | [JPEGView](https://github.com/sylikc/jpegview) | 后台准备显示结果、按目标尺寸缓存及复用请求的行为参考；没有复制或翻译 C++ 源码，没有引入其 libjpeg-turbo 二进制 | `efd55a1a0b922bd7274c1d44717dac4104bb0fa3`；`src/JPEGView/JPEGProvider.cpp`、`ImageLoadThread.cpp` | GPL-2.0-or-later，见上游 LICENSE.txt |
 | [QuickView](https://github.com/justnullname/QuickView) | 解码结果缓存、浏览方向预读、数量与字节预算的行为参考；没有复制或翻译 C++ 源码，没有引入其库或二进制 | v6.59.2.1，`400c1965da957fadc7bb367df8a6749ba1c6cd5c`；`QuickView/ImageEngine.h`、`QuickView/ImageEngine.cpp`、`QuickView/ImageLoader.cpp` | GPL-3.0，见上游 LICENSE |
 | [Pillow](https://github.com/python-pillow/Pillow) | 开发时生成图标；不随应用分发 | [固定依赖文件](../tools/requirements-icons.txt) | MIT-CMU |
-| [NSIS](https://nsis.sourceforge.io) 3.13 | 旧版安装器使用；nsgo v0.3.4 后由 Go 构建原生安装器，不再需要 NSIS | SourceForge `nsis-3.13.zip`，SHA-1 `db14f8af2ea346b786c6ae19343f61aaf5e09b8e` | zlib/libpng 等，见其 COPYING |
+| [NSIS](https://nsis.sourceforge.io) 3.13 | 旧版安装器使用；已不再使用 | SourceForge `nsis-3.13.zip`，SHA-1 `db14f8af2ea346b786c6ae19343f61aaf5e09b8e` | zlib/libpng 等，见其 COPYING |
+| [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7.4 | Windows 安装器构建与静默覆盖升级（含 Restart Manager、目录联接兼容与中文语言包 `ChineseSimplified.isl`）；开发时按固定 SHA-256 便携提取到 `.local/inno-setup/` | GitHub `jrsoftware/issrc` `is-6_7_4`，`innosetup-6.7.4.exe` SHA-256 `a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c`；`ChineseSimplified.isl` SHA-256 `7d544b9bb1d142cfa11f2e5d3cc8abe2e55f8e066c5124e3772675aa236e1278` | Inno Setup License（修改版 BSD/zlib 风格，Copyright (C) 1997-2026 Jordan Russell） |
+| [Blender](https://github.com/blender/blender) | `.blend` 12/17 字节头、`SmallBHead8`/`LargeBHead8`、SDNA 与 `TEST` 缩略图格式规范参考；未复制源码 | `BLO_core_blend_header.hh`、`BLO_core_bhead.hh`、`blendthumb_extract.cc` | GPL-2.0-or-later |
+| [SubCraft](https://github.com/Aalzard/subcraft)、[spp-to-pawpaint](https://github.com/zayphir/spp-to-pawpaint)、[spp-zu-tcraft](https://github.com/LucyWolf/spp-zu-tcraft) | Substance Painter `.spp` HDF5 内 `paint/scene.assbin`、`paint/document.bin`（HBO v0/v1）、QVariantMap+LZ4 `texture-cache` 与 UDIM 哈希键规范参考；纯 Go 独立实现 | 开源仓库说明与格式文档 | MIT |
+| [zbrformat](https://github.com/JensRestemeier/zbrformat)、[OxyBrush](https://github.com/crisprintsstuff/OxyBrush) | ZBrush ZFile 块头（`0x00018003`/`0x00008803`）、平面 PackBits RLE 缩略图与 zlib 容器结构参考；纯 Go 独立实现 | 开源仓库说明与格式文档 | MIT / Apache-2.0 |
 | [Solar Icons](https://github.com/saoudi-h/solar-icons)（Linear） | 界面图标：右键菜单、设置分类、搜索框和控件箭头；复制到 `assets/icons/solar/`，内容不改 | `ab241e1bf578dcfe45b0197aee59bd9a08b5fe68`（[来源与文件登记](../assets/icons/solar/README.md)） | 代码 MIT（Copyright (c) 2024 Hakim Saoudi）；图标 CC BY 4.0，作者 480 Design |
 | [Google Sans](https://fonts.google.com/specimen/Google+Sans)、[Google Sans Code](https://github.com/googlefonts/googlesans-code)、[Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) | 应用进程私有默认界面字体（数字、英文、中文按字符范围子集化并对齐 `OS/2.usWeightClass` 与 `STAT.wght` 静态字重 400/500/600/700，不安装到系统） | 清单与源校验见 [third_party/fonts/manifest.json](fonts/manifest.json)，二进制登记见 [references/repository-exceptions.json](../references/repository-exceptions.json) | SIL Open Font License 1.1（[正文](licenses/fonts-OFL-1.1.txt)） |
 | FreeView logo | 品牌源图 | [精确二进制登记](../references/repository-exceptions.json) | GPL-3.0-only；不另行授予商标权 |
@@ -34,6 +38,8 @@ nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因�
 | github.com/gen2brain/jpegxl | v0.6.0 | MIT；内嵌 libjxl v0.11.2（BSD-3-Clause 及专利授权）和 Highway（Apache-2.0 或 BSD-3-Clause）（[正文](licenses/jpegxl-wasm-notices.txt)） | Windows 缺少 JPEG XL 扩展时解码 JPEG XL |
 | github.com/tetratelabs/wazero | v1.12.0 | Apache-2.0 | 运行上面两个 WebAssembly 解码器 |
 | github.com/Masterminds/semver/v3 | v3.5.0 | MIT | 比较版本号，检查更新 |
+| github.com/creativeprojects/go-selfupdate | v1.7.2 | MIT（含 Apache-2.0 `update/LICENSE`） | GitHub Release 更新检测与版本筛选 |
+| github.com/scigolib/hdf5 | v0.16.0 | MIT | 纯 Go 读取 Substance 3D Painter HDF5 容器 |
 | github.com/rwcarlsen/goexif | v0.0.0-20190401172101-9e8deecbddbd | BSD-2-Clause | 读取 EXIF 方向和信息面板的拍摄参数 |
 | github.com/oov/psd | v0.0.0-20260818185439-a5d50ec0acac | MIT | PSD/PSB 合成图 |
 | github.com/xfmoulet/qoi | v0.2.0 | MIT | QOI |

@@ -19,7 +19,7 @@ import (
 // overlay shows it.
 func (v *viewer) wantDetails() {
 	e := &v.extras
-	if !v.info.Get() || v.img.Get().src.Empty() || e.metaSeq == e.seq {
+	if !v.info.Get() || v.img.Get().src.Empty() || v.img.Get().pic.Scene3D != nil || e.metaSeq == e.seq {
 		return
 	}
 	e.metaSeq = e.seq
@@ -64,13 +64,18 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 	}
 	facts := ui.Textf(func() string {
 		pic := v.img.Get().pic
+		if sc := pic.Scene3D; sc != nil {
+			return v.positionText() + "   " + locales.Panel3DStats(cx, strconv.Itoa(sc.Stats.MeshCount), strconv.Itoa(sc.Stats.VertexCount), strconv.Itoa(sc.Stats.TriangleCount))
+		}
 		return v.positionText() + "   " + strconv.Itoa(pic.Width) + " × " + strconv.Itoa(pic.Height) + "   " + v.zoomText()
 	}, textBody, ui.Regular, colors.Text)
 	facts.TestID = "info-facts"
 	format := ui.Textf(func() string {
 		shown := v.img.Get()
 		label := strings.ToUpper(shown.pic.Format) + "  ·  " + formatBytes(shown.item.Size)
-		if shown.pic.Preview {
+		if sc := shown.pic.Scene3D; sc != nil && sc.Version != "" {
+			label = sc.Version + "  ·  " + formatBytes(shown.item.Size)
+		} else if shown.pic.Preview {
 			label += "  ·  " + locales.DesignPreviewLabel(cx)
 		}
 		return label

@@ -1,11 +1,10 @@
-// Package update finds a newer FreeView on GitHub, downloads its installer
-// and starts it. The release holds the installer alone: its version is the
-// release's tag, and the SHA-256 the download is checked against is the one
-// GitHub states for the asset in its release API.
+// Package update checks GitHub Releases for a newer FreeView via
+// github.com/creativeprojects/go-selfupdate, downloads and verifies the
+// Inno Setup installer, and launches it cleanly without holding the target
+// binary lock.
 package update
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -24,6 +23,7 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver/v3"
+	selfupdate "github.com/creativeprojects/go-selfupdate"
 )
 
 // Repository is the GitHub repository whose releases carry the installers.
@@ -32,7 +32,7 @@ const Repository = "OUBIGFA/FreeView"
 // Interval is how long a background check leaves between its checks.
 const Interval = 24 * time.Hour
 
-// Release is a newer version and its installer.
+// Release is a newer version and its verified installer asset.
 type Release struct {
 	Version string
 	Notes   string
@@ -65,10 +65,17 @@ func (c Client) api() string {
 	return "https://api.github.com"
 }
 
-type githubRelease struct {
-	Tag    string `json:"tag_name"`
-	Body   string `json:"body"`
-	Assets []struct {
+type githubReleaseJSON struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	Tag        string `json:"tag_name"`
+	HTMLURL    string `json:"html_url"`
+	Body       string `json:"body"`
+	Draft      bool   `json:"draft"`
+	Prerelease bool   `json:"prerelease"`
+	Published  string `json:"published_at"`
+	Assets     []struct {
+		ID     int64  `json:"id"`
 		Name   string `json:"name"`
 		URL    string `json:"browser_download_url"`
 		Digest string `json:"digest"`
@@ -76,52 +83,187 @@ type githubRelease struct {
 	} `json:"assets"`
 }
 
-// Latest reads the latest release, which GitHub keeps free of drafts and
-// pre-releases. It reports false when that is not newer than current or has
-// no installer named FreeView-<version>.exe with a SHA-256 digest.
-func (c Client) Latest(ctx context.Context, current string) (Release, bool, error) {
-	have, err := semver.NewVersion(current)
+// githubSource adapts FreeView's system-proxy HTTP client and GitHub's
+// /releases/latest digest field to creativeprojects/go-selfupdate's Source
+// interface so version selection, filtering, and tag validation come from
+// go-selfupdate while preserving system proxy support and SHA-256 digests.
+type githubSource struct {
+	client  *http.Client
+	apiBase string
+
+	mu      sync.Mutex
+	digests map[int64]string
+	sizes   map[int64]int64
+}
+
+type sourceRelease struct {
+	id         int64
+	tag        string
+	name       string
+	url        string
+	notes      string
+	draft      bool
+	prerelease bool
+	published  time.Time
+	assets     []selfupdate.SourceAsset
+}
+
+func (r *sourceRelease) GetID() int64                       { return r.id }
+func (r *sourceRelease) GetTagName() string                 { return r.tag }
+func (r *sourceRelease) GetDraft() bool                     { return r.draft }
+func (r *sourceRelease) GetPrerelease() bool                { return r.prerelease }
+func (r *sourceRelease) GetPublishedAt() time.Time          { return r.published }
+func (r *sourceRelease) GetReleaseNotes() string            { return r.notes }
+func (r *sourceRelease) GetName() string                    { return r.name }
+func (r *sourceRelease) GetURL() string                     { return r.url }
+func (r *sourceRelease) GetAssets() []selfupdate.SourceAsset { return r.assets }
+
+type sourceAsset struct {
+	id   int64
+	name string
+	size int
+	url  string
+}
+
+func (a *sourceAsset) GetID() int64                 { return a.id }
+func (a *sourceAsset) GetName() string              { return a.name }
+func (a *sourceAsset) GetSize() int                 { return a.size }
+func (a *sourceAsset) GetBrowserDownloadURL() string { return a.url }
+
+func (s *githubSource) ListReleases(ctx context.Context, repository selfupdate.Repository) ([]selfupdate.SourceRelease, error) {
+	owner, repo, err := repository.GetSlug()
 	if err != nil {
-		return Release{}, false, fmt.Errorf("version %q: %w", current, err)
+		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.api()+"/repos/"+Repository+"/releases/latest", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.apiBase+"/repos/"+owner+"/"+repo+"/releases/latest", nil)
 	if err != nil {
-		return Release{}, false, err
+		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "FreeView-Updater")
-	resp, err := c.client().Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
-		return Release{}, false, err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return Release{}, false, fmt.Errorf("GitHub answered %s", resp.Status)
+		return nil, fmt.Errorf("GitHub answered %s", resp.Status)
 	}
-	var rel githubRelease
-	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
-		return Release{}, false, err
+	var raw githubReleaseJSON
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, err
 	}
-	tag, hasPrefix := strings.CutPrefix(rel.Tag, "v")
+	// Require strict vX.Y.Z tags with no prerelease or build metadata.
+	tagNoV, hasPrefix := strings.CutPrefix(raw.Tag, "v")
 	if !hasPrefix {
-		return Release{}, false, nil
+		return nil, nil
 	}
-	version, err := semver.StrictNewVersion(tag)
-	if err != nil || version.Prerelease() != "" || version.Metadata() != "" {
-		return Release{}, false, nil
+	ver, err := semver.StrictNewVersion(tagNoV)
+	if err != nil || ver.Prerelease() != "" || ver.Metadata() != "" {
+		return nil, nil
 	}
-	if !version.GreaterThan(have) {
-		return Release{}, false, nil
+	wantName := "FreeView-" + ver.String() + ".exe"
+	published, _ := time.Parse(time.RFC3339, raw.Published)
+	var assets []selfupdate.SourceAsset
+	s.mu.Lock()
+	if s.digests == nil {
+		s.digests = map[int64]string{}
+		s.sizes = map[int64]int64{}
 	}
-	name := "FreeView-" + version.String() + ".exe"
-	for _, a := range rel.Assets {
+	for i, a := range raw.Assets {
 		digest, ok := strings.CutPrefix(a.Digest, "sha256:")
 		decoded, digestErr := hex.DecodeString(digest)
-		if a.Name == name && ok && digestErr == nil && len(decoded) == sha256.Size && a.Size > 0 {
-			return Release{Version: version.String(), Notes: rel.Body, URL: a.URL, SHA256: digest, Size: a.Size}, true, nil
+		if a.Name != wantName || !ok || digestErr != nil || len(decoded) != sha256.Size || a.Size <= 0 {
+			continue
 		}
+		id := a.ID
+		if id == 0 {
+			id = int64(i + 1)
+		}
+		s.digests[id] = strings.ToLower(digest)
+		s.sizes[id] = a.Size
+		assets = append(assets, &sourceAsset{
+			id:   id,
+			name: a.Name,
+			size: int(min(a.Size, int64(math.MaxInt))),
+			url:  a.URL,
+		})
 	}
-	return Release{}, false, nil
+	s.mu.Unlock()
+	if len(assets) == 0 {
+		return nil, nil
+	}
+	return []selfupdate.SourceRelease{&sourceRelease{
+		id:         raw.ID,
+		tag:        raw.Tag,
+		name:       raw.Name,
+		url:        raw.HTMLURL,
+		notes:      raw.Body,
+		draft:      raw.Draft,
+		prerelease: raw.Prerelease,
+		published:  published,
+		assets:     assets,
+	}}, nil
+}
+
+func (s *githubSource) DownloadReleaseAsset(ctx context.Context, rel *selfupdate.Release, assetID int64) (io.ReadCloser, error) {
+	if rel == nil || rel.AssetURL == "" {
+		return nil, selfupdate.ErrInvalidRelease
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rel.AssetURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "FreeView-Updater")
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		return nil, fmt.Errorf("GitHub answered %s", resp.Status)
+	}
+	return resp.Body, nil
+}
+
+// Latest uses creativeprojects/go-selfupdate to detect the newest stable
+// FreeView release whose FreeView-<version>.exe asset carries a valid SHA-256
+// digest from GitHub.
+func (c Client) Latest(ctx context.Context, current string) (Release, bool, error) {
+	if _, err := semver.NewVersion(current); err != nil {
+		return Release{}, false, fmt.Errorf("version %q: %w", current, err)
+	}
+	src := &githubSource{client: c.client(), apiBase: c.api()}
+	updater, err := selfupdate.NewUpdater(selfupdate.Config{
+		Source:  src,
+		OS:      "windows",
+		Arch:    "amd64",
+		Filters: []string{`^freeview-[0-9]+\.[0-9]+\.[0-9]+\.exe$`},
+	})
+	if err != nil {
+		return Release{}, false, err
+	}
+	latest, found, err := updater.DetectLatest(ctx, selfupdate.ParseSlug(Repository))
+	if err != nil || !found || latest == nil {
+		return Release{}, false, err
+	}
+	if latest.LessOrEqual(current) {
+		return Release{}, false, nil
+	}
+	src.mu.Lock()
+	digest := src.digests[latest.AssetID]
+	size := src.sizes[latest.AssetID]
+	src.mu.Unlock()
+	if digest == "" || size <= 0 {
+		return Release{}, false, nil
+	}
+	return Release{
+		Version: latest.Version(),
+		Notes:   latest.ReleaseNotes,
+		URL:     latest.AssetURL,
+		SHA256:  digest,
+		Size:    size,
+	}, true, nil
 }
 
 // Download saves and verifies a private temporary file before replacing
@@ -328,29 +470,55 @@ func cleanupStaleTemps(dir string, now time.Time) {
 	}
 }
 
-// Launch starts the installer silently. It quits the running FreeView,
-// installs the new version and opens it again.
-func Launch(path string) error {
-	cmd := exec.Command(path, "/S", "/RELAUNCH")
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Start(); err != nil {
-		return err
+// InstallerArgs builds the silent Inno Setup command line for an in-place
+// upgrade. Inno Setup's /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS
+// /FORCECLOSEAPPLICATIONS handles running instances (including through Windows
+// directory junctions via Restart Manager) and /DIR pins the exact install root.
+// Legacy /S /RELAUNCH is also accepted by our Inno Setup script for older
+// FreeView versions upgrading directly to an Inno Setup release.
+func InstallerArgs(installDir string, relaunch bool) []string {
+	args := []string{
+		"/VERYSILENT",
+		"/SUPPRESSMSGBOXES",
+		"/NORESTART",
+		"/CLOSEAPPLICATIONS",
+		"/FORCECLOSEAPPLICATIONS",
 	}
-	if err := cmd.Wait(); err != nil {
-		if msg := strings.TrimSpace(stderr.String()); msg != "" {
-			return fmt.Errorf("%w: %s", err, msg)
-		}
-		return err
+	if relaunch {
+		args = append(args, "/RESTARTAPPLICATIONS", "/RELAUNCH")
 	}
-	return nil
+	if dir := strings.TrimSpace(installDir); dir != "" {
+		args = append(args, "/DIR="+dir)
+	}
+	return args
 }
 
-// LaunchSilent starts the installer in silent mode without relaunching
-// FreeView. Call this after the application exits so the update completes in
-// the background and takes effect on the next startup.
+// Launch starts the installer detached so the caller can immediately quit
+// FreeView and release FreeView.exe before the installer writes files.
+// Never block on cmd.Wait() while FreeView.exe is still alive.
+func Launch(path string) error {
+	return launchInstaller(path, true)
+}
+
+// LaunchSilent starts the installer detached without relaunching FreeView,
+// intended to be invoked as the last FreeView instance exits.
 func LaunchSilent(path string) error {
-	cmd := exec.Command(path, "/S")
+	return launchInstaller(path, false)
+}
+
+func launchInstaller(path string, relaunch bool) error {
+	installDir := ""
+	if exe, err := os.Executable(); err == nil && exe != "" {
+		dir := filepath.Dir(exe)
+		if resolved, err := filepath.EvalSymlinks(dir); err == nil && resolved != "" {
+			dir = resolved
+		}
+		installDir = dir
+	}
+	args := InstallerArgs(installDir, relaunch)
+	cmd := exec.Command(path, args...)
+	cmd.Dir = filepath.Dir(path)
+	configureDetachedInstaller(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}

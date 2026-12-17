@@ -335,3 +335,33 @@ conversionUpdate: 更新
 conversionHint: 在 Windows 11 右键菜单添加 FreeView 格式转换，转换结果保存在原目录，不覆盖已有文件；动图只取首帧，多页 TIFF 只取第一页；启用此测试组件需要管理员确认，卸载 FreeView 不会移除此独立组件，请关闭开关或在 Windows 已安装的应用中卸载
 conversionCompressTitle: 转换时压缩图片
 conversionCompressHint: 默认关闭，关闭时保持原有转换方式；开启后在不低于原转换画质的前提下减小体积：JPG 用 jpegli，WebP 用最高压缩档，截图等少色图片改存无损，PNG 对少色图片用 libimagequant 调色板，照片保持全彩，都经 oxipng 优化；转换更慢；选中的全是 PNG、JPG 或 WebP 时菜单显示“压缩”项，结果另存为新文件，压缩后不更小则不保存；需要先启用图片格式转换
+mode3DScene: 3D 场景
+mode3DThumbnail: 内嵌预览
+mode3DGallery: 资产画廊
+shade3DPBR: PBR
+shade3DMatCap: MatCap
+shade3DPolypaint: Polypaint
+shade3DPolyGroups: PolyGroups
+shade3DWire: 线框高光
+shade3DAlbedo: BaseColor
+shade3DNormal: Normal
+shade3DRoughness: Roughness
+shade3DMetallic: Metallic
+shade3DHeight: Height
+shade3DAO: AO
+shade3DEmissive: Emissive
+panel3DControls: 3D 检查
+panel3DResetCamera: 重置视角
+panel3DLayers: 雕刻层
+panel3DTextureSets: 材质集 / SubTool
+panel3DCameras: 场景相机
+panel3DExternalRefs: 外部贴图与引用
+panel3DRefMissing: 缺失
+panel3DRefOk: 已找到
+panel3DRefPacked: 已打包
+panel3DNoThumb: 此文件未包含内嵌预览图
+panel3DNoGallery: 此文件没有可展示的画廊项目
+panel3DStats: "{meshes} 网格 · {verts} 顶点 · {tris} 三角面"
+panel3DHint: 左键拖拽旋转，Shift + 拖拽平移，Ctrl + 滚轮缩放
+empty3DTitle: 将图片、3D 文件、文件夹或压缩包拖到这里
+pickImagesAnd3D: 图片、3D 文件和压缩包

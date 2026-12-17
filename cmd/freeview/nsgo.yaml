@@ -29,6 +29,16 @@ file_types:
   - name: Design preview
     extensions: [ai, eps, pdf]
     role: viewer
+  - name: 3D scene
+    extensions: [blend, blend1, ztl, zpr, zmt, zbp, zgr, zsl, zrp, znm, zfp, zam, zli, spp, spt, spsm, spmsk, sppr, spexp, c4d]
+    role: viewer
 
 release:
   github: OUBIGFA/FreeView
+
+licenses:
+  # Verified: go-selfupdate is MIT with Apache-2.0 update/LICENSE boilerplate;
+  # gitlab client-go is Apache-2.0 (license.go is a Go source file, not a license).
+  allow:
+    - github.com/creativeprojects/go-selfupdate
+    - gitlab.com/gitlab-org/api/client-go

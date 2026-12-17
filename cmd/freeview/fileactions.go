@@ -320,7 +320,8 @@ func (v *viewer) currentFile() string {
 }
 
 func (v *viewer) pick() {
-	types := append(catalog.ImageExtensions(), catalog.ArchiveExtensions()...)
+	types := append(catalog.ImageExtensions(), catalog.Model3DExtensions()...)
+	types = append(types, catalog.ArchiveExtensions()...)
 	if v.cfg.Get().DesignPreviews {
 		types = append(types, catalog.DesignExtensions()...)
 	}
@@ -328,7 +329,7 @@ func (v *viewer) pick() {
 	if v.cat != nil {
 		start = v.cat.Dir
 	}
-	v.cx.PickFiles(core.PickFilesOptions{Types: types, TypesName: locales.PickImages(v.cx), Start: start},
+	v.cx.PickFiles(core.PickFilesOptions{Types: types, TypesName: locales.PickImagesAnd3D(v.cx), Start: start},
 		func(files []core.File, err error) {
 			if err == nil && len(files) > 0 && files[0].Path != "" {
 				v.open(files[0].Path)

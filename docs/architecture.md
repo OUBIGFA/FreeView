@@ -17,9 +17,10 @@ FreeView 是一个 Go/nsgo Windows 应用。界面线程持有可变状态，后
 | 文件操作 | `fileactions.go`、`internal/fileops/` | 操作绑定发起时的文件和目录；结束后不改变另一个目录；不覆盖已有目标 |
 | 设置 | `preferences.go`、`internal/settings/` | 界面按事件顺序保存快照；存储层串行替换并使用独立临时文件 |
 | 设计文件预览 | `designpreview.go`、`internal/designpreview/`、`internal/thumbs/provider_windows.go` | 应用预览默认关闭；子进程复用固定上游 DLL，受两线程后台队列与取消控制；原版 MSI、Ghostscript 仅由安装按钮启动 |
+| 3D 场景预览 | `view3d.go`、`internal/scene3d/` | 默认开启；支持 Blender（`.blend`/`.blend1`）、ZBrush 11 种格式、Substance 3D Painter 6 种格式与 Cinema 4D（`.c4d`）；通过 `nsgo/gpu` 原生 Direct3D 11 渲染，支持一键切换「3D 场景 / 内嵌预览 / 资产画廊」、PBR/MatCap/Polypaint/PolyGroups/通道独显、Sculpt Layers 实时滑块、Texture Set / SubTool 开关与外部 `tex/` 引用排查；解析走 `extras.go` 两线程低优先级队列 |
 | 资源管理器状态与角标 | `designshell.go`、`internal/designpreview/shell_windows.go`、`overlay_windows.go` | 后台只读实际关联；角标按扩展名显式修改并保存原值，恢复保留外部更改；`shellSeq` 丢弃过期查询，不参与图片加载 |
 | 右键图片转换 | `imageconversion.go`、`internal/imageconversion/`、`third_party/iris-image/` | 默认不注册；设置读取 Windows 包状态并与安装目录中 MSIX 的版本比较，显式开关或更新按钮执行安装/更新/移除；可选压缩开关写 HKCU，由菜单 DLL 读取；独立 C++ 工作进程转换原图，不参与看图缓存和缩略图队列 |
-| 更新与安装器 | `updates.go`、`internal/update/`、`tools/build_installer.py` | 更新协议、下载校验、随包许可分别验证；构建不等于发布 |
+| 更新与安装器 | `updates.go`、`internal/update/`、`tools/build_installer.py` | 复用 `creativeprojects/go-selfupdate` 检测 GitHub Release 与 SHA-256 校验，使用固定 Inno Setup 6.7.4 编译单文件安装包；卸载与升级分离启动并支持 Windows 目录联接（junction）环境与旧版 `/S /RELAUNCH` 参数兼容 |
 | Windows 适配 | `internal/winmouse/`、各 `*_windows.go` | 原生接口和临时兼容代码留在适配边界；窗口首次显示前按 `NativeHandle` 挂接，在 `WM_SHOWWINDOW` 后于窗口线程完成一次性前台激活与焦点恢复，临时启动源关闭仍允许激活，用户已切到其他正常应用时丢弃请求 |
 
 表中未带目录的 Go 文件均位于 `cmd/freeview/`。`extras.go` 只持有增强功能的公共状态、生命周期和后台入口。

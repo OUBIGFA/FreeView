@@ -112,7 +112,7 @@ func abs(n int) int { return max(n, -n) }
 // of a thumbnail (TypeOverlay), so a PSD, AI, EPS, PDF or SVG tells its
 // format. Other images get none, as Explorer's photo thumbnails do not.
 func (v *viewer) typeBadge(j int, name string) core.Node {
-	if !designpreview.Supports(name) {
+	if !designpreview.Supports(name) && !catalog.IsModel3D(name) {
 		return nil
 	}
 	e := &v.extras
@@ -199,6 +199,9 @@ func makeThumb(cat *catalog.Catalog, item catalog.Item) (*image.RGBA, error) {
 			return nil, err
 		}
 		return thumbs.Image(img, thumbSize), nil
+	}
+	if pic.Scene3D != nil && pic.Pixels != nil {
+		return thumbs.Image(pic.Pixels, thumbSize), nil
 	}
 	scale := min(1, float64(thumbSize)/float64(max(pic.Width, pic.Height)))
 	return picture.DecodeDisplay(pic, max(1, int(float64(pic.Width)*scale)), max(1, int(float64(pic.Height)*scale)))
