@@ -237,7 +237,7 @@ begin
     if Suffix = '' then
       Suffix := ExtractFileName(Probe)
     else
-      Suffix := ExtractFileName(Probe) + '\' + Suffix;
+      Suffix := ExtractFileName(Probe) + '\\' + Suffix;
     if ExtractFileDir(Probe) = Probe then
       Exit;
     Probe := ExtractFileDir(Probe);
@@ -253,9 +253,9 @@ begin
     if (Len > 0) and (Len < Length(Buf)) then
     begin
       FinalPath := Copy(Buf, 1, Len);
-      if Pos('\\?\UNC\', FinalPath) = 1 then
-        FinalPath := '\\' + Copy(FinalPath, 9, MaxInt)
-      else if Pos('\\?\', FinalPath) = 1 then
+      if Pos('\\\\?\\UNC\\', FinalPath) = 1 then
+        FinalPath := '\\\\' + Copy(FinalPath, 9, MaxInt)
+      else if Pos('\\\\?\\', FinalPath) = 1 then
         FinalPath := Copy(FinalPath, 5, MaxInt);
       if Suffix <> '' then
         Result := AddBackslash(FinalPath) + Suffix
