@@ -10,11 +10,27 @@
     },
     {
       "path": "assets/screenshots/FreeView-main.png",
-      "source": "FreeView native window on a private Windows desktop, 2026-11-29",
+      "source": "FreeView native window on a private Windows desktop, 2026-12-18",
       "license": "GPL-3.0-only",
-      "reason": "README preview of the default window",
-      "bytes": 22243,
-      "sha256": "2e970c8f672aa2ffcdbece4ecc90a4db0f8c4ebd06480ed3515dc209da68e670"
+      "reason": "README preview of the default window with the 3D file drop hint",
+      "bytes": 25991,
+      "sha256": "e08ed46de0057f1123d2cbdb64bada9da3273ddcf5e80ed46a8217fffb96db4d"
+    },
+    {
+      "path": "assets/screenshots/FreeView-3d-scene.png",
+      "source": "FreeView native 3D viewport with a project-created trefoil mesh and sculpt layer in a ZTL test fixture, private Windows desktop, 2026-12-18",
+      "license": "GPL-3.0-only",
+      "reason": "README preview of the 3D scene, Polypaint and sculpt layer controls",
+      "bytes": 172878,
+      "sha256": "975a4d88de26b8ef116661d11b9a5008f3e9f666f2b957b46460e0e0e197b8fc"
+    },
+    {
+      "path": "assets/screenshots/FreeView-3d-gallery.png",
+      "source": "FreeView native asset gallery with a project-created trefoil preview and material swatches in a C4D test fixture, private Windows desktop, 2026-12-18",
+      "license": "GPL-3.0-only",
+      "reason": "README preview of the asset gallery with embedded scene and material previews",
+      "bytes": 137864,
+      "sha256": "1e561308e4adbece81cb41c8cbcde2377cac84996b4dedbcb3f56a2fc19c0c54"
     },
     {
       "path": "assets/screenshots/FreeView-preferences.png",

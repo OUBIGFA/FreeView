@@ -1,124 +1,154 @@
 <div align="center">
 
-<img src="assets/branding/FreeView_logo.png" width="160" alt="FreeView logo">
+<img src="assets/branding/FreeView_logo.png" width="112" alt="FreeView logo">
 
 # FreeView
 
-**An image viewer for Windows.**
-
-[简体中文](README.md) · English
+**Browse photos, read comics, and preview 3D models and materials**
 
 <a href="https://github.com/OUBIGFA/FreeView/releases/latest"><img src="https://img.shields.io/github/v/release/OUBIGFA/FreeView?color=2E7D32" alt="Latest release"></a>
 <a href="https://github.com/OUBIGFA/FreeView/releases"><img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-2E7D32?logo=windows&amp;logoColor=white" alt="Windows 10 and 11"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2E7D32" alt="GPL-3.0-only license"></a>
 
-</div>
+**[Download](https://github.com/OUBIGFA/FreeView/releases/latest)** · [Controls](#common-controls) · [简体中文](README.md)
 
----
+</div>
 
 ## Preview
 
-[![The default FreeView window](assets/screenshots/FreeView-main.png)](assets/screenshots/FreeView-main.png)
-
-<p align="center">
-  <a href="assets/screenshots/FreeView-filmstrip.png"><img src="assets/screenshots/FreeView-filmstrip.png" width="80%" alt="The FreeView bottom filmstrip"></a>
-</p>
-
-<p align="center">
-  <a href="assets/screenshots/FreeView-preferences.png"><img src="assets/screenshots/FreeView-preferences.png" width="80%" alt="The FreeView Preferences window"></a>
-</p>
-
-[Main window](assets/screenshots/FreeView-main.png) · [Filmstrip](assets/screenshots/FreeView-filmstrip.png) · [Preferences window](assets/screenshots/FreeView-preferences.png)
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <strong>Main window</strong><br>
+      <a href="assets/screenshots/FreeView-main.png"><img src="assets/screenshots/FreeView-main.png" width="100%" alt="The main window invites you to drop an image, 3D file, folder, or archive"></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <strong>Image details</strong><br>
+      <a href="assets/screenshots/FreeView-lightbox.png"><img src="assets/screenshots/FreeView-lightbox.png" width="100%" alt="A landscape with image details at the top right and thumbnails, navigation, and zoom controls below"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <strong>3D scene</strong><br>
+      <a href="assets/screenshots/FreeView-3d-scene.png"><img src="assets/screenshots/FreeView-3d-scene.png" width="100%" alt="A colored ZBrush trefoil knot with a sculpt layer slider and a SubTool switch on the left"></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <strong>Asset gallery</strong><br>
+      <a href="assets/screenshots/FreeView-3d-gallery.png"><img src="assets/screenshots/FreeView-3d-gallery.png" width="100%" alt="Cinema 4D asset gallery with a scene thumbnail and a grid of material spheres in different colors"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <strong>Thumbnail strip</strong><br>
+      <a href="assets/screenshots/FreeView-filmstrip.png"><img src="assets/screenshots/FreeView-filmstrip.png" width="100%" alt="A tote bag mockup with thumbnails of other designs in the same folder"></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <strong>Browse settings</strong><br>
+      <a href="assets/screenshots/FreeView-preferences.png"><img src="assets/screenshots/FreeView-preferences.png" width="100%" alt="Browse settings for sorting, looping, the thumbnail strip, and the bottom toolbar"></a>
+    </td>
+  </tr>
+</table>
 
 ## About FreeView
 
-FreeView is an image viewer for Windows. It opens images, folders, and archives on your computer. You can look at images in an archive without extracting it first.
+FreeView is an open-source image viewer for Windows. Open one photo and use the mouse wheel to browse the rest of the folder. Drop a comic archive into the window to read it page by page without extracting it. You can also [preview 3D files](#preview-3d-files) to inspect models and materials as you sort through design assets.
+
+FreeView hides the title bar and bottom toolbar by default. Move the pointer to the top of the window to see the full file name. Right-click the image to open the menu.
 
 ## What you can do
 
-- **View images.** Open JPEG, PNG, GIF, WebP, BMP, TIFF, SVG, and ICO images, as well as PSD/PSB, QOI, TGA, DDS, JPEG XR, HDR, and EXR. GIF, WebP, and APNG animations play automatically and support pause, frame stepping, and speed controls.
-- **See colors and details.** Photos with Adobe RGB, Display P3, and other color profiles are shown using the display's color profile. Large images shown smaller are resampled once the view settles to reduce jagged lines.
-- **View phone and camera photos.** Open HEIC, AVIF, JPEG XL, camera RAW photos (such as DNG, CR3, NEF, and ARW), and iPhone Live Photos (.livp). Export the video from Live Photos and Android motion photos. Windows decodes these formats when it can. HEIC and JPEG XL also open without a Windows extension. See [Notes](#notes).
-- **Browse a folder.** Go to the previous, next, first, or last image. Start a slideshow.
-- **Open an archive.** Look at images in ZIP, 7z, RAR, and TAR archives.
-- **Zoom and move an image.** Zoom in, zoom out, fit the image to the window, or show the original size. If the image is larger than the window, you can drag it.
-- **View an image in full screen.** Rotate or flip an image. Show image information, including the camera, lens, shooting settings, and AI image prompts.
-- **Organize images.** Move an image to the Recycle Bin, rename it, or copy or move it to another folder. Copy the image or its path. Open it in an external editor, open its file properties, or show it in File Explorer.
-- **Find your place.** Turn on the navigator and bottom filmstrip when needed. Both are off by default.
-- **Customize the controls.** Change 13 mouse actions and the shortcut keys for each action.
-- **Stay up to date.** FreeView checks for a new version once a day. When it finds one, it asks you before it installs it.
+- **Sort through photos.** Sort by name, date modified, or file size. Check the camera, lens, and exposure settings. Copy or move your favorites to a folder.
+- **Read comics.** Open ZIP, RAR, 7z, and TAR archives or CBZ, CBR, CB7, and CBT comic books.
+- **Inspect details.** View an image at its original size, rotate it, or flip it. Zoom in and drag the image to see other areas.
+- **Play animations.** Animated GIF, WebP, and APNG files play automatically. You can pause, step through frames, or change the speed.
+- **Save a video clip.** Open an iPhone Live Photo (.livp) or a supported Android motion photo. Press <kbd>Alt</kbd> and select **File → Export live photo video**.
+- **Read AI prompts.** If an image contains a prompt, press <kbd>I</kbd> to see it. For long prompts, select **Copy full prompt** to get the full text.
 
-## Download and start
+**Supported formats** include JPEG, PNG, WebP, GIF, BMP, TIFF, SVG, ICO, HEIC, AVIF, JPEG XL, and camera RAW. FreeView also opens PSD, PSB, QOI, TGA, DDS, JPEG XR, HDR, and EXR files. Some formats need an extension. See [Notes](#notes).
 
-### Install FreeView
+### Preview 3D files
 
-1. Open the [latest FreeView download page](https://github.com/OUBIGFA/FreeView/releases/latest).
-2. Download the Windows installer from the page's assets.
-3. Open the downloaded file.
-4. Follow the instructions on the screen to install FreeView.
+Versions with 3D previews list “3D file” in the empty window. Previews are on by default. Drag a file into the window to open it. Available views depend on the models, materials, and preview images saved in the file.
 
-FreeView runs on 64-bit Windows 10 and Windows 11. See the download page for the latest version and release notes.
+| Application and extensions | What you can see |
+| --- | --- |
+| **Blender**<br>`.blend` `.blend1` | Rotate the view, check the embedded preview, or browse objects and materials in the asset gallery |
+| **ZBrush**<br>`.ztl` `.zpr` `.zmt` `.zbp` `.zgr` `.zsl` `.zrp` `.znm` `.zfp` `.zam` `.zli` | Switch between MatCap, Polypaint, and PolyGroups. Show or hide SubTools. Move a slider to preview changes in sculpt layer intensity |
+| **Substance 3D Painter**<br>`.spp` `.spt` `.spsm` `.spmsk` `.sppr` `.spexp` | Switch texture sets and inspect individual channels such as BaseColor, Normal, Roughness, and Metallic |
+| **Cinema 4D**<br>`.c4d` | Inspect the scene and material spheres. Open **3D Inspector** to find missing external textures |
 
-FreeView checks GitHub Releases for updates. Automatic updates are off by default; enable them in Settings → About, or click Check now at any time. If an older installation has no update checker or still uses the old update mechanism, manually download and run the latest installer from the download page.
+At the top left, switch between **3D scene**, **Embedded preview**, and **Asset gallery**. Some files show only a preview image or a material sphere.
 
-The installer installs FreeView for your user account. You do not need administrator rights. After you install FreeView, open it from the Start menu. You can also create a desktop shortcut during installation.
+In **3D scene**, drag with the left mouse button to rotate the view. Hold <kbd>Shift</kbd> and drag to pan. Scroll to zoom. Select **Reset view** to return to the original view.
 
-The installer does not change your default apps. FreeView appears in the "Open with" list for images and archives.
+## Download and get started
 
-To uninstall FreeView, open Settings. Select Apps. Select Installed apps. Select FreeView.
+FreeView runs on **64-bit Windows 10 and Windows 11**. The installer sets up FreeView for your account. You can select it from the **Open with** menu.
 
-### Open an image
-
-1. Open FreeView.
-2. Drag an image, a folder, or an archive into the window. You can also press Ctrl+O and select a file.
-3. Use the wheel or the arrow keys to change images.
-4. Right-click to open the themed menu. Full screen, slideshow, information, always-on-top, title bar, overview, and filmstrip switches are directly accessible; zoom, transforms, animation, and file actions have their own submenus.
-
-The window has no title bar by default. To move the window, drag anywhere in it. When a zoomed image is larger than the window, dragging the image moves the image; then drag the background beside the image or the top edge of the window to move the window.
+1. Open the [latest release](https://github.com/OUBIGFA/FreeView/releases/latest). Under **Assets**, download the `.exe` file whose name starts with FreeView.
+2. Run the installer and follow the instructions.
+3. Open FreeView from the Start menu. Drag a folder with several images into the window.
+4. When the first image appears, scroll down to see the next one.
 
 ### Common controls
 
-| Action | Result |
+These controls apply when you view images.
+
+| Action | Default control |
 | --- | --- |
-| Wheel up or down | Previous or next image |
-| Ctrl + wheel up or down | Zoom in or out |
-| Hold the left button and drag | Move the window; on an image larger than the window, move the image |
-| Double-click the left button | Full screen |
-| Right-click | Open the menu |
-| P | Open Preferences |
-| Alt | Show the menu bar |
+| Open a file | <kbd>Ctrl</kbd> + <kbd>O</kbd> |
+| Previous / next image | Scroll up / down or press <kbd>←</kbd> / <kbd>→</kbd> |
+| Zoom in or out | Hold <kbd>Ctrl</kbd> and scroll |
+| Fit to window / original size | <kbd>Ctrl</kbd> + <kbd>0</kbd> / <kbd>Ctrl</kbd> + <kbd>1</kbd> |
+| Toggle full screen | Double-click the image or press <kbd>F11</kbd> |
+| Start or stop a slideshow | <kbd>S</kbd> |
+| Show or hide image information | <kbd>I</kbd> |
+| Pause or resume an animation | <kbd>K</kbd> |
+| Previous / next frame | <kbd>J</kbd> / <kbd>L</kbd> |
+| Slow down / speed up an animation | <kbd>[</kbd> / <kbd>]</kbd> |
+| Rename a file | <kbd>F2</kbd> |
+| Copy / move to a folder | <kbd>F7</kbd> / <kbd>F8</kbd> |
+| Show the menu bar | <kbd>Alt</kbd> |
+
+Drag the image to move the window. If the image extends beyond the window, drag the top edge or the space beside the image. To move the information panel, drag the file name at the top of the panel.
 
 ## Options
 
-- **Change mouse actions.** Open Preferences. On the Mouse page, select an action for each item.
-- **Change keyboard shortcuts.** On the Keyboard page, add or remove shortcuts. Click Record. Then press a key.
-- **Change how images appear.** On the Display page, choose the fit mode, smooth downscaling, color management, image information, and the navigator.
-- **Move image information.** Press I to show the panel. Drag its file name and release to save the position, or choose a corner under Settings → Display → Image information position. The panel shows the current load status, cached image count, file cache size, and whether the previous and next images are ready. Window totals for cache hits, reads, and evictions appear at the bottom.
-- **Change browsing and playback.** On the Browse page, choose the sort order, looping, slideshow interval, animation speed, filmstrip, and edge clicks.
-- **Change window behavior.** On the General page, adjust the title bar, always-on-top mode, saved window size, startup maximization, and multiple windows.
-- **See the top title.** With the title bar hidden, move the pointer to the top of the window to see the full image title. On the General page, turn this feature off or change the title position.
-- **Restore the default settings.** Click Restore defaults at the bottom of the sidebar and confirm.
-- **Manage file actions.** On the Files page, set the external editor, the target folder for copy and move, and deletion confirmation.
-- **See the version and check for updates.** On the About page, see the version, open the GitHub repository, report a problem, or click Check now.
+Press <kbd>P</kbd> to open **Preferences**. Use the search box at the top left to find settings and shortcuts. FreeView saves changes automatically.
+
+### Browsing and controls
+
+- **Jump to an image.** Press <kbd>T</kbd> to enable the thumbnail strip. Move the pointer to the bottom edge and select a thumbnail. For navigation and zoom buttons, enable **Browse → Bottom toolbar**.
+- **Find a detail.** Press <kbd>N</kbd> to enable **Overview**. Zoom in, then click or drag in the overview at the bottom right.
+- **Compare photos side by side.** FreeView uses one window by default. Enable **General → Allow several images open at once**. Open another photo from File Explorer.
+- **Adjust the display.** Choose a zoom mode under **Display**. FreeView enables **Smooth when shrinking** and **Color management** by default. It uses your monitor's color profile to display Adobe RGB and Display P3 photos.
+- **Customize the controls.** Under **Mouse**, assign actions to the wheel and buttons. Under **Keyboard**, find an action, select **Add**, and press the new shortcut.
+- **Organize files.** Under **Files**, choose an external editor and a destination folder for copies and moves. You can also change the deletion prompt.
+
+### Design files and File Explorer
+
+Open **Preferences → Files** to enable these options. All three are off by default.
+
+- **Preview design files in FreeView.** Preview AI, EPS, and SVG files or the first page of a PDF. The dimensions refer to the preview. Some EPS and older AI files without embedded previews need a separate Ghostscript installation.
+- **Thumbnail and preview component.** Preview AI, PSD, PSB, EPS, and SVG files in File Explorer. PDF files get thumbnails only. During installation, deselect formats that already have previews. Removing the component cannot restore a previous provider.
+- **Image format conversion.** On Windows 11, you need administrator approval to enable this option. Right-click an image and select **FreeView Convert image**. Save a new JPG, PNG, WebP, BMP, GIF, TIFF, or ICO file beside the original. For PNG, JPG, or WebP compression, also enable **Compress images when converting**.
+
+### Check for updates
+
+Go to **Preferences → About** and select **Check now**. FreeView asks before it downloads and installs a manual update.
+
+**Automatic updates** are off by default. When enabled, FreeView checks daily and downloads updates in the background. It installs a downloaded update when you close the last window.
 
 ## Notes
 
-- This version of the installer is not digitally signed. Windows can show an "Unknown publisher" message.
-- FreeView reuses one main window by default. If you open another image, it appears in that window. Turn on "Allow several images open at once" on the General page in Preferences to open each image in a new window.
-- Images inside archives cannot be deleted, renamed, or moved.
-- Very large animations (all frames exceeding half of the available cache) cannot be stepped through. GIF and WebP keep normal playback; APNG keeps its still preview and shows a message.
-- PSD/PSB files need a saved merged image. Enable Photoshop's "Maximize Compatibility" when saving them.
-- Enable "Preview design files in FreeView" in Preferences → Files to browse AI, EPS and PDF first-page previews in folders and archives. This is off by default; preview dimensions are not the original document resolution.
-- On the same page, optionally install Explorer thumbnails and previews for AI, PSD, PSB, EPS, SVG and PDF (PDF thumbnails only). Deselect formats already handled by another provider. Use the separate Ghostscript install button for EPS and older AI files without embedded previews. You choose whether to install these components and uninstall them separately from FreeView.
-- Photo details depend on what the image contains. FreeView currently reads them from JPEG, TIFF, PNG, WebP, and some RAW files. Long AI prompts show a preview; select "Copy full prompt" to get the complete text.
-- AVIF and RAW photos need a Windows extension from the Microsoft Store. If the extension is missing, FreeView tells you which one to install:
-  - AVIF: AV1 Video Extension.
-  - RAW: Raw Image Extension. If the photo contains a full-size preview from the camera, FreeView shows the preview, because it opens faster.
-- HEIC and JPEG XL do not need an extension. Without one, FreeView opens them with its own decoder, which is slower and uses more memory. With the extension (HEIC: HEIF Image Extensions and HEVC Video Extensions; JPEG XL: Windows 11 24H2 and JPEG XL Image Extension), they open faster.
-- FreeView shows only the first frame of HEIC, AVIF, JPEG XL, and RAW photos. Text in SVG images may not show.
+- **Installation.** Windows may show “Unknown publisher” because the installer is unsigned. Remove the File Explorer components and Ghostscript separately.
+- **Archives.** Extract an image before you rename it, copy it to a folder, move it, or delete it.
+- **Phone and camera photos.** FreeView opens HEIC and JPEG XL directly. AVIF requires the AV1 Video Extension. RAW requires the Raw Image Extension. If prompted, install the extension from the Microsoft Store. FreeView shows only the first frame of all four formats.
+- **Design files.** FreeView reads the merged image in PSD and PSB files. In Photoshop, enable **Maximize Compatibility** when you save. If text is missing from an SVG, enable design file previews.
+- **Animations and multipage files.** Frame stepping is unavailable for very large animations. Conversion uses only the first frame of an animation or the first page of a multipage TIFF.
 
 ## Sources and license
 
-FreeView is open-source software. It uses the [GPL-3.0-only](LICENSE) license. The source code is in the [GitHub repository](https://github.com/OUBIGFA/FreeView).
+[qView](https://github.com/jurplel/qView) and Honeyview inspired FreeView’s controls. FreeView is available under the [GPL-3.0-only license](LICENSE).
 
-[GPL-3.0-only license](LICENSE) · [Third-party components](third_party/README.md)
+[Project home](https://github.com/OUBIGFA/FreeView) · [Third-party components and licenses](third_party/README.md)
