@@ -92,7 +92,22 @@ func TestParseCinema4DThumbnailMaterialSpheresTexAuditAnd3D(t *testing.T) {
 	if len(sc.Gallery) < 2 {
 		t.Fatalf("expected thumbnail + material sphere/texture gallery items, got %d", len(sc.Gallery))
 	}
+	// An archive entry carries only a name. Its tex/ must not fall back to
+	// files in the application's working directory.
+	t.Chdir(dir)
+	archived, err := Parse(buf.Bytes(), "studio.c4d")
+	if err != nil || archived.Stats.MissingRefCount != 2 {
+		t.Fatalf("archive texture references: scene=%v err=%v", archived, err)
+	}
 	if _, err := RenderOffscreen(sc, 64, 64, ShadingPBR); err != nil {
 		t.Fatalf("RenderOffscreen(c4d): %v", err)
+	}
+}
+
+func TestNoPlaceholderForUnreadableScenes(t *testing.T) {
+	for _, name := range []string{"empty.ztl", "empty.c4d", "empty.spp"} {
+		if _, err := Parse(make([]byte, 128), name); err != ErrNoPreview {
+			t.Errorf("%s: got %v, want no preview", name, err)
+		}
 	}
 }

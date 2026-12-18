@@ -21,6 +21,7 @@ type state3D struct {
 	mode         *core.Signal[scene3d.ViewMode]
 	shading      *core.Signal[scene3d.ShadingMode]
 	inspectorOn  *core.Signal[bool]
+	barHeight    *core.Signal[core.Points]
 	hiddenGroups *core.Signal[map[string]bool]
 	layerRev     *core.Signal[int]
 	camRev       *core.Signal[int]
@@ -41,6 +42,7 @@ func (v *viewer) init3D(cx *core.Scope) {
 	s.mode = core.NewSignal(cx, scene3d.ViewModeScene)
 	s.shading = core.NewSignal(cx, scene3d.ShadingPBR)
 	s.inspectorOn = core.NewSignal(cx, false)
+	s.barHeight = core.NewSignal(cx, core.Points(46))
 	s.hiddenGroups = core.NewSignalFunc(cx, map[string]bool{}, never[map[string]bool])
 	s.layerRev = core.NewSignal(cx, 0)
 	s.camRev = core.NewSignal(cx, 0)
@@ -169,6 +171,22 @@ func (v *viewer) preview3DGalleryMaterial(item scene3d.GalleryItem) {
 	v.commit3D(sphere)
 }
 
+func (v *viewer) show3DMode(mode scene3d.ViewMode) {
+	// A material sphere is a temporary view of the file in the gallery.
+	if original := v.img.Get().pic.Scene3D; original != nil && original != v.activeScene3D() {
+		v.commit3D(original)
+	}
+	v.view3d.mode.Set(mode)
+	v.view3d.dirty = true
+}
+
+func (v *viewer) bar3DTop() core.Points {
+	if v.cfg.Get().ShowTitleBar {
+		return 12
+	}
+	return 36
+}
+
 func (v *viewer) render3DLayer(cx *core.Scope) core.Node {
 	cx.SetSubtreeAppearance(core.AppearanceDark)
 	return core.View{
@@ -191,7 +209,7 @@ func (v *viewer) render3DLayer(cx *core.Scope) core.Node {
 			},
 			v.render3DModeBar(cx),
 			core.Show{
-				When: func() bool { return v.view3d.inspectorOn.Get() && !v.extras.renaming.Get() },
+				When: func() bool { return v.in3DSceneMode() && v.view3d.inspectorOn.Get() && !v.extras.renaming.Get() },
 				Then: v.render3DInspector,
 			},
 		},
@@ -306,10 +324,6 @@ func (v *viewer) render3DGPUViewport(cx *core.Scope) core.Node {
 				if e.Delta.Y == 0 {
 					return
 				}
-				if e.Modifiers.Control || e.Modifiers.Shift || e.Modifiers.Alt {
-					v.zoom3D(e.Delta.Y > 0)
-					return
-				}
 				// Plain wheel zooms 3D camera smoothly; use keyboard/side-buttons/bottom bar to step files.
 				v.zoom3D(e.Delta.Y > 0)
 			},
@@ -350,7 +364,10 @@ func (v *viewer) render3DGallery(cx *core.Scope) core.Node {
 			Top:        core.Pt(0),
 			Bottom:     core.Pt(0),
 			Background: core.RGB(viewportColor),
-			Padding:    core.Edges{Top: 64, Right: 24, Bottom: 72, Left: 24},
+		},
+		StyleFunc: func() core.Style {
+			top := v.bar3DTop() + v.view3d.barHeight.Get() + 10
+			return core.Style{Padding: core.Edges{Top: top, Right: 24, Bottom: v.bottomOverlayInset() + 16, Left: 24}}
 		},
 		Children: []core.Node{
 			core.Scroll{
@@ -385,7 +402,7 @@ func (v *viewer) render3DGallery(cx *core.Scope) core.Node {
 									if it.Material != nil {
 										v.preview3DGalleryMaterial(it)
 									} else if it.Category == "thumbnail" {
-										v.view3d.mode.Set(scene3d.ViewModeThumbnail)
+										v.show3DMode(scene3d.ViewModeThumbnail)
 									}
 								},
 								Children: []core.Node{
@@ -474,15 +491,12 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 
 	return core.View{
 		TestID: "bar-3d",
+		OnLayout: func(b core.Bounds) { v.view3d.barHeight.Set(b.Size.Height) },
 		StyleFunc: func() core.Style {
-			top := core.Points(12)
-			if !v.cfg.Get().ShowTitleBar {
-				top = 36
-			}
 			return panelStyle().Merge(core.Style{
 				Position:   core.Absolute,
 				Left:       core.Pt(16),
-				Top:        core.Pt(top),
+				Top:        core.Pt(v.bar3DTop()),
 				Padding:    core.All(6),
 				Direction:  core.Row,
 				AlignItems: core.AlignCenter,
@@ -493,14 +507,14 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 		},
 		Children: []core.Node{
 			pillBtn("mode-3d-scene", locales.Mode3DScene(cx),
-				func() bool { return v.view3d.mode.Get() == scene3d.ViewModeScene },
-				func() { v.view3d.mode.Set(scene3d.ViewModeScene); v.view3d.dirty = true }),
+				func() bool { return v.in3DSceneMode() && v.activeScene3D() == v.img.Get().pic.Scene3D },
+				func() { v.show3DMode(scene3d.ViewModeScene) }),
 			pillBtn("mode-3d-thumb", locales.Mode3DThumbnail(cx),
 				func() bool { return v.view3d.mode.Get() == scene3d.ViewModeThumbnail },
-				func() { v.view3d.mode.Set(scene3d.ViewModeThumbnail) }),
+				func() { v.show3DMode(scene3d.ViewModeThumbnail) }),
 			pillBtn("mode-3d-gallery", locales.Mode3DGallery(cx),
 				func() bool { return v.view3d.mode.Get() == scene3d.ViewModeGallery },
-				func() { v.view3d.mode.Set(scene3d.ViewModeGallery) }),
+				func() { v.show3DMode(scene3d.ViewModeGallery) }),
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				sc := v.view3d.scene.Get()
 				if sc == nil || v.view3d.mode.Get() != scene3d.ViewModeScene {
@@ -545,14 +559,12 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 						func() bool { return v.view3d.shading.Get() == opt.mode },
 						func() { v.view3d.shading.Set(opt.mode); v.view3d.dirty = true }))
 				}
+				btns = append(btns,
+					pillBtn("btn-3d-reset", locales.Panel3DResetCamera(cx), func() bool { return false }, v.reset3DCamera),
+					pillBtn("btn-3d-inspector", locales.Panel3DControls(cx), v.view3d.inspectorOn.Get,
+						func() { v.view3d.inspectorOn.Set(!v.view3d.inspectorOn.Get()) }))
 				return core.Group(btns)
 			}),
-			pillBtn("btn-3d-reset", locales.Panel3DResetCamera(cx),
-				func() bool { return false },
-				v.reset3DCamera),
-			pillBtn("btn-3d-inspector", locales.Panel3DControls(cx),
-				func() bool { return v.view3d.inspectorOn.Get() },
-				func() { v.view3d.inspectorOn.Set(!v.view3d.inspectorOn.Get()) }),
 		},
 	}
 }
@@ -569,11 +581,8 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 	return core.View{
 		TestID: "inspector-3d",
 		StyleFunc: func() core.Style {
-			top := core.Points(68)
-			if !v.cfg.Get().ShowTitleBar {
-				top = 92
-			}
-			maxH := max(160, v.viewport.Get().Height-top-v.bottomOverlayInset()-16)
+			top := v.bar3DTop() + v.view3d.barHeight.Get() + 10
+			maxH := max(0, v.viewport.Get().Height-top-v.bottomOverlayInset()-16)
 			return panelStyle().Merge(core.Style{
 				Position:  core.Absolute,
 				Left:      core.Pt(16),

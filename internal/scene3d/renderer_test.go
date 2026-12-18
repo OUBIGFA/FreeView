@@ -38,6 +38,12 @@ func TestStudioShaderAndSoftwareRenderPBRMatCapChannels(t *testing.T) {
 	}
 	sc.ApplySculptLayers(0)
 	sc.ComputeBoundsAndStats()
+	sc.Thumbnail = tex
+	sc.Gallery = []GalleryItem{{Image: tex}}
+	want := cap(tex.Pix) + cap(sphere.Vertices)*64 + cap(sphere.Indices)*4 + cap(sphere.BasePositions)*12 + cap(deltas)*12
+	if got := sc.RetainedBytes(); got != want {
+		t.Fatalf("scene buffers including one shared texture: got %d bytes, want %d", got, want)
+	}
 
 	for _, mode := range []ShadingMode{ShadingPBR, ShadingMatCap, ShadingPolypaint, ShadingPolyGroups, ShadingAlbedo, ShadingNormal, ShadingRoughness, ShadingMetallic, ShadingHeight, ShadingAO, ShadingEmissive} {
 		img, err := RenderOffscreen(sc, 64, 64, mode)

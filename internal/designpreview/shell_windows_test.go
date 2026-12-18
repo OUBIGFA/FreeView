@@ -150,6 +150,21 @@ func TestWindowsResolvesSpecificOverlayAndEffectiveProvider(t *testing.T) {
 	}
 }
 
+func TestConcurrentShellInspections(t *testing.T) {
+	// Reopening Settings can start another inspection before the previous
+	// window's asynchronous Windows association queries have finished.
+	var queries sync.WaitGroup
+	for range 6 {
+		queries.Go(func() {
+			state, err := InspectShell()
+			if err != nil || len(state.Formats) != len(Formats) {
+				t.Errorf("shell inspection returned %d formats, err=%v", len(state.Formats), err)
+			}
+		})
+	}
+	queries.Wait()
+}
+
 func TestInspectShellReadOnly(t *testing.T) {
 	if os.Getenv("FREEVIEW_INSPECT_SHELL") != "1" {
 		t.Skip("explicit read-only inspection of the current Windows profile")

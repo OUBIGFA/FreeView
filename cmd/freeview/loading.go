@@ -240,6 +240,9 @@ func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catal
 		return picture.Picture{}, err
 	}
 	if catalog.IsModel3D(item.Name) {
+		if err := ctx.Err(); err != nil {
+			return picture.Picture{}, err
+		}
 		pathHint := item.Name
 		if cat != nil && cat.Archive == "" && item.Path != "" {
 			pathHint = item.Path
@@ -248,9 +251,12 @@ func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catal
 		if err != nil {
 			return picture.Picture{}, err
 		}
+		if sc.Thumbnail == nil && len(sc.Gallery) > 0 {
+			sc.Thumbnail = sc.Gallery[0].Image
+		}
 		thumb := sc.Thumbnail
 		if thumb == nil {
-			thumb = scene3d.DefaultClayMatCap()
+			return picture.Picture{}, scene3d.ErrNoPreview
 		}
 		return picture.Picture{
 			Pixels:      thumb,
@@ -382,6 +388,9 @@ func (v *viewer) resetFileCache() {
 }
 
 func pictureBytes(p picture.Picture) int {
+	if p.Scene3D != nil {
+		return p.Scene3D.RetainedBytes()
+	}
 	if p.Pixels != nil {
 		return len(p.Pixels.Pix)
 	}

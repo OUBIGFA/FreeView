@@ -103,6 +103,9 @@ func ParseZBrush(data []byte, filePath string) (*Scene, error) {
 
 	// 4. Collect decompressed zlib streams & inspect ZFile mesh/SubTool records.
 	subtools := extractZBrushSubTools(data, blocks)
+	if len(subtools) == 0 && matCapImg == nil && scene.Thumbnail == nil {
+		return nil, ErrNoPreview
+	}
 	if len(subtools) > 0 {
 		scene.Meshes = subtools
 		hasPaint := false
@@ -136,7 +139,7 @@ func ParseZBrush(data []byte, filePath string) (*Scene, error) {
 		if ext == ".zmt" {
 			scene.DefaultShading = ShadingMatCap
 			scene.DefaultMode = ViewModeScene
-		} else if scene.Thumbnail != nil && isZBrushPresetExt(ext) {
+		} else if scene.Thumbnail != nil {
 			scene.DefaultMode = ViewModeThumbnail
 		}
 	}
@@ -157,14 +160,6 @@ func ParseZBrush(data []byte, filePath string) (*Scene, error) {
 		}
 	}
 	return scene, nil
-}
-
-func isZBrushPresetExt(ext string) bool {
-	switch ext {
-	case ".zgr", ".zsl", ".zrp", ".znm", ".zfp", ".zam", ".zli":
-		return true
-	}
-	return false
 }
 
 func cleanZString(b []byte) string {

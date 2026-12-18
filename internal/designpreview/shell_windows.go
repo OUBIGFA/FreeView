@@ -26,6 +26,13 @@ const previewIID = "{8895b1c6-b41f-4c1c-a562-0d564250836f}"
 // direct extension and SystemFileAssociations precedence. No COM provider is
 // loaded and no file is decoded just to inspect a registration.
 func InspectShell() (ShellState, error) {
+	// Keep COM alive for the entire query. AssocQueryString also uses COM,
+	// and other windows can finish inspecting their overlays concurrently.
+	done, err := initShellThread()
+	if err != nil {
+		return ShellState{}, err
+	}
+	defer done()
 	state := ShellState{ShowIcons: showTypeIcons()}
 	store := overlayStore{registry.CURRENT_USER}
 	for _, name := range Formats {
@@ -174,17 +181,30 @@ func showTypeIcons() bool {
 	return err != nil || value != 0
 }
 
+func initShellThread() (func(), error) {
+	runtime.LockOSThread()
+	err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
+	if err == syscall.Errno(0x80010106) { // RPC_E_CHANGED_MODE: caller already initialized COM.
+		return runtime.UnlockOSThread, nil
+	}
+	if err != nil && err != syscall.Errno(windows.S_FALSE) {
+		runtime.UnlockOSThread()
+		return nil, err
+	}
+	return func() {
+		windows.CoUninitialize()
+		runtime.UnlockOSThread()
+	}, nil
+}
+
 // IQueryAssociations.GetData(ASSOCDATA_VALUE) resolves the inherited TypeOverlay
 // rather than mistaking the global checkbox for an extension's visible state.
 func effectiveOverlay(ext string) (string, error) {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
-	if err == nil || err == syscall.Errno(windows.S_FALSE) {
-		defer windows.CoUninitialize()
-	} else if err != syscall.Errno(0x80010106) {
+	done, err := initShellThread()
+	if err != nil {
 		return "", err
 	}
+	defer done()
 	id := windows.GUID{Data1: 0xc46ca590, Data2: 0x3c3f, Data3: 0x11d2, Data4: [8]byte{0xbe, 0xe6, 0, 0, 0xf8, 5, 0xca, 0x57}}
 	var object *struct{ vtable *[8]uintptr }
 	hr, _, _ := shlwapi.NewProc("AssocCreate").Call(uintptr(unsafe.Pointer(&id)), uintptr(unsafe.Pointer(&id)), uintptr(unsafe.Pointer(&object)))
@@ -214,6 +234,11 @@ func effectiveOverlay(ext string) (string, error) {
 }
 
 func typeIconReference(ext string) (string, error) {
+	done, err := initShellThread()
+	if err != nil {
+		return "", err
+	}
+	defer done()
 	icon, err := associationString(ext, 15, "")
 	if err != nil {
 		return "", err

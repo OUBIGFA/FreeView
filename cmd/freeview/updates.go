@@ -260,7 +260,18 @@ func (v *viewer) installStagedNow() {
 	cx := v.cx
 	v.updateStatus.Set(updateStatus{phase: updateInstalling, version: st.version, path: st.path, manual: true})
 	go func() {
-		err := launchUpdate(st.path)
+		// About can stay open for hours after the original verification.
+		dir, _ := updateDir()
+		staged, ok := update.LoadStaged(dir, updateApp().Version)
+		if !ok || staged.Path != st.path || staged.Version != st.version {
+			cx.Post(func() {
+				working.Store(false)
+				v.updateStatus.Set(updateStatus{})
+				v.updateFailed(errors.New(locales.UpdateInvalidInstaller(cx)))
+			})
+			return
+		}
+		err := launchUpdate(staged.Path)
 		cx.Post(func() {
 			working.Store(false)
 			if err != nil {

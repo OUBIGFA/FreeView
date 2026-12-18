@@ -93,7 +93,7 @@ Versions with 3D previews list “3D file” in the empty window. Previews are o
 | **Substance 3D Painter**<br>`.spp` `.spt` `.spsm` `.spmsk` `.sppr` `.spexp` | Switch texture sets and inspect individual channels such as BaseColor, Normal, Roughness, and Metallic |
 | **Cinema 4D**<br>`.c4d` | Inspect the scene and material spheres. Open **3D Inspector** to find missing external textures |
 
-At the top left, switch between **3D scene**, **Embedded preview**, and **Asset gallery**. Some files show only a preview image or a material sphere.
+At the top left, switch between **3D scene**, **Embedded preview**, and **Asset gallery**. Some files show only a preview image or a material sphere. Presets that contain only settings may have no preview. After inspecting a material sphere, select **3D scene** to return to the original model.
 
 In **3D scene**, drag with the left mouse button to rotate the view. Hold <kbd>Shift</kbd> and drag to pan. Scroll to zoom. Select **Reset view** to return to the original view.
 

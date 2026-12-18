@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"image/color"
 	"math"
 	"os"
 	"path/filepath"
@@ -218,11 +219,16 @@ func TestParseSubstanceMultiUDIMSPPAndPresets(t *testing.T) {
 
 	// Verify all other 5 Substance formats (.spt, .spsm, .spmsk, .sppr, .spexp) parse cleanly.
 	for _, ext := range []string{".spt", ".spsm", ".spmsk", ".sppr", ".spexp"} {
-		s, err := ParseSubstance([]byte(`{"preset":"test"}`), "sample"+ext)
+		preset := []byte(`{"preset":"test"}`)
+		if _, err := ParseSubstance(preset, "sample"+ext); err != ErrNoPreview {
+			t.Fatalf("preset without visual data (%s): %v", ext, err)
+		}
+		preset = append(preset, makePNGBytes(t, 16, 16, color.RGBA{220, 40, 40, 255})...)
+		s, err := ParseSubstance(preset, "sample"+ext)
 		if err != nil {
 			t.Fatalf("ParseSubstance(%s): %v", ext, err)
 		}
-		if s.Kind != KindSubstance || len(s.Meshes) == 0 {
+		if s.Kind != KindSubstance || len(s.Meshes) == 0 || s.Thumbnail == nil || s.DefaultMode != ViewModeThumbnail {
 			t.Fatalf("ParseSubstance(%s) produced empty scene", ext)
 		}
 	}

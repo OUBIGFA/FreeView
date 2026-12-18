@@ -157,6 +157,15 @@ func TestViewer3DOpensByDefaultAndSwitchesModesShadingLayersAndRefs(t *testing.T
 	if !v.view3d.inspectorOn.Get() {
 		t.Fatal("expected 3D inspector to open for ZTL with Sculpt Layer")
 	}
+	app.Resize(560, 440)
+	app.Settle()
+	bar := app.Find("id:bar-3d").Bounds()
+	panel := app.Find("id:inspector-3d").Bounds()
+	if panel.Origin.Y < bar.Origin.Y+bar.Size.Height || panel.Origin.Y+panel.Size.Height > 440 {
+		t.Errorf("inspector overlaps wrapped controls or leaves window: bar=%v panel=%v", bar, panel)
+	}
+	app.Resize(1100, 760)
+	app.Settle()
 	// Switch shading mode: Polypaint -> PolyGroups -> MatCap
 	app.Press("id:shade-polygroups")
 	app.Settle()
@@ -199,5 +208,20 @@ func TestViewer3DOpensByDefaultAndSwitchesModesShadingLayersAndRefs(t *testing.T
 	c4dScene := v.activeScene3D()
 	if c4dScene.Kind != scene3d.KindCinema4D || c4dScene.Stats.ExternalRefCount != 2 || c4dScene.Stats.MissingRefCount != 1 {
 		t.Fatalf("unexpected C4D scene stats: %+v", c4dScene.Stats)
+	}
+	app.Press("id:mode-3d-gallery")
+	app.Settle()
+	if app.Exists("id:inspector-3d") {
+		t.Error("scene inspector covers gallery cards")
+	}
+	app.Press("id:gallery-3d-item-1")
+	app.Settle()
+	if !v.in3DSceneMode() || v.activeScene3D() == c4dScene {
+		t.Fatal("material preview did not open")
+	}
+	app.Press("id:mode-3d-scene")
+	app.Settle()
+	if v.activeScene3D() != c4dScene {
+		t.Fatal("scene button did not restore the original model")
 	}
 }

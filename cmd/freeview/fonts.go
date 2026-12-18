@@ -138,7 +138,7 @@ func ensureEmbeddedFonts(cx *core.Scope) {
 				log.Printf("fonts: read embedded %s: %v", f.embedded, err)
 				continue
 			}
-			if err := cx.RegisterFont(data); err != nil {
+			if _, err := cx.RegisterFont(data); err != nil {
 				log.Printf("fonts: register %s: %v", f.embedded, err)
 			}
 		}

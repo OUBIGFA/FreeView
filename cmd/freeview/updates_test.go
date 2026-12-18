@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -196,6 +197,36 @@ func TestInstallStagedNowQuitsAfterDetachedLaunchAndSkipsExitInstall(t *testing.
 	if silentCalls.Load() != 0 {
 		t.Fatalf("applyStagedUpdateOnExit ran %d times after immediate install, want 0", silentCalls.Load())
 	}
+}
+
+func TestInstallStagedNowRechecksDownloadedFile(t *testing.T) {
+	app, v := updateTestApp(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/download/FreeView-99.0.0.exe" {
+			w.Write(testInstallerPayload)
+			return
+		}
+		newerRelease(w, r)
+	})
+	var launched atomic.Bool
+	launchUpdate = func(string) error {
+		launched.Store(true)
+		return nil
+	}
+	app.Post(func() {
+		v.update(func(c *settings.Config) { c.AutoUpdate = true })
+		v.checkDaily()
+	})
+	app.WaitUntil(2*time.Second, func() bool { return v.updateStatus.Get().phase == updateStaged && !working.Load() })
+	path := v.updateStatus.Get().path
+	if err := os.WriteFile(path, make([]byte, len(testInstallerPayload)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app.Post(v.installStagedNow)
+	app.WaitUntil(2*time.Second, func() bool { return !working.Load() && len(app.Alerts()) > 0 })
+	if launched.Load() || v.updateStatus.Get().phase != updateIdle {
+		t.Fatal("changed installer must be rejected and the check button re-enabled")
+	}
+	app.Answer(0)
 }
 
 func TestDisablingAutomaticUpdatesDiscardsPendingReply(t *testing.T) {

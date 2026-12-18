@@ -127,7 +127,7 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 	}
 
 	baseDir := ""
-	if filePath != "" {
+	if filepath.IsAbs(filePath) {
 		baseDir = filepath.Dir(filePath)
 	}
 
@@ -163,7 +163,7 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 				}
 			}
 		}
-		if decoded == nil && fileName != "" && baseDir != "" {
+		if decoded == nil && fileName != "" {
 			resolved := resolveBlenderPath(fileName, baseDir)
 			exists := false
 			if resolved != "" {
@@ -581,7 +581,7 @@ func scanBlendBlocks(body []byte, hdr blendHeader) ([]blendBlock, error) {
 		if code == "ENDB" {
 			break
 		}
-		if length < 0 || int64(off)+length > int64(len(body)) {
+		if length < 0 || length > int64(len(body)-off) {
 			break
 		}
 		blocks = append(blocks, blendBlock{
@@ -641,6 +641,9 @@ func parseSDNA(data []byte, endian binary.ByteOrder, ptrSize int) (*sdnaCatalog,
 	}
 	nameCount := int(endian.Uint32(data[off+4 : off+8]))
 	off += 8
+	if nameCount > len(data)-off {
+		return nil, errors.New("SDNA truncated NAME")
+	}
 	names := make([]string, nameCount)
 	for i := range nameCount {
 		nul := bytes.IndexByte(data[off:], 0)
@@ -657,6 +660,9 @@ func parseSDNA(data []byte, endian binary.ByteOrder, ptrSize int) (*sdnaCatalog,
 	}
 	typeCount := int(endian.Uint32(data[off+4 : off+8]))
 	off += 8
+	if typeCount > len(data)-off {
+		return nil, errors.New("SDNA truncated TYPE")
+	}
 	types := make([]string, typeCount)
 	for i := range typeCount {
 		nul := bytes.IndexByte(data[off:], 0)
@@ -687,6 +693,9 @@ func parseSDNA(data []byte, endian binary.ByteOrder, ptrSize int) (*sdnaCatalog,
 	}
 	structCount := int(endian.Uint32(data[off+4 : off+8]))
 	off += 8
+	if structCount > (len(data)-off)/4 {
+		return nil, errors.New("SDNA truncated STRC")
+	}
 	cat := &sdnaCatalog{
 		types:   types,
 		typeLen: typeLen,
@@ -700,6 +709,9 @@ func parseSDNA(data []byte, endian binary.ByteOrder, ptrSize int) (*sdnaCatalog,
 		typeIdx := int(endian.Uint16(data[off : off+2]))
 		fieldCount := int(endian.Uint16(data[off+2 : off+4]))
 		off += 4
+		if fieldCount > (len(data)-off)/4 {
+			return nil, errors.New("SDNA truncated fields")
+		}
 		if typeIdx < 0 || typeIdx >= typeCount {
 			return nil, errors.New("SDNA invalid struct type index")
 		}
@@ -1373,14 +1385,12 @@ func decodeBlendPreviewImage(pvPtr uint64, byPtr map[uint64]*blendBlock, dna *sd
 }
 
 func resolveBlenderPath(raw, baseDir string) string {
-	if raw == "" {
+	if raw == "" || baseDir == "" {
 		return ""
 	}
-	if strings.HasPrefix(raw, "//") {
-		if baseDir == "" {
-			return ""
-		}
-		return filepath.Clean(filepath.Join(baseDir, filepath.FromSlash(strings.TrimPrefix(raw, "//"))))
+	raw = filepath.FromSlash(strings.TrimPrefix(raw, "//"))
+	if !filepath.IsAbs(raw) {
+		return filepath.Join(baseDir, raw)
 	}
 	return filepath.Clean(raw)
 }

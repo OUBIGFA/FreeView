@@ -6,8 +6,8 @@ image-conversion MSIX), then packages it with the pinned official Inno Setup
 6.7.4 compiler (ISCC.exe) instead of nsgo's Go installer.
 
 Why Inno Setup 6:
-- Windows Restart Manager + AppMutex cleanly closes and waits for running
-  FreeView instances even when %LOCALAPPDATA%\\Programs is a directory junction
+- Windows Restart Manager closes applications using files in the install tree,
+  even when %LOCALAPPDATA%\\Programs is a directory junction
   to another drive (where nsgo's Go installer failed with renameat Access Denied).
 - Supports silent in-place upgrades (/VERYSILENT /SUPPRESSMSGBOXES /NORESTART
   /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /RESTARTAPPLICATIONS /RELAUNCH)
@@ -21,7 +21,6 @@ import hashlib
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -55,7 +54,7 @@ def setting(name):
     return match.group(1).strip()
 
 
-def file_type_entries():
+def file_type_entries(app_id):
     """Parse file_types blocks from cmd/freeview/nsgo.yaml."""
     text = (APP / "nsgo.yaml").read_text(encoding="utf-8")
     section = text.split("file_types:", 1)
@@ -72,7 +71,9 @@ def file_type_entries():
         m_ext = re.match(r"^\s*extensions:\s*\[([^\]]+)\]", line)
         if m_ext and cur_name:
             exts = [e.strip().strip("'\"") for e in m_ext.group(1).split(",") if e.strip()]
-            prog_id = "io.github.oubigfa.freeview." + re.sub(r"[^A-Za-z0-9]+", "", cur_name.title())
+            # Preserve v0.3.9's nsgo ProgIDs, including existing Open With choices.
+            type_id = f"{app_id}.{exts[0].lower()}"
+            prog_id = f"{app_id}.File.{hashlib.sha256(type_id.encode('utf-8')).hexdigest()[:16]}"
             entries.append((prog_id, cur_name, exts))
     return entries
 
@@ -137,7 +138,7 @@ def verify_stage(stage_dir, name, additions):
 def render_iss(name, app_id, version, publisher, stage_dir, output_dir, output_base, icon_path):
     """Generate the Inno Setup 6 script with Restart Manager, junction-safe upgrades, and legacy /S /RELAUNCH support."""
     reg_lines = []
-    for prog_id, label, exts in file_type_entries():
+    for prog_id, label, exts in file_type_entries(app_id):
         reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\{prog_id}"; ValueType: string; ValueData: "{label}"; Flags: uninsdeletekey')
         reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\{prog_id}\\DefaultIcon"; ValueType: string; ValueData: """{{app}}\\{name}.exe"",0"')
         reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\{prog_id}\\shell\\open\\command"; ValueType: string; ValueData: """{{app}}\\{name}.exe"" ""%1"""')
@@ -154,6 +155,7 @@ def render_iss(name, app_id, version, publisher, stage_dir, output_dir, output_b
 AppId={{{{{app_id}}}}}
 AppName={name}
 AppVersion={version}
+VersionInfoVersion={version}.0
 AppVerName={name} {version}
 AppPublisher={publisher}
 AppPublisherURL=https://github.com/OUBIGFA/FreeView
@@ -162,6 +164,9 @@ AppUpdatesURL=https://github.com/OUBIGFA/FreeView/releases
 DefaultDirName={{code:GetDefaultInstallDir}}
 DefaultGroupName={name}
 DisableProgramGroupPage=yes
+; Legacy /S is translated by InitializeSetup, after language selection.
+ShowLanguageDialog=no
+LanguageDetectionMethod=uilanguage
 PrivilegesRequired=lowest
 RedirectionGuard=no
 ArchitecturesAllowed=x64compatible
@@ -200,9 +205,6 @@ Name: "{{autodesktop}}\\{name}"; Filename: "{{app}}\\{name}.exe"; Tasks: desktop
 Filename: "{{app}}\\{name}.exe"; Description: "{{cm:LaunchProgram,{name}}}"; Flags: nowait postinstall skipifsilent; Check: not ShouldSilentRelaunch
 Filename: "{{app}}\\{name}.exe"; Flags: nowait runasoriginaluser; Check: ShouldSilentRelaunch
 
-[UninstallDelete]
-Type: files; Name: "{{app}}\\Uninstall.exe"
-
 [Code]
 const
   FILE_FLAG_BACKUP_SEMANTICS = $02000000;
@@ -219,6 +221,14 @@ function GetFinalPathNameByHandleW(hFile: THandle; lpszFilePath: string; cchFile
   external 'GetFinalPathNameByHandleW@kernel32.dll stdcall';
 function CloseHandle(hObject: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
+function FindWindowExW(Parent, AfterWindow: HWND; ClassName: string; Title: LongInt): HWND;
+  external 'FindWindowExW@user32.dll stdcall';
+function GetWindowThreadProcessId(Wnd: HWND; var PID: Cardinal): Cardinal;
+  external 'GetWindowThreadProcessId@user32.dll stdcall';
+function OpenProcess(Access: Cardinal; InheritHandle: BOOL; PID: Cardinal): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function QueryFullProcessImageNameW(Process: THandle; Flags: Cardinal; FileName: string; var Size: Cardinal): BOOL;
+  external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
 
 function ResolveFinalDir(const Dir: string): string;
 var
@@ -267,6 +277,45 @@ begin
   end;
 end;
 
+// Restart Manager can decline shutdown if it also detects a system service.
+// Ask only windows backed by this installation's executable to close.
+function PrepareToInstall(var NeedsRestart: Boolean): string;
+var
+  Target, ImagePath: string;
+  Wnd: HWND;
+  PID, Size: Cardinal;
+  Process: THandle;
+begin
+  Result := '';
+  Target := ExpandConstant('{{app}}\\{name}.exe');
+  if not FileExists(Target) then
+    Exit;
+  Target := ResolveFinalDir(Target);
+  Wnd := FindWindowExW(0, 0, 'NsgoWindow', 0);
+  while Wnd <> 0 do
+  begin
+    PID := 0;
+    GetWindowThreadProcessId(Wnd, PID);
+    Process := OpenProcess($1000, False, PID);
+    if Process <> 0 then
+    begin
+      try
+        Size := 32768;
+        SetLength(ImagePath, Size);
+        if QueryFullProcessImageNameW(Process, 0, ImagePath, Size) then
+        begin
+          SetLength(ImagePath, Size);
+          if CompareText(ResolveFinalDir(ImagePath), Target) = 0 then
+            PostMessage(Wnd, $0010, 0, 0);
+        end;
+      finally
+        CloseHandle(Process);
+      end;
+    end;
+    Wnd := FindWindowExW(0, Wnd, 'NsgoWindow', 0);
+  end;
+end;
+
 function HasSwitch(const SwitchName: string): Boolean;
 var
   I: Integer;
@@ -302,37 +351,20 @@ end;
 procedure CleanupLegacyNsgoUninstall;
 var
   LegacyKey: string;
+  PrevDir: string;
   OldUninst: string;
 begin
   LegacyKey := 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{app_id}';
-  if RegKeyExists(HKCU, LegacyKey) then
-  begin
-    RegDeleteKeyIncludingSubkeys(HKCU, LegacyKey);
-  end;
+  if not RegQueryStringValue(HKCU, LegacyKey, 'InstallLocation', PrevDir) or (PrevDir = '') then
+    Exit;
+  if CompareText(ResolveFinalDir(PrevDir), ResolveFinalDir(ExpandConstant('{{app}}'))) <> 0 then
+    Exit;
+  RegDeleteKeyIncludingSubkeys(HKCU, LegacyKey);
   OldUninst := ExpandConstant('{{app}}\\Uninstall.exe');
   if FileExists(OldUninst) then
   begin
     DeleteFile(OldUninst);
   end;
-end;
-
-procedure CloseExistingFreeViewProcesses;
-var
-  ResultCode: Integer;
-begin
-  // Ensure any lingering FreeView process (even when installed through a
-  // directory junction where Restart Manager sees a different canonical path)
-  // exits cleanly before files are replaced.
-  Exec(ExpandConstant('{{sys}}\\taskkill.exe'), '/IM {name}.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(250);
-  Exec(ExpandConstant('{{sys}}\\taskkill.exe'), '/F /IM {name}.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(200);
-end;
-
-function PrepareToInstall(var NeedsRestart: Boolean): string;
-begin
-  Result := '';
-  CloseExistingFreeViewProcesses;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -353,9 +385,8 @@ var
   I: Integer;
 begin
   // Compatibility shim for FreeView <= 0.3.9 that launched the installer with
-  // legacy NSIS/nsgo /S [/RELAUNCH] switches: spawn a detached cmd relay that
-  // waits briefly for the parent Inno Setup loader to release its handle on
-  // srcexe, then runs Inno Setup with /VERYSILENT switches and exits 0.
+  // legacy /S [/RELAUNCH]. Let the first loader release the installer
+  // before reopening it. /D disables shell AutoRun commands.
   if HasSwitch('/S') and not WizardSilent then
   begin
     Params := '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS';
@@ -366,7 +397,7 @@ begin
       if Pos('/D=', UpperCase(ParamStr(I))) = 1 then
         Params := Params + ' /DIR="' + Copy(ParamStr(I), 4, MaxInt) + '"';
     end;
-    CmdLine := '/C ping -n 2 127.0.0.1 >nul & "' + ExpandConstant('{{srcexe}}') + '" ' + Params;
+    CmdLine := '/D /V:OFF /C ""' + ExpandConstant('{{sys}}\\ping.exe') + '" -n 2 127.0.0.1 >nul & "' + ExpandConstant('{{srcexe}}') + '" ' + Params + '"';
     if Exec(ExpandConstant('{{cmd}}'), CmdLine, '', SW_HIDE, ewNoWait, ResultCode) then
       ExitProcess(0)
     else

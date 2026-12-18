@@ -159,13 +159,14 @@ updateLater: 以后再说
 updateChecking: 正在检查更新…
 updateDownloading: "正在下载 FreeView {version}… {percent}%（{downloaded} / {total}）"
 updateDownloadingShort: "正在下载 FreeView {version}…"
-updateReady: "新版本 {version} 已下载，关闭 FreeView 后自动安装"
+updateReady: "新版本 {version} 已下载，可以安装"
 updateReadyPrompt: "新版本 {version} 已下载，现在安装吗？安装时 FreeView 会关闭，装好后自动重新打开"
 updateInstalling: "正在启动 FreeView {version} 安装程序…"
 updateUpToDateTitle: 已是最新版本
 updateUpToDateMessage: "FreeView {version} 是目前最新的版本"
 updateFailedTitle: 更新失败
-updateFailedMessage: "无法检查或下载更新：{error}"
+updateFailedMessage: "{error}"
+updateInvalidInstaller: 安装包已丢失或发生变化，请重新检查更新
 updateOk: 确定
 actionNavigator: 鸟瞰图
 actionFilmstrip: 底部缩略图带
@@ -342,7 +343,7 @@ shade3DPBR: PBR
 shade3DMatCap: MatCap
 shade3DPolypaint: Polypaint
 shade3DPolyGroups: PolyGroups
-shade3DWire: 线框高光
+shade3DWire: 边缘高光
 shade3DAlbedo: BaseColor
 shade3DNormal: Normal
 shade3DRoughness: Roughness
@@ -359,9 +360,9 @@ panel3DExternalRefs: 外部贴图与引用
 panel3DRefMissing: 缺失
 panel3DRefOk: 已找到
 panel3DRefPacked: 已打包
-panel3DNoThumb: 此文件未包含内嵌预览图
+panel3DNoThumb: 未找到可读取的模型、材质或预览图
 panel3DNoGallery: 此文件没有可展示的画廊项目
 panel3DStats: "{meshes} 网格 · {verts} 顶点 · {tris} 三角面"
-panel3DHint: 左键拖拽旋转，Shift + 拖拽平移，Ctrl + 滚轮缩放
+panel3DHint: 拖动旋转，Shift + 拖动平移，滚轮缩放
 empty3DTitle: 将图片、3D 文件、文件夹或压缩包拖到这里
 pickImagesAnd3D: 图片、3D 文件和压缩包

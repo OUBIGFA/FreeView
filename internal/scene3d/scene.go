@@ -5,12 +5,15 @@
 package scene3d
 
 import (
+	"errors"
 	"image"
 	"math"
 	"path/filepath"
 	"slices"
 	"strings"
 )
+
+var ErrNoPreview = errors.New("no readable model, material or preview image")
 
 // Kind classifies a supported 3D asset family.
 type Kind string
@@ -224,6 +227,43 @@ type SceneStats struct {
 	CameraCount     int
 	ExternalRefCount int
 	MissingRefCount int
+}
+
+// RetainedBytes counts the large CPU buffers held by a cached scene. Gallery
+// entries and material tiles can share the same decoded image.
+func (s *Scene) RetainedBytes() int {
+	var total int
+	for _, mesh := range s.Meshes {
+		// Vertex has sixteen float32 components, positions and deltas have three.
+		total += cap(mesh.Vertices)*64 + cap(mesh.Indices)*4 + cap(mesh.BasePositions)*12
+		for _, layer := range mesh.Layers {
+			total += cap(layer.Deltas) * 12
+		}
+	}
+	seen := make(map[*image.RGBA]bool)
+	add := func(img *image.RGBA) {
+		if img != nil && !seen[img] {
+			seen[img] = true
+			total += cap(img.Pix)
+		}
+	}
+	add(s.Thumbnail)
+	add(s.MatCap)
+	for _, item := range s.Gallery {
+		add(item.Image)
+	}
+	for _, mat := range s.Materials {
+		for _, tile := range mat.Tiles {
+			add(tile.BaseColor)
+			add(tile.Normal)
+			add(tile.Roughness)
+			add(tile.Metallic)
+			add(tile.Height)
+			add(tile.AO)
+			add(tile.Emissive)
+		}
+	}
+	return total
 }
 
 // ComputeBoundsAndStats computes AABB bounds, vertex/triangle totals, and

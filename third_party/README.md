@@ -26,13 +26,13 @@ FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。G
 
 ## 编译进应用的 Go 模块
 
-清单来自 `go version -m FreeView.exe`（nsgo v0.6.0，2026-12-12）。许可按各模块自带的许可文件判断；nsgo v0.6.0 的 LICENSE 与此前相同，NOTICE 已按 v0.6.0 原文更新。
+清单来自 `go version -m FreeView.exe`（nsgo v0.7.0，2026-12-18）。许可按各模块自带的许可文件判断；nsgo v0.7.0 的 LICENSE 与此前相同，NOTICE 已按 v0.7.0 原文更新。
 
 nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因见[界面设计规范](../docs/ui-design.md#2026-11-28-验证与依赖记录)。v0.5.0 已修复，2026-12-09 升级后私有桌面验收通过。
 
 | 模块 | 版本 | 许可 | 引入原因 |
 | --- | --- | --- | --- |
-| github.com/nsgo-dev/nsgo | v0.6.0 | Apache-2.0（[正文](licenses/nsgo-Apache-2.0.txt)、[NOTICE](notices/nsgo-NOTICE.txt)） | 原生界面引擎 |
+| github.com/nsgo-dev/nsgo | v0.7.0 | Apache-2.0（[正文](licenses/nsgo-Apache-2.0.txt)、[NOTICE](notices/nsgo-NOTICE.txt)） | 原生界面引擎 |
 | github.com/mholt/archives | v0.1.5 | MIT | 读取压缩包 |
 | github.com/gen2brain/heic | v0.7.2 | MIT；内嵌的 HEIC 解码器（Rust crate `heic` 0.1.6）为 AGPL-3.0-only，其余 Rust 依赖为 MIT/Apache-2.0/Zlib（[清单与正文](licenses/heic-wasm-notices.txt)） | Windows 缺少 HEIF/HEVC 扩展时解码 HEIC |
 | github.com/gen2brain/jpegxl | v0.6.0 | MIT；内嵌 libjxl v0.11.2（BSD-3-Clause 及专利授权）和 Highway（Apache-2.0 或 BSD-3-Clause）（[正文](licenses/jpegxl-wasm-notices.txt)） | Windows 缺少 JPEG XL 扩展时解码 JPEG XL |
@@ -47,8 +47,8 @@ nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因�
 | github.com/mdouchement/hdr | v0.2.5 | MIT | Radiance HDR |
 | github.com/mrjoshuak/go-openexr | v1.4.38 | Apache-2.0，带 NOTICE | OpenEXR |
 | github.com/mrjoshuak/go-jpeg2000 | v1.5.6 | Apache-2.0 | go-openexr 依赖 |
-| golang.org/x/image | v0.48.0 | BSD-3-Clause | BMP/TIFF 解码；nsgo 也使用 |
-| golang.org/x/sys | v0.50.0 | BSD-3-Clause | Windows 后台打开默认浏览器；nsgo 也使用 |
+| golang.org/x/image | v0.49.0 | BSD-3-Clause | BMP/TIFF 解码；nsgo 也使用 |
+| golang.org/x/sys | v0.51.0 | BSD-3-Clause | Windows 后台打开默认浏览器；nsgo 也使用 |
 | go.yaml.in/yaml/v3 | v3.0.6 | MIT 与 Apache-2.0 | 设置文件；nsgo 也使用 |
 | github.com/nwaples/rardecode/v2 | v2.2.0 | BSD-2-Clause | archives：RAR |
 | github.com/bodgit/sevenzip | v1.6.1 | BSD-3-Clause | archives：7z |
@@ -67,7 +67,7 @@ nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因�
 | go4.org | v0.0.0-20230225012048-214862532bf5 | Apache-2.0 | sevenzip 依赖 |
 | github.com/makiuchi-d/gozxing | v0.1.1 | MIT | nsgo 依赖（读取条码） |
 | golang.org/x/xerrors | v0.0.0-20240903120638-7835f813f4da | BSD-3-Clause | gozxing 依赖 |
-| golang.org/x/net、golang.org/x/text | v0.63.0、v0.44.0 | BSD-3-Clause | nsgo 依赖 |
+| golang.org/x/net、golang.org/x/text | v0.64.0、v0.45.0 | BSD-3-Clause | nsgo 依赖 |
 
 以上许可都可以与 GPL-3.0 组合使用。`heic` crate 的 AGPL-3.0-only 按 GPL-3.0 第 13 条与 FreeView 组合发布（2026-11-22 用户确认），这部分按 AGPL-3.0 的条款提供，源码见 [imazen/heic](https://github.com/imazen/heic)。
 
@@ -114,6 +114,6 @@ JPEG、PNG、BMP、TIFF、静态 GIF/WebP、ICO、DDS、JPEG XR、HEIF/HEIC、AV
 - 安装器会在程序目录写入 `LICENSE.txt`、`THIRD_PARTY_NOTICES.txt` 和 `EMBEDDED_COMPONENT_NOTICES.txt`
 - `THIRD_PARTY_NOTICES.txt` 由 nsgo 的正式构建流程根据实际链接的 Go 包生成，包含 FreeView、Solar 图标（MIT 正文与 CC BY 4.0 署名）、Go 运行时与标准库、依赖模块的许可正文和署名
 - `EMBEDDED_COMPONENT_NOTICES.txt` 由 `tools/generate_notices.py` 汇总已登记的 HEIC / JPEG XL 内嵌 WASM 代码许可，补足 Go 模块许可不能覆盖的 Rust / C++ 组件
-- 这些产物不入库；`python tools/build_installer.py` 将 GPL 和补充声明临时放入 nsgo 标准资源目录，构建原生 Go 安装器后清理源目录，最后读取真实安装包的 ZIP 内容并检查文件、CRC、许可证原文和必要署名，再命名为 `FreeView-<版本>.exe`
+- 这些产物不入库；`python tools/build_installer.py` 将 GPL 和补充声明临时放入 nsgo 标准资源目录，构建 Windows 应用后清理源目录，核对资源内容、许可与署名，再用 Inno Setup 编译并校验 `FreeView-<版本>.exe`
 - 更新依赖时同步本表、`go.mod`、`go.sum` 和受影响的测试，再重新构建并核对许可文件
 - 引入新的库、移植代码或外部素材时，登记名称、用途、版本、许可、署名和修改。

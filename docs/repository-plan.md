@@ -22,9 +22,9 @@
 | 来源 | 固定依据 | 用途 | 许可 |
 | --- | --- | --- | --- |
 | [qView](https://github.com/jurplel/qView) | `b8b993a5e0433ba7fa066e68d2346cc7dd1a7a8c` | 功能和交互参考 | GPL-3.0 |
-| [nsgo](https://github.com/nsgo-dev/nsgo) | 正式版 v0.6.0（`go.mod`） | 原生界面引擎 | Apache-2.0 |
+| [nsgo](https://github.com/nsgo-dev/nsgo) | 正式版 v0.7.0（`go.mod`） | 原生界面引擎 | Apache-2.0 |
 
-2026-12-12 核对 Go 最新稳定版仍为 1.27.5，nsgo 最新正式版为 [v0.6.0](https://github.com/nsgo-dev/nsgo/releases/tag/v0.6.0)，已升级。FreeView 受影响的只有测试：`MountItem.Alert` 由字段改为方法（`windows_test.go`）；`go tool nsgo test` 90 项通过。
+2026-12-18 核对 Go 最新稳定版为 1.27.5，nsgo 最新正式版为 [v0.7.0](https://github.com/nsgo-dev/nsgo/releases/tag/v0.7.0)。已适配 `RegisterFont` 返回值并更新 NOTICE。
 
 ## 跟踪边界
 

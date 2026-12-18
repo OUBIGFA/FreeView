@@ -43,17 +43,17 @@
 | 信息、文件操作 | 信息浮层打开时才在后台读取 EXIF（相机、镜头、拍摄参数、时间、位置）、PNG 文本块里的 AI 提示词和实况照片标记（`internal/meta`、`internal/livephoto`）。重命名（F2）、复制/移动到文件夹（F7/F8）、外部编辑器、文件属性、导出实况照片视频（`internal/fileops`）。设置项 `edge_clicks` 打开点击边缘切图。加载失败按“文件不存在”“格式不支持”“解码失败”分别提示 | 单元测试；无界面测试（重命名、Esc 取消、边缘点击、提示词）；私有桌面截图核对重命名框 |
 | 更多格式 | DDS、JPEG XR 由 WIC 解码；PSD/PSB 合成图、QOI、TGA、Radiance HDR、OpenEXR 由纯 Go 模块解码（`internal/picture/formats.go`，HDR/EXR 用 Reinhard 色调映射）；iOS 实况照片 `.livp` 显示其中的静态图 | 单元测试 |
 | 内存 | 垃圾回收比例设为 50%（默认 100%）；切图停下 1 秒后调用 `debug.FreeOSMemory` 把解码留下的内存还给系统 | 私有桌面 `deskrun mem`，10 张 6000×4000 JPEG 逐张浏览：静止后私有内存 997 MB → 606 MB，工作集 769 MB → 378 MB，浏览中工作集峰值 776 MB → 650 MB；CPU 时间 6.6 s → 7.0 s（单次测量） |
-| 3D 场景预览 | `internal/scene3d` + `cmd/freeview/view3d.go`：复用 `nsgo/gpu` 原生 Direct3D 11 渲染与 `scigolib/hdf5` 纯 Go HDF5 容器读取，默认支持 Blender（`.blend`/`.blend1`，2.7x–5.x `LargeBHead8` + SDNA + `TEST` 缩略图 + 资产画廊）、ZBrush 全家族 11 种格式（`.ztl`/`.zpr`/`.zmt`/`.zbp`/`.zgr`/`.zsl`/`.zrp`/`.znm`/`.zfp`/`.zam`/`.zli`，RLE 缩略图、Polypaint、PolyGroups、Sculpt Layers 滑块与 3D MatCap 球）、Substance 3D Painter 6 种格式（`.spp`/`.spt`/`.spsm`/`.spmsk`/`.sppr`/`.spexp`，多 UDIM PBR 渲染、通道独显与 Texture Set 开关）与 Cinema 4D（`.c4d`，内嵌缩略图、按需材质球、`tex/` 外部贴图引用排查与实时 3D 视图） | 单元测试覆盖四类格式解析、压缩、多 UDIM、Sculpt Layers 变形与软件 GPU 离屏渲染；应用行为测试与私有桌面验证 |
+| 3D 场景预览 | `internal/scene3d` + `cmd/freeview/view3d.go`：复用 `nsgo/gpu` 原生 Direct3D 11 渲染与 `scigolib/hdf5` 纯 Go HDF5 容器读取，默认启用，按文件中可读取的数据提供预览。支持 Blender（`.blend`/`.blend1`，2.7x–5.x `LargeBHead8` + SDNA + `TEST` 缩略图 + 资产画廊）、ZBrush 全家族 11 种格式（`.ztl`/`.zpr`/`.zmt`/`.zbp`/`.zgr`/`.zsl`/`.zrp`/`.znm`/`.zfp`/`.zam`/`.zli`，RLE 缩略图、Polypaint、PolyGroups、Sculpt Layers 滑块与 3D MatCap 球）、Substance 3D Painter 6 种格式（`.spp`/`.spt`/`.spsm`/`.spmsk`/`.sppr`/`.spexp`，多 UDIM PBR 渲染、通道独显与 Texture Set 开关）与 Cinema 4D（`.c4d`，内嵌缩略图、按需材质球、`tex/` 外部贴图引用排查与实时 3D 视图） | 单元测试覆盖四类格式解析、压缩、多 UDIM、Sculpt Layers 变形与软件 GPU 离屏渲染；应用行为测试与私有桌面验证 |
 | 自动更新 | 复用 `github.com/creativeprojects/go-selfupdate` 读 `api.github.com` 最新 Release（不含草稿和预发布），要求 tag 为 `v<版本>` 且带 `FreeView-<版本>.exe` 与 GitHub SHA-256 摘要；安装包改用固定 Inno Setup 6.7.4（`PrivilegesRequired=lowest`、`RedirectionGuard=no`、`CloseApplications=force`），启动安装器后主进程立即退出释放 `FreeView.exe` 锁，兼容 Windows 目录联接（junction）及旧版 `/S /RELAUNCH` 升级参数。「设置 → 关于 → 自动更新」默认关闭，开启后每天检查并在退出后静默安装 | 单元测试、应用行为测试，以及真实目录联接（junction）上对已锁定运行的进程完成现代参数与旧版 `/S /RELAUNCH` 双路升级并自动重启到新版本 |
 
 ## 已知限制
 
 - 右键图片格式转换已作为默认关闭的独立组件接入，支持 PNG、JPG、WebP、BMP、GIF、TIFF、ICO。可选“转换时压缩图片”默认关闭，开启后用 jpegli、libwebp 与 libimagequant + oxipng 在不降低原转换画质的前提下压缩，PNG/JPG/WebP 可压缩为同格式，压缩项排在子菜单第一位；设置页发现已注册的旧组件时提供更新。43 项原生测试、实际包注册/命令激活及设置关闭移除已验证；尚未截取资源管理器新式菜单实窗。当前组件未签名，启用需要管理员确认；动图与多页 TIFF 只转换首帧/页。见[功能与验证记录](image-conversion.md)
 
-- **nsgo v0.2.0 在 Windows 窗口线程同步打开网页（当前 nsgo v0.6.0，尚未重新评估）。** 默认浏览器交接如果阻塞，会冻结所有窗口。“关于”页通过 `cmd/freeview/browser_windows.go` 在后台调用系统的 `ShellExecuteExW`，并用 `Scope.Post` 返回失败提示；不修改依赖缓存。nsgo 正式版修复后可重新评估这个临时方案。
-- **nsgo v0.2.0 在 Windows 上不把中键和侧键交给应用（当前 nsgo v0.6.0，尚未重新评估）。** `internal/winmouse` 子类化主窗口作为临时方案。nsgo 支持后删除这个包。
+- **nsgo v0.2.0 在 Windows 窗口线程同步打开网页（当前 nsgo v0.7.0，尚未重新评估）。** 默认浏览器交接如果阻塞，会冻结所有窗口。“关于”页通过 `cmd/freeview/browser_windows.go` 在后台调用系统的 `ShellExecuteExW`，并用 `Scope.Post` 返回失败提示；不修改依赖缓存。nsgo 正式版修复后可重新评估这个临时方案。
+- **nsgo v0.2.0 在 Windows 上不把中键和侧键交给应用（当前 nsgo v0.7.0，尚未重新评估）。** `internal/winmouse` 子类化主窗口作为临时方案。nsgo 支持后删除这个包。
 - **在 App 模式下 `CloseWindow` 只隐藏主窗口，进程不退出。** 因此“关闭”动作直接调用 `Scope.Quit`。点击窗口的关闭按钮可以正常退出。
-- **nsgo v0.3.4 至 v0.5.0 的 `ui.MenuItem.Checked` 只画勾选标记，未传给 `base.MenuItem`。** `menus.go` 复用控件的渲染结果并补传该状态，使读屏软件也能识别开关；2026-12-09 已在 v0.5.0 源码复查，升级 nsgo 后继续复查此兼容代码
+- **nsgo v0.3.4 至 v0.7.0 的 `ui.MenuItem.Checked` 只画勾选标记，未传给 `base.MenuItem`。** `menus.go` 复用控件的渲染结果并补传该状态，使读屏软件也能识别开关；2026-12-18 已在 v0.7.0 源码复查，升级 nsgo 后继续复查此兼容代码
 - **放大显示的质量**：放大时仍是 Direct2D 线性插值，没有做 Lanczos 或 Catmull-Rom。
 - **超出解码缓存仍需要解码。** 已看过的图片在数量或字节预算内直接复用；大图、动图、远距离跳转或连续翻页快于解码速度时仍可能等待，不保证所有格式和设备都能实时切图。
 - 动态 AVIF/HEIC/JPEG XL 只显示第一帧。

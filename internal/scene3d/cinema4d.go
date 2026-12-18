@@ -49,7 +49,7 @@ func ParseCinema4D(data []byte, filePath string) (*Scene, error) {
 	}
 
 	baseDir := ""
-	if filePath != "" {
+	if filepath.IsAbs(filePath) {
 		baseDir = filepath.Dir(filePath)
 	}
 
@@ -117,6 +117,9 @@ func ParseCinema4D(data []byte, filePath string) (*Scene, error) {
 
 	// 3. Extract polygon meshes (structured C4D polygon chunks or HyperFile geometry blocks).
 	meshes := extractC4DMeshes(data)
+	if len(meshes) == 0 && len(embeddedImgs) == 0 && len(loadedTextures) == 0 {
+		return nil, ErrNoPreview
+	}
 	if len(meshes) > 0 {
 		// Ensure at least one material exists so loaded tex/ textures bind to the 3D scene.
 		if len(scene.Materials) == 0 {
@@ -313,6 +316,9 @@ func decodeUTF16Runs(data []byte, order binary.ByteOrder) string {
 }
 
 func resolveC4DTexPath(ref, baseDir string) (string, bool) {
+	if baseDir == "" {
+		return "", false
+	}
 	cleaned := strings.ReplaceAll(ref, "\\", "/")
 	candidates := []string{}
 	if filepath.IsAbs(ref) {
@@ -428,6 +434,9 @@ func parseC4DMMesh(b []byte) (Mesh, int, bool) {
 	indices := make([]uint32, nTris*3)
 	for i := range indices {
 		indices[i] = le.Uint32(b[o : o+4])
+		if indices[i] >= uint32(nVerts) {
+			return Mesh{}, 0, false
+		}
 		o += 4
 	}
 	return Mesh{

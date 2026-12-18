@@ -20,6 +20,7 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/anim"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/picture"
+	"github.com/OUBIGFA/FreeView/internal/scene3d"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 	"github.com/OUBIGFA/FreeView/internal/winmouse"
 )
@@ -741,6 +742,8 @@ func loadError(cx *core.Scope, err error) string {
 		return locales.LoadNotFound(cx)
 	case errors.Is(err, image.ErrFormat):
 		return locales.LoadUnsupported(cx)
+	case errors.Is(err, scene3d.ErrNoPreview):
+		return locales.Panel3DNoThumb(cx)
 	case !errors.As(err, &missing):
 		return locales.LoadDecodeFailed(cx, err.Error())
 	}

@@ -71,25 +71,6 @@ func ParseSubstance(data []byte, filePath string) (*Scene, error) {
 		DefaultShading: ShadingPBR,
 	}
 
-	// .spexp export presets are often plain JSON (or JSON embedded inside a file).
-	if ext == ".spexp" && !bytes.HasPrefix(data, sppHDF5Magic) {
-		scene.Version = "Substance 3D Painter Export Preset"
-		scene.Summary = "Export Preset"
-		if thumb := extractEmbeddedImage(data); thumb != nil {
-			scene.Thumbnail = thumb
-		}
-		// Present a clean material preview sphere when viewing preset files.
-		mat := Material{Name: strings.TrimSuffix(scene.Title, ext), BaseColor: [4]float32{0.62, 0.62, 0.64, 1}, Metallic: 0.15, Roughness: 0.45}
-		scene.Materials = []Material{mat}
-		scene.Meshes = []Mesh{MakePreviewSphere(mat.Name, 24, 36, 1.0, 0)}
-		scene.Notes = append(scene.Notes, "Substance Export Preset (.spexp)")
-		scene.ComputeBoundsAndStats()
-		if scene.Thumbnail != nil {
-			scene.DefaultMode = ViewModeThumbnail
-		}
-		return scene, nil
-	}
-
 	if !bytes.HasPrefix(data, sppHDF5Magic) {
 		// Non-HDF5 preset variant (.spsm/.spmsk/.sppr) — carve embedded preview or HBO metadata.
 		return parseSubstancePresetFallback(data, scene, ext)
@@ -291,6 +272,13 @@ func ParseSubstance(data []byte, filePath string) (*Scene, error) {
 		if len(mat.Tiles) == 0 && len(scene.Gallery) > 0 {
 			mat.Tiles = []TextureTile{{UDIM: 1001, BaseColor: scene.Gallery[0].Image}}
 		}
+		if len(mat.Tiles) == 0 {
+			if scene.Thumbnail == nil {
+				return nil, ErrNoPreview
+			}
+			scene.DefaultMode = ViewModeThumbnail
+			mat.Tiles = []TextureTile{{UDIM: 1001, BaseColor: scene.Thumbnail}}
+		}
 		scene.Materials = []Material{mat}
 		scene.TextureSets = []string{matName}
 		scene.Meshes = []Mesh{MakePreviewSphere(matName, 28, 40, 1.0, 0)}
@@ -328,8 +316,9 @@ func ParseSubstance(data []byte, filePath string) (*Scene, error) {
 }
 
 func parseSubstancePresetFallback(data []byte, scene *Scene, ext string) (*Scene, error) {
-	if thumb := extractEmbeddedImage(data); thumb != nil {
-		scene.Thumbnail = thumb
+	scene.Thumbnail = extractEmbeddedImage(data)
+	if scene.Thumbnail == nil {
+		return nil, ErrNoPreview
 	}
 	matName := strings.TrimSuffix(scene.Title, ext)
 	mat := Material{
@@ -339,15 +328,11 @@ func parseSubstancePresetFallback(data []byte, scene *Scene, ext string) (*Scene
 		Metallic:   0.1,
 		Roughness:  0.42,
 	}
-	if scene.Thumbnail != nil {
-		mat.Tiles = []TextureTile{{UDIM: 1001, BaseColor: scene.Thumbnail}}
-	}
+	mat.Tiles = []TextureTile{{UDIM: 1001, BaseColor: scene.Thumbnail}}
 	scene.Materials = []Material{mat}
 	scene.TextureSets = []string{matName}
 	scene.Meshes = []Mesh{MakePreviewSphere(matName, 24, 36, 1.0, 0)}
-	if scene.Thumbnail != nil {
-		scene.DefaultMode = ViewModeThumbnail
-	}
+	scene.DefaultMode = ViewModeThumbnail
 	scene.ComputeBoundsAndStats()
 	return scene, nil
 }

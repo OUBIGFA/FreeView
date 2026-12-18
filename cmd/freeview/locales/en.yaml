@@ -159,13 +159,14 @@ updateLater: Later
 updateChecking: Checking for updates…
 updateDownloading: "Downloading FreeView {version}… {percent}% ({downloaded} / {total})"
 updateDownloadingShort: "Downloading FreeView {version}…"
-updateReady: "Version {version} is ready and will install after FreeView closes"
+updateReady: "Version {version} is ready to install"
 updateReadyPrompt: "Version {version} is already downloaded; install it now? FreeView closes during the install and opens again when it is done"
 updateInstalling: "Starting FreeView {version} installer…"
 updateUpToDateTitle: FreeView is up to date
 updateUpToDateMessage: "FreeView {version} is the newest version"
 updateFailedTitle: Update failed
-updateFailedMessage: "Cannot check for or download the update: {error}"
+updateFailedMessage: "{error}"
+updateInvalidInstaller: The installer is missing or has changed, check for updates again
 updateOk: OK
 actionNavigator: Overview
 actionFilmstrip: Thumbnail strip
@@ -359,9 +360,9 @@ panel3DExternalRefs: External textures and links
 panel3DRefMissing: Missing
 panel3DRefOk: Found
 panel3DRefPacked: Packed
-panel3DNoThumb: This file has no embedded preview image
+panel3DNoThumb: No readable model, material or preview image found
 panel3DNoGallery: No gallery items in this file
 panel3DStats: "{meshes} meshes · {verts} vertices · {tris} triangles"
-panel3DHint: Drag to orbit, Shift + drag to pan, Ctrl + wheel to zoom
+panel3DHint: Drag to orbit, Shift + drag to pan, scroll to zoom
 empty3DTitle: Drop an image, 3D file, folder or archive here
 pickImagesAnd3D: Images, 3D files and archives
