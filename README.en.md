@@ -4,7 +4,7 @@
 
 # FreeView
 
-**Browse photos, read comics, and preview 3D models and materials**
+**Browse photos, read comics, and preview design files and 3D models**
 
 <a href="https://github.com/OUBIGFA/FreeView/releases/latest"><img src="https://img.shields.io/github/v/release/OUBIGFA/FreeView?color=2E7D32" alt="Latest release"></a>
 <a href="https://github.com/OUBIGFA/FreeView/releases"><img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-2E7D32?logo=windows&amp;logoColor=white" alt="Windows 10 and 11"></a>
@@ -51,7 +51,9 @@
 
 ## About FreeView
 
-FreeView is an open-source image viewer for Windows. Open one photo and use the mouse wheel to browse the rest of the folder. Drop a comic archive into the window to read it page by page without extracting it. You can also [preview 3D files](#preview-3d-files) to inspect models and materials as you sort through design assets.
+FreeView is an open-source image viewer for Windows. Open one photo and use the mouse wheel to browse the rest of the folder. Drop a comic archive into the window to read it page by page without extracting it.
+
+You can [preview design files](#preview-design-files) to check layouts or [preview 3D files](#preview-3d-files) to inspect models and materials.
 
 FreeView hides the title bar and bottom toolbar by default. Move the pointer to the top of the window to see the full file name. Right-click the image to open the menu.
 
@@ -65,6 +67,20 @@ FreeView hides the title bar and bottom toolbar by default. Move the pointer to 
 - **Read AI prompts.** If an image contains a prompt, press <kbd>I</kbd> to see it. For long prompts, select **Copy full prompt** to get the full text.
 
 **Supported formats** include JPEG, PNG, WebP, GIF, BMP, TIFF, SVG, ICO, HEIC, AVIF, JPEG XL, and camera RAW. FreeView also opens PSD, PSB, QOI, TGA, DDS, JPEG XR, HDR, and EXR files. Some formats need an extension. See [Notes](#notes).
+
+### Preview design files
+
+You can open PSD, PSB, and SVG files directly. To browse AI, EPS, and PDF files in folders or archives, press <kbd>P</kbd> to open **Preferences**. Under **Files**, enable **Preview design files in FreeView**. This option is off by default.
+
+| File format | What you can see |
+| --- | --- |
+| **Photoshop**<br>`.psd` `.psb` | Enable **Maximize Compatibility** when you save in Photoshop to include a merged image. If FreeView cannot read it, enable design file previews to try the embedded preview |
+| **Illustrator**<br>`.ai` | View the first page of a PDF-compatible AI file or the embedded preview in an older AI file |
+| **EPS**<br>`.eps` | View the embedded preview image |
+| **SVG**<br>`.svg` | View vector artwork. If text is missing, enable design file previews |
+| **PDF**<br>`.pdf` | View the first page of the document |
+
+If an EPS or older AI file lacks an embedded preview, select **Install Ghostscript…** under **Preferences → Files**. The image information panel shows the dimensions of the preview.
 
 ### Preview 3D files
 
@@ -125,11 +141,10 @@ Press <kbd>P</kbd> to open **Preferences**. Use the search box at the top left t
 - **Customize the controls.** Under **Mouse**, assign actions to the wheel and buttons. Under **Keyboard**, find an action, select **Add**, and press the new shortcut.
 - **Organize files.** Under **Files**, choose an external editor and a destination folder for copies and moves. You can also change the deletion prompt.
 
-### Design files and File Explorer
+### File Explorer extensions
 
-Open **Preferences → Files** to enable these options. All three are off by default.
+Under **Preferences → Files**, you can enable each option separately. Both are off by default.
 
-- **Preview design files in FreeView.** Preview AI, EPS, and SVG files or the first page of a PDF. The dimensions refer to the preview. Some EPS and older AI files without embedded previews need a separate Ghostscript installation.
 - **Thumbnail and preview component.** Preview AI, PSD, PSB, EPS, and SVG files in File Explorer. PDF files get thumbnails only. During installation, deselect formats that already have previews. Removing the component cannot restore a previous provider.
 - **Image format conversion.** On Windows 11, you need administrator approval to enable this option. Right-click an image and select **FreeView Convert image**. Save a new JPG, PNG, WebP, BMP, GIF, TIFF, or ICO file beside the original. For PNG, JPG, or WebP compression, also enable **Compress images when converting**.
 
@@ -144,7 +159,6 @@ Go to **Preferences → About** and select **Check now**. FreeView asks before i
 - **Installation.** Windows may show “Unknown publisher” because the installer is unsigned. Remove the File Explorer components and Ghostscript separately.
 - **Archives.** Extract an image before you rename it, copy it to a folder, move it, or delete it.
 - **Phone and camera photos.** FreeView opens HEIC and JPEG XL directly. AVIF requires the AV1 Video Extension. RAW requires the Raw Image Extension. If prompted, install the extension from the Microsoft Store. FreeView shows only the first frame of all four formats.
-- **Design files.** FreeView reads the merged image in PSD and PSB files. In Photoshop, enable **Maximize Compatibility** when you save. If text is missing from an SVG, enable design file previews.
 - **Animations and multipage files.** Frame stepping is unavailable for very large animations. Conversion uses only the first frame of an animation or the first page of a multipage TIFF.
 
 ## Sources and license

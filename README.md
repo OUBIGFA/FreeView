@@ -4,7 +4,7 @@
 
 # FreeView
 
-**看照片、读漫画、预览 3D 模型与材质**
+**看照片、读漫画，预览设计稿和 3D 模型**
 
 <a href="https://github.com/OUBIGFA/FreeView/releases/latest"><img src="https://img.shields.io/github/v/release/OUBIGFA/FreeView?color=2E7D32" alt="最新正式版"></a>
 <a href="https://github.com/OUBIGFA/FreeView/releases"><img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-2E7D32?logo=windows&amp;logoColor=white" alt="Windows 10 和 11"></a>
@@ -51,7 +51,9 @@
 
 ## 项目说明
 
-FreeView 是一款开源的 Windows 看图软件。打开一张照片，就能用滚轮翻看同一文件夹里的其他照片。把漫画压缩包拖进窗口，无需解压就能逐页阅读。整理设计素材时，还可以[预览 3D 文件](#预览-3d-文件)，查看模型和材质。
+FreeView 是一款开源的 Windows 看图软件。打开一张照片，就能用滚轮翻看同一文件夹里的其他照片。把漫画压缩包拖进窗口，无需解压就能逐页阅读。
+
+整理素材时，可以[预览设计文件](#预览设计文件)核对版面，也可以[预览 3D 文件](#预览-3d-文件)查看模型和材质。
 
 默认隐藏标题栏和底部工具条。把鼠标移到窗口顶部可查看完整文件名，右键单击图片可打开菜单。
 
@@ -65,6 +67,20 @@ FreeView 是一款开源的 Windows 看图软件。打开一张照片，就能�
 - **查看 AI 提示词**　如果图片保存了生成提示词，按 <kbd>I</kbd> 查看。点“复制完整提示词”可获取全文。
 
 **支持的图片格式** 包括 JPEG、PNG、WebP、GIF、BMP、TIFF、SVG、ICO、HEIC、AVIF、JPEG XL 和相机 RAW。也可打开 PSD、PSB、QOI、TGA、DDS、JPEG XR、HDR 和 EXR。部分格式需要安装扩展，详见[注意](#注意)。
+
+### 预览设计文件
+
+PSD、PSB 和 SVG 可以直接打开。要在文件夹或压缩包中浏览 AI、EPS 和 PDF，请按 <kbd>P</kbd> 打开设置。在“文件”页开启“在 FreeView 中预览设计文件”。此选项默认关闭。
+
+| 文件格式 | 可以查看什么 |
+| --- | --- |
+| **Photoshop**<br>`.psd` `.psb` | 在 Photoshop 中保存时开启“最大兼容性”，即可查看合成图。若合成图无法读取，可开启设计文件预览，尝试查看内嵌预览图 |
+| **Illustrator**<br>`.ai` | 兼容 PDF 的 AI 文件显示首页。旧版 AI 文件可显示内嵌预览图 |
+| **EPS**<br>`.eps` | 查看文件中保存的预览图 |
+| **SVG**<br>`.svg` | 查看矢量图。如果文字缺失，可开启设计文件预览 |
+| **PDF**<br>`.pdf` | 查看文档首页 |
+
+如果 EPS 或旧版 AI 文件没有内嵌预览图，可在“设置 → 文件”中点“安装 Ghostscript…”。查看预览图时，图片信息面板显示预览图的尺寸。
 
 ### 预览 3D 文件
 
@@ -125,11 +141,10 @@ FreeView 是一款开源的 Windows 看图软件。打开一张照片，就能�
 - **自定义按键**　在“鼠标”中更改滚轮和按键的用途。在“键盘”中找到操作，点“添加”，再按下新的快捷键。
 - **整理文件**　在“文件”中设置外部编辑器和复制、移动的目标文件夹。也可以在这里调整删除确认。
 
-### 设计文件与资源管理器
+### 资源管理器扩展
 
-在“设置 → 文件”中按需启用以下功能。三项默认都关闭。
+以下两项功能默认关闭，可在“设置 → 文件”中分别启用。
 
-- **在 FreeView 中预览设计文件**　预览 AI、EPS、SVG 和 PDF 首页。面板显示预览图的尺寸。部分没有内嵌预览的 EPS 和旧版 AI 文件需要另装 Ghostscript。
 - **缩略图与预览组件**　在资源管理器中预览 AI、PSD、PSB、EPS 和 SVG。PDF 仅提供缩略图。安装时请取消勾选已有预览程序的格式，卸载组件无法恢复被替换的程序。
 - **图片格式转换**　在 Windows 11 中启用时需要管理员确认。右键单击图片，选择“FreeView 格式转换”，可在原目录另存为 JPG、PNG、WebP、BMP、GIF、TIFF 或 ICO。要压缩 PNG、JPG 或 WebP，另行开启“转换时压缩图片”。
 
@@ -144,7 +159,6 @@ FreeView 是一款开源的 Windows 看图软件。打开一张照片，就能�
 - **安装**　安装包未签名，Windows 可能提示“未知发布者”。资源管理器组件和 Ghostscript 需要单独卸载。
 - **压缩包**　要重命名、复制到文件夹、移动或删除其中的图片，请先解压。
 - **手机和相机照片**　HEIC 和 JPEG XL 可直接打开。查看 AVIF 需要“AV1 视频扩展”，查看 RAW 需要“Raw 图像扩展”。缺少扩展时，请按提示从 Microsoft Store 安装。这四种格式只显示第一帧。
-- **设计稿**　查看 PSD 或 PSB 时，FreeView 读取文件中的合成图。在 Photoshop 中保存时，请开启“最大兼容性”。如果 SVG 缺少文字，可开启设计文件预览。
 - **动图与多页文件**　动图过大时无法逐帧查看。格式转换只取动图的第一帧或多页 TIFF 的第一页。
 
 ## 来源与许可
