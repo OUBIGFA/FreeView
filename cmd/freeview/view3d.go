@@ -568,17 +568,20 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 					return v.renderF3DBarControls(cx, sc, pillBtn)
 				}
 				var btns []core.Node
-				btns = append(btns,
-					pillBtn("mode-3d-scene", locales.Mode3DScene(cx),
-						func() bool { return v.in3DSceneMode() && v.activeScene3D() == v.img.Get().pic.Scene3D },
-						func() { v.show3DMode(scene3d.ViewModeScene) }),
-					pillBtn("mode-3d-thumb", locales.Mode3DThumbnail(cx),
-						func() bool { return v.view3d.mode.Get() == scene3d.ViewModeThumbnail },
-						func() { v.show3DMode(scene3d.ViewModeThumbnail) }),
-					pillBtn("mode-3d-gallery", locales.Mode3DGallery(cx),
-						func() bool { return v.view3d.mode.Get() == scene3d.ViewModeGallery },
-						func() { v.show3DMode(scene3d.ViewModeGallery) }),
-				)
+				for _, mode := range sc.AvailableModes {
+					var id, label string
+					switch mode {
+					case scene3d.ViewModeScene:
+						id, label = "mode-3d-scene", locales.Mode3DScene(cx)
+					case scene3d.ViewModeThumbnail:
+						id, label = "mode-3d-thumb", locales.Mode3DThumbnail(cx)
+					case scene3d.ViewModeGallery:
+						id, label = "mode-3d-gallery", locales.Mode3DGallery(cx)
+					}
+					btns = append(btns, pillBtn(id, label,
+						func() bool { return v.view3d.mode.Get() == mode && v.activeScene3D() == v.img.Get().pic.Scene3D },
+						func() { v.show3DMode(mode) }))
+				}
 				if v.view3d.mode.Get() != scene3d.ViewModeScene {
 					return core.Group(btns)
 				}

@@ -66,31 +66,24 @@ func ParseSubstance(data []byte, filePath string) (*Scene, error) {
 		Kind:           KindSubstance,
 		Format:         format,
 		Title:          filepath.Base(filePath),
-		AvailableModes: []ViewMode{ViewModeScene, ViewModeThumbnail, ViewModeGallery},
-		DefaultMode:    ViewModeScene,
 		DefaultShading: ShadingPBR,
 	}
 
-	if !bytes.HasPrefix(data, sppHDF5Magic) {
-		// Non-HDF5 preset variant (.spsm/.spmsk/.sppr) — carve embedded preview or HBO metadata.
-		return parseSubstancePresetFallback(data, scene, ext)
-	}
-
-	f, err := hdf5.OpenReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return parseSubstancePresetFallback(data, scene, ext)
-	}
-	defer f.Close()
-	// Bound per-dataset read limit safely for large 4K texture-cache blobs.
-	f.SetReadLimit(128 << 20)
-
 	datasets := map[string]*hdf5.Dataset{}
-	f.Walk(func(p string, obj hdf5.Object) {
-		if ds, ok := obj.(*hdf5.Dataset); ok {
-			norm := strings.TrimPrefix(p, "/")
-			datasets[norm] = ds
+	if bytes.HasPrefix(data, sppHDF5Magic) {
+		if file, err := hdf5.OpenReader(bytes.NewReader(data), int64(len(data))); err == nil {
+			defer file.Close()
+			file.SetReadLimit(128 << 20)
+			file.Walk(func(path string, obj hdf5.Object) {
+				if dataset, ok := obj.(*hdf5.Dataset); ok {
+					datasets[strings.TrimPrefix(path, "/")] = dataset
+				}
+			})
 		}
-	})
+	}
+	if len(datasets) == 0 && ext != ".spp" {
+		return parseSubstancePresetFallback(data, scene, ext)
+	}
 
 	// 1. Read projectsettings.ini for Painter version metadata if present.
 	if ds := datasets["projectsettings.ini"]; ds != nil {
@@ -142,13 +135,9 @@ func ParseSubstance(data []byte, filePath string) (*Scene, error) {
 	}
 
 	// 4. Parse paint/scene.assbin (Substance's Assimp binary dump) for 3D geometry & material assignments.
-	var assScene *assbinScene
-	if ds := datasets["paint/scene.assbin"]; ds != nil {
-		if raw, err := readHDF5Bytes(ds); err == nil {
-			if sc, err := parseAssbin(raw); err == nil {
-				assScene = sc
-			}
-		}
+	assScene := readSPPScene(datasets["paint/scene.assbin"], data)
+	if (assScene == nil || len(assScene.parts) == 0) && ext == ".spp" && scene.Thumbnail == nil {
+		scene.Thumbnail = extractEmbeddedImage(data)
 	}
 
 	// 5. Decode texture-cache/<materialUID>/<stackUID>/<channel> (and UDIM tile subkeys)
@@ -252,6 +241,18 @@ func ParseSubstance(data []byte, filePath string) (*Scene, error) {
 				scene.Meshes = append(scene.Meshes, buildSPPMesh(part, matIdx, tsName, udim))
 			}
 		}
+	} else if ext == ".spp" {
+		for _, tiles := range cacheByMatUID {
+			for _, tile := range tiles {
+				if tile.BaseColor != nil {
+					scene.Gallery = append(scene.Gallery, GalleryItem{
+						Title:    fmt.Sprintf("UDIM %d", tile.UDIM),
+						Category: "texture",
+						Image:    downscalePreview(tile.BaseColor, 256),
+					})
+				}
+			}
+		}
 	} else {
 		// Template / Smart Material / Smart Mask / Preset (.spt, .spsm, .spmsk, .sppr):
 		// Render a 3D PBR preview sphere using extracted texture/channel maps or thumbnail.
@@ -306,13 +307,7 @@ func ParseSubstance(data []byte, filePath string) (*Scene, error) {
 		})
 	}
 
-	scene.ComputeBoundsAndStats()
-	if scene.Thumbnail == nil && len(scene.Meshes) > 0 {
-		if thumb, err := RenderOffscreen(scene, 256, 256, ShadingPBR); err == nil {
-			scene.Thumbnail = thumb
-		}
-	}
-	return scene, nil
+	return scene.finishNative()
 }
 
 func parseSubstancePresetFallback(data []byte, scene *Scene, ext string) (*Scene, error) {
@@ -333,22 +328,62 @@ func parseSubstancePresetFallback(data []byte, scene *Scene, ext string) (*Scene
 	scene.TextureSets = []string{matName}
 	scene.Meshes = []Mesh{MakePreviewSphere(matName, 24, 36, 1.0, 0)}
 	scene.DefaultMode = ViewModeThumbnail
-	scene.ComputeBoundsAndStats()
-	return scene, nil
+	return scene.finishNative()
+}
+
+func readSPPScene(dataset *hdf5.Dataset, data []byte) *assbinScene {
+	if dataset != nil {
+		if raw, err := readHDF5Bytes(dataset); err == nil {
+			scene, _ := parseAssbin(raw)
+			return scene
+		}
+	}
+	signature := []byte("ASSIMP.binary-dump")
+	start := bytes.Index(data, signature)
+	if start < 0 || bytes.Contains(data[start+len(signature):], signature) {
+		return nil
+	}
+	scene, _ := parseAssbin(data[start:])
+	return scene
 }
 
 func readHDF5Bytes(ds *hdf5.Dataset) ([]byte, error) {
+	const batch = 4 << 20
+	shape, err := ds.Shape()
+	if err != nil {
+		return nil, err
+	}
+	if len(shape) == 1 && shape[0] > batch {
+		if shape[0] > 512<<20 {
+			return nil, errors.New("Painter dataset exceeds 512 MiB")
+		}
+		var result []byte
+		for offset := uint64(0); offset < shape[0]; offset += batch {
+			count := min(batch, shape[0]-offset)
+			part, err := ds.ReadSlice([]uint64{offset}, []uint64{count})
+			if err != nil {
+				return nil, err
+			}
+			values, ok := part.([]float64)
+			if !ok || uint64(len(values)) != count {
+				return nil, errors.New("invalid Painter byte dataset")
+			}
+			if result == nil {
+				result = make([]byte, shape[0])
+			}
+			for index, value := range values {
+				result[int(offset)+index] = byte(int(value))
+			}
+		}
+		return result, nil
+	}
 	vals, err := ds.Read()
 	if err != nil {
 		return nil, err
 	}
 	out := make([]byte, len(vals))
-	for i, v := range vals {
-		iv := int(v)
-		if iv < 0 {
-			iv &= 0xff
-		}
-		out[i] = byte(iv)
+	for index, value := range vals {
+		out[index] = byte(int(value))
 	}
 	return out, nil
 }
@@ -390,15 +425,18 @@ func parseAssbin(b []byte) (*assbinScene, error) {
 	le := binary.LittleEndian
 	sc := &assbinScene{}
 	o := 512
-	sceneSize := int(le.Uint64(b[o : o+8]))
-	sceneEnd := min(o+sceneSize, len(b))
+	sceneSize := le.Uint64(b[o : o+8])
+	if sceneSize > uint64(len(b)-o) {
+		return nil, errors.New("truncated assbin scene")
+	}
+	sceneEnd := o + int(sceneSize)
 	o += 8
 	o += 4 // scene flags
 	if o+8 > sceneEnd {
 		return nil, errors.New("truncated assbin root node")
 	}
 	nodeSize := int(le.Uint64(b[o : o+8]))
-	if nodeSize <= 0 || o+nodeSize > sceneEnd {
+	if nodeSize < 8 || nodeSize > sceneEnd-o {
 		return nil, errors.New("invalid assbin node size")
 	}
 	o += nodeSize
@@ -412,10 +450,10 @@ func parseAssbin(b []byte) (*assbinScene, error) {
 			break
 		}
 		size := int(le.Uint64(b[o : o+8]))
-		end := o + size
-		if size < 24 || end > sceneEnd {
+		if size < 24 || size > sceneEnd-o {
 			break
 		}
+		end := o + size
 		o += 8
 		if o+4 > end {
 			break
@@ -502,6 +540,9 @@ func parseAssbin(b []byte) (*assbinScene, error) {
 		if o+4 <= end {
 			nf := int(le.Uint32(b[o : o+4]))
 			o += 4
+			if nf > (end-o)/20 {
+				return nil, errors.New("invalid assbin face count")
+			}
 			indices = make([]uint32, 0, nf*3)
 			for range nf {
 				if o+8 > end {
@@ -511,7 +552,7 @@ func parseAssbin(b []byte) (*assbinScene, error) {
 				ni := int(le.Uint32(b[o+4 : o+8]))
 				o += 8
 				if ni < 3 || o+ni*4 > end {
-					break
+					return nil, errors.New("invalid assbin polygon size")
 				}
 				v0 := le.Uint32(b[o : o+4])
 				for k := 1; k+1 < ni; k++ {
@@ -523,6 +564,9 @@ func parseAssbin(b []byte) (*assbinScene, error) {
 			}
 		}
 		if len(pos) > 0 && len(indices) >= 3 {
+			if int(slices.Max(indices)) >= len(pos) {
+				return nil, errors.New("assbin index outside vertex array")
+			}
 			sc.parts = append(sc.parts, assbinPart{
 				name:      name,
 				material:  matIdx,

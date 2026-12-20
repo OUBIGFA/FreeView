@@ -18,7 +18,7 @@ import (
 // - Object (OB) referencing the Mesh with a 4x4 obmat
 // - Camera Object (OB type=11)
 // - SDNA (DNA1) self-describing table
-func buildSyntheticBlend(t *testing.T, blender5 bool) []byte {
+func buildSyntheticBlend(t *testing.T, blender5, attributes bool) []byte {
 	t.Helper()
 	le := binary.LittleEndian
 	var buf bytes.Buffer
@@ -140,7 +140,29 @@ func buildSyntheticBlend(t *testing.T, blender5 bool) []byte {
 	_ = binary.Write(&meBuf, le, uint64(0x2400))
 	// mat ptr
 	_ = binary.Write(&meBuf, le, uint64(0x1100))
-	writeBlock("ME", 3, 0x3000, 1, meBuf.Bytes())
+	if attributes {
+		mesh := append([]byte{}, meBuf.Bytes()[:84]...)
+		mesh = le.AppendUint64(mesh, 0x5000)
+		mesh = le.AppendUint32(mesh, 2)
+		for index := range 2 {
+			writeBlock("ME", 3, 0x3000+uint64(index), 1, mesh)
+			writeBlock("DATA", 5, 0x5000, 2, []byte{
+				0, 0x51, 0, 0, 0, 0, 0, 0, 0, 0x53, 0, 0, 0, 0, 0, 0,
+				0, 0x52, 0, 0, 0, 0, 0, 0, 0, 0x54, 0, 0, 0, 0, 0, 0,
+			})
+			writeBlock("DATA", 0, 0x5100, 1, []byte("position\x00"))
+			writeBlock("DATA", 0, 0x5200, 1, []byte(".corner_vert\x00"))
+			writeBlock("DATA", 6, 0x5300, 1, le.AppendUint64(nil, 0x2000))
+			writeBlock("DATA", 6, 0x5400, 1, le.AppendUint64(nil, 0x2100))
+			positions := append([]byte{}, posBuf.Bytes()...)
+			le.PutUint32(positions, math.Float32bits(float32(index+1)))
+			writeBlock("DATA", 0, 0x2000, 4, positions)
+			writeBlock("DATA", 0, 0x2100, 12, loopBuf.Bytes())
+			writeBlock("DATA", 0, 0x2200, 5, foBuf.Bytes())
+		}
+	} else {
+		writeBlock("ME", 3, 0x3000, 1, meBuf.Bytes())
+	}
 
 	// Mesh Object block at 0x4000
 	var obBuf bytes.Buffer
@@ -155,6 +177,10 @@ func buildSyntheticBlend(t *testing.T, blender5 bool) []byte {
 	_ = binary.Write(&obBuf, le, uint64(0x3000))
 	_ = binary.Write(&obBuf, le, uint64(0))
 	writeBlock("OB", 4, 0x4000, 1, obBuf.Bytes())
+	if attributes {
+		le.PutUint64(obBuf.Bytes()[130:], 0x3001)
+		writeBlock("OB", 4, 0x4001, 1, obBuf.Bytes())
+	}
 
 	// Camera Object block at 0x4100
 	var camBuf bytes.Buffer
@@ -176,13 +202,14 @@ func buildSyntheticBlend(t *testing.T, blender5 bool) []byte {
 		"totlayer", "*layers",
 		"r", "g", "b", "a", "metallic", "roughness", "*nodetree", "*preview",
 		"totvert", "totpoly", "totloop", "*face_offset_indices", "vdata", "ldata", "*mat",
-		"obmat[16]",
+		"obmat[16]", "*name", "*dna_attributes", "dna_attributes_num", "attribute_storage",
 	}
 	types := []string{
 		"char", "short", "int", "float", "void",
 		"CustomDataLayer", "CustomData", "Material", "Mesh", "Object",
+		"Attribute", "AttributeArray", "AttributeStorage",
 	}
-	tlens := []uint16{1, 2, 4, 4, 0, 76, 12, 104, 116, 146}
+	tlens := []uint16{1, 2, 4, 4, 0, 76, 12, 104, 116, 146, 16, 8, 12}
 	type fieldSpec struct{ t, n uint16 }
 	structs := []struct {
 		typeIdx uint16
@@ -193,6 +220,14 @@ func buildSyntheticBlend(t *testing.T, blender5 bool) []byte {
 		{7, []fieldSpec{{0, 1}, {3, 5}, {3, 6}, {3, 7}, {3, 8}, {3, 9}, {3, 10}, {4, 11}, {4, 12}}},
 		{8, []fieldSpec{{0, 1}, {2, 13}, {2, 14}, {2, 15}, {4, 16}, {6, 17}, {6, 18}, {4, 19}}},
 		{9, []fieldSpec{{0, 1}, {1, 0}, {3, 20}, {4, 2}, {4, 19}}},
+		{10, []fieldSpec{{0, 21}, {4, 2}}},
+		{11, []fieldSpec{{4, 2}}},
+		{12, []fieldSpec{{10, 22}, {2, 23}}},
+	}
+	if attributes {
+		names[16] = "*poly_offset_indices"
+		tlens[8] = 96
+		structs[3].fields = []fieldSpec{{0, 1}, {2, 13}, {2, 14}, {2, 15}, {4, 16}, {12, 24}}
 	}
 
 	var dna bytes.Buffer
@@ -236,6 +271,21 @@ func buildSyntheticBlend(t *testing.T, blender5 bool) []byte {
 	return buf.Bytes()
 }
 
+func TestBlenderAttributeStorageUsesMeshLocalPointers(t *testing.T) {
+	scene, err := Parse(buildSyntheticBlend(t, true, true), "pair.blend1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scene.DefaultMode != ViewModeScene || len(scene.Meshes) != 2 || scene.Stats.TriangleCount != 8 {
+		t.Fatalf("scene stats: %+v", scene.Stats)
+	}
+	for index, mesh := range scene.Meshes {
+		if mesh.Vertices[0].Pos[0] != float32(index+1) {
+			t.Fatalf("mesh %d used another object's positions: %v", index, mesh.Vertices[0].Pos)
+		}
+	}
+}
+
 func TestParseBlender4And5AndCompression(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -248,7 +298,7 @@ func TestParseBlender4And5AndCompression(t *testing.T) {
 		{"blend5-zstd", true, "zstd"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			raw := buildSyntheticBlend(t, tc.blender5)
+			raw := buildSyntheticBlend(t, tc.blender5, false)
 			payload := raw
 			switch tc.compress {
 			case "gzip":

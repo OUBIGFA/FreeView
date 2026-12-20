@@ -59,8 +59,6 @@ func ParseZBrush(data []byte, filePath string) (*Scene, error) {
 		Kind:           KindZBrush,
 		Format:         format,
 		Title:          filepath.Base(filePath),
-		AvailableModes: []ViewMode{ViewModeScene, ViewModeThumbnail, ViewModeGallery},
-		DefaultMode:    ViewModeScene,
 		DefaultShading: ShadingMatCap,
 	}
 
@@ -120,7 +118,7 @@ func ParseZBrush(data []byte, filePath string) (*Scene, error) {
 		} else {
 			scene.DefaultShading = ShadingMatCap
 		}
-	} else {
+	} else if ext != ".ztl" && ext != ".zpr" {
 		// Material (.zmt), Brush (.zbp), or preset without explicit mesh data:
 		// present a live 3D MatCap preview sphere using the extracted MatCap / thumbnail.
 		sphereName := strings.TrimSuffix(scene.Title, ext)
@@ -153,13 +151,7 @@ func ParseZBrush(data []byte, filePath string) (*Scene, error) {
 		}}, scene.Gallery...)
 	}
 
-	scene.ComputeBoundsAndStats()
-	if scene.Thumbnail == nil && len(scene.Meshes) > 0 {
-		if thumb, err := RenderOffscreen(scene, 256, 256, scene.DefaultShading); err == nil {
-			scene.Thumbnail = thumb
-		}
-	}
-	return scene, nil
+	return scene.finishNative()
 }
 
 func cleanZString(b []byte) string {
@@ -232,7 +224,24 @@ func decodeZBrushPlanarRLE(src []byte, w, h int) *image.RGBA {
 		return nil
 	}
 	plane := w * h
-	need := plane * 3
+	buf := unpackZBrushRLE(src, plane*3)
+	if buf == nil {
+		return nil
+	}
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for i := range plane {
+		x, y := i%w, i/w
+		img.SetRGBA(x, y, color.RGBA{
+			R: buf[i],
+			G: buf[plane+i],
+			B: buf[plane*2+i],
+			A: 255,
+		})
+	}
+	return img
+}
+
+func unpackZBrushRLE(src []byte, need int) []byte {
 	buf := make([]byte, 0, need)
 	pos := 0
 	for len(buf) < need && pos < len(src) {
@@ -262,17 +271,7 @@ func decodeZBrushPlanarRLE(src []byte, w, h int) *image.RGBA {
 	if len(buf) < need {
 		return nil
 	}
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	for i := range plane {
-		x, y := i%w, i/w
-		img.SetRGBA(x, y, color.RGBA{
-			R: buf[i],
-			G: buf[plane+i],
-			B: buf[plane*2+i],
-			A: 255,
-		})
-	}
-	return img
+	return buf
 }
 
 func extractZBrushThumbnail(data []byte, blocks []zbrushBlock) *image.RGBA {
@@ -388,10 +387,18 @@ func extractZBrushSubTools(data []byte, blocks []zbrushBlock) []Mesh {
 
 	var visit func(bs []zbrushBlock)
 	visit = func(bs []zbrushBlock) {
-		for _, b := range bs {
+		for index, b := range bs {
 			if (b.typ == 0x0c || b.typ == 0x0e) && len(b.payload) > 2 {
-				if name := cleanZString(b.payload[2:]); name != "" && len(name) < 96 {
+				if name := filepath.Base(cleanZString(b.payload[2:])); name != "." && len(name) < 96 {
 					lastName = name
+				}
+			}
+			if index+1 < len(bs) && b.typ >= 42 && bs[index+1].typ >= 15 && bs[index+1].typ <= 20 {
+				name := nonEmpty(lastName, fmt.Sprintf("SubTool_%d", len(meshes)+1))
+				if mesh, ok := zbrushSubTool(b, bs[index+1], name); ok {
+					meshes = append(meshes, mesh)
+					lastName = ""
+					continue
 				}
 			}
 			// Mesh block types: 84 (2022–2024), 92 (2025–2026), or explicit structured mesh payload "ZMSH"

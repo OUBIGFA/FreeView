@@ -136,6 +136,25 @@ func buildSyntheticAssbin(matUID uint64, matName string) []byte {
 	return out.Bytes()
 }
 
+func TestSubstanceRecoversEmbeddedSceneBeforePreview(t *testing.T) {
+	preview := makePNGBytes(t, 32, 32, color.RGBA{160, 40, 100, 255})
+	data := append(append([]byte{}, sppHDF5Magic...), preview...)
+	dump := buildSyntheticAssbin(1, "Panel")
+	scene, err := Parse(append(data, dump...), "project.SPP")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scene.DefaultMode != ViewModeScene || scene.Stats.VertexCount != 6 || scene.Stats.TriangleCount != 2 {
+		t.Fatalf("expected the embedded model, got %+v", scene.Stats)
+	}
+	for _, invalid := range [][]byte{dump[:len(dump)-1], bytes.Repeat(dump, 2)} {
+		scene, err := Parse(append(data, invalid...), "project.spp")
+		if err != nil || scene.DefaultMode != ViewModeThumbnail || len(scene.Meshes) != 0 {
+			t.Fatalf("expected a saved preview, got %v, %v", scene, err)
+		}
+	}
+}
+
 func TestParseSubstanceMultiUDIMSPPAndPresets(t *testing.T) {
 	tmp := t.TempDir()
 	sppPath := filepath.Join(tmp, "hero.spp")

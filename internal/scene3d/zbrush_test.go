@@ -33,6 +33,61 @@ func encodeZBrushPlanarRLE(r, g, b uint8, w, h int) []byte {
 	return out
 }
 
+func TestZBrushPlanarSubTools(t *testing.T) {
+	order := binary.LittleEndian
+	array := func(stride int, values []uint32) []byte {
+		var raw bytes.Buffer
+		if err := binary.Write(&raw, order, values); err != nil {
+			t.Fatal(err)
+		}
+		count := raw.Len() / stride
+		header := make([]byte, 18)
+		order.PutUint32(header, 1024)
+		order.PutUint32(header[4:], uint32(stride))
+		header[8], header[17] = 1, 1
+		order.PutUint32(header[9:], uint32(count))
+		order.PutUint32(header[13:], uint32(count))
+		chunkSize := 2 * stride
+		slots := (raw.Len()+chunkSize-1)/chunkSize + 1
+		packed := make([]byte, 20+4*slots)
+		order.PutUint32(packed, uint32(raw.Len()))
+		order.PutUint32(packed[4:], uint32(stride)*65537)
+		order.PutUint32(packed[8:], 1)
+		order.PutUint32(packed[12:], uint32(chunkSize))
+		order.PutUint32(packed[16:], uint32(slots))
+		for part := range slots - 1 {
+			chunk := raw.Next(chunkSize)
+			order.PutUint32(packed[20+part*4:], uint32(5+len(chunk)))
+			packed = append(packed, 1, 0, 0, 0, byte(256-len(chunk)))
+			for column := range stride {
+				for offset := column; offset < len(chunk); offset += stride {
+					packed = append(packed, chunk[offset])
+				}
+			}
+		}
+		return wrapZBlock(4, append(header, wrapZBlock(6, packed)...))
+	}
+	one := math.Float32bits(1)
+	points := array(12, []uint32{0, 0, 0, one, 0, 0, one, one, 0, 0, one, 0, one, one, one})
+	faces := array(16, []uint32{0, 1, 2, 3, 0, 2, 4, math.MaxUint32})
+	tool := append(wrapZBlock(75, points), wrapZBlock(18, faces)...)
+	data := append(make([]byte, 0x5c), wrapZBlock(12, []byte("\x00\x00Mask\x00"))...)
+	data = append(data, wrapZBlock(11, tool)...)
+	for _, name := range []string{"project.zpr", "tool.ztl"} {
+		scene, err := Parse(data, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if scene.DefaultMode != ViewModeScene || len(scene.Meshes) != 1 || scene.Meshes[0].Name != "Mask" ||
+			scene.Stats.VertexCount != 5 || scene.Stats.TriangleCount != 3 || scene.BoundsMin != [3]float32{0, -1, -1} {
+			t.Fatalf("%s: %+v, bounds %v", name, scene.Stats, scene.BoundsMin)
+		}
+	}
+	if _, err := Parse(data[:len(data)-12], "truncated.ztl"); err != ErrNoPreview {
+		t.Fatalf("truncated SubTool returned %v", err)
+	}
+}
+
 func TestParseZBrushAll11FormatsPolypaintPolyGroupsLayersMatCap(t *testing.T) {
 	le := binary.LittleEndian
 	// Build a realistic ZTL container with:
@@ -148,6 +203,12 @@ func TestParseZBrushAll11FormatsPolypaintPolyGroupsLayersMatCap(t *testing.T) {
 		s, err := ParseZBrush(zmtData, "asset"+ext)
 		if err != nil {
 			t.Fatalf("ParseZBrush(%s): %v", ext, err)
+		}
+		if ext == ".ztl" || ext == ".zpr" {
+			if len(s.Meshes) != 0 || s.DefaultMode != ViewModeThumbnail || s.Thumbnail == nil {
+				t.Fatalf("%s without a model should show its saved preview", ext)
+			}
+			continue
 		}
 		if s.Kind != KindZBrush || s.MatCap == nil || len(s.Meshes) == 0 {
 			t.Fatalf("ParseZBrush(%s) incomplete", ext)

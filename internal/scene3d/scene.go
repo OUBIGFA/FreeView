@@ -250,6 +250,32 @@ func NewF3DScene(filePath string, data []byte) *Scene {
 	}
 }
 
+func (scene *Scene) finishNative() (*Scene, error) {
+	scene.ComputeBoundsAndStats()
+	if len(scene.Meshes) > 0 {
+		scene.AvailableModes = append(scene.AvailableModes, ViewModeScene)
+	}
+	if scene.Thumbnail != nil {
+		scene.AvailableModes = append(scene.AvailableModes, ViewModeThumbnail)
+	} else if len(scene.Meshes) > 0 {
+		thumbnail, err := RenderOffscreen(scene, 256, 256, scene.DefaultShading)
+		if err != nil && len(scene.Gallery) == 0 {
+			return nil, err
+		}
+		scene.Thumbnail = thumbnail
+	}
+	if len(scene.Gallery) > 0 {
+		scene.AvailableModes = append(scene.AvailableModes, ViewModeGallery)
+	}
+	if len(scene.AvailableModes) == 0 {
+		return nil, ErrNoPreview
+	}
+	if !slices.Contains(scene.AvailableModes, scene.DefaultMode) {
+		scene.DefaultMode = scene.AvailableModes[0]
+	}
+	return scene, nil
+}
+
 // SceneStats summarizes geometry and asset counts for the info HUD.
 type SceneStats struct {
 	MeshCount       int
@@ -396,6 +422,25 @@ func (s *Scene) ApplySculptLayers(mi int) {
 		}
 	}
 	recomputeSmoothNormals(m)
+}
+
+func polygonIndices(faceCount, vertexCount int, corner func(face, slot int) uint32) []uint32 {
+	indices := make([]uint32, 0, faceCount*6)
+	for face := range faceCount {
+		first, second := corner(face, 0), corner(face, 1)
+		third, fourth := corner(face, 2), corner(face, 3)
+		if int(first) >= vertexCount || int(second) >= vertexCount || int(third) >= vertexCount {
+			return nil
+		}
+		indices = append(indices, first, second, third)
+		if fourth != third && fourth != math.MaxUint32 {
+			if int(fourth) >= vertexCount {
+				return nil
+			}
+			indices = append(indices, first, third, fourth)
+		}
+	}
+	return indices
 }
 
 func ensureNormals(m *Mesh) {

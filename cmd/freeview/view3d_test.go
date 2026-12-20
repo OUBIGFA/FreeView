@@ -88,6 +88,7 @@ func writeTestZTLWithLayer(t *testing.T, path string) {
 		}
 	}
 	f.Write(wrap(3, zlyr.Bytes()))
+	f.Write(makeTestPNG(t, 64, 48, color.RGBA{126, 108, 84, 255}))
 
 	if err := os.WriteFile(path, f.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
@@ -225,6 +226,44 @@ func TestViewer3DOpensByDefaultAndSwitchesModesShadingLayersAndRefs(t *testing.T
 	app.Settle()
 	if v.activeScene3D() != c4dScene {
 		t.Fatal("scene button did not restore the original model")
+	}
+}
+
+func TestViewerProjectOffersOnlyAvailableModes(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	dir := t.TempDir()
+	model := filepath.Join(dir, "01-model.ztl")
+	writeTestZTLWithLayer(t, model)
+	preview := filepath.Join(dir, "02-preview.c4d")
+	data := append([]byte("QC4DC4D6"), makeTestPNG(t, 48, 32, color.RGBA{80, 100, 90, 255})...)
+	data = append(data, makeTestPNG(t, 32, 32, color.RGBA{150, 90, 40, 255})...)
+	if err := os.WriteFile(preview, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var viewer *viewer
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		viewer = newViewer(cx)
+		return viewer.render(cx)
+	}, nsgotest.Size(960, 640))
+	app.Post(func() { viewer.open(preview) })
+	app.WaitUntil(3*time.Second, func() bool { return app.Exists("id:mode-3d-thumb") })
+	if app.Exists("id:mode-3d-scene") || app.Exists("id:gpu-3d-view") || viewer.view3d.mode.Get() != scene3d.ViewModeThumbnail {
+		t.Fatal("a preview-only document offered a 3D model")
+	}
+	app.Press("id:mode-3d-gallery")
+	app.Settle()
+	app.Press("id:gallery-3d-item-1")
+	app.Settle()
+	if !viewer.in3DSceneMode() || app.Exists("id:mode-3d-scene") {
+		t.Fatal("material preview should be temporary")
+	}
+	app.Press("id:mode-3d-thumb")
+	app.Settle()
+	app.Post(func() { viewer.step(-1) })
+	app.WaitUntil(3*time.Second, func() bool { return viewer.in3DSceneMode() })
+	if !app.Exists("id:mode-3d-scene") || viewer.activeScene3D().Kind != scene3d.KindZBrush {
+		t.Fatal("switching to a model should restore the scene controls")
 	}
 }
 

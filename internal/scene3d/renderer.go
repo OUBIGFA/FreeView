@@ -271,6 +271,13 @@ type gpuMesh struct {
 	metallic  float32
 	roughness float32
 	emissive  [3]float32
+	hasPaint  bool
+	bindGroup *gpu.BindGroup
+	ubuf      *gpu.Buffer
+	gpuTextures
+}
+
+type gpuTextures struct {
 	hasBase   bool
 	hasNorm   bool
 	hasRough  bool
@@ -278,13 +285,10 @@ type gpuMesh struct {
 	hasHeight bool
 	hasAO     bool
 	hasEmiss  bool
-	hasPaint  bool
 	texBase   *gpu.Texture
 	texNorm   *gpu.Texture
 	texORM    *gpu.Texture
 	texHE     *gpu.Texture
-	bindGroup *gpu.BindGroup
-	ubuf      *gpu.Buffer
 }
 
 // NewRenderer creates a 3D renderer bound to dev and uploads scene geometry
@@ -390,6 +394,7 @@ func NewRenderer(cx *core.Scope, dev *gpu.Device, scene *Scene) (*Renderer, erro
 }
 
 func (r *Renderer) uploadScene(scene *Scene) error {
+	textures := make(map[*TextureTile]gpuTextures)
 	for i := range scene.Meshes {
 		m := &scene.Meshes[i]
 		if len(m.Vertices) == 0 || len(m.Indices) < 3 {
@@ -434,10 +439,12 @@ func (r *Renderer) uploadScene(scene *Scene) error {
 			metallic:  0.05,
 			roughness: 0.48,
 			hasPaint:  m.HasPolypaint,
-			texBase:   r.defaultWhite,
-			texNorm:   r.defaultNorm,
-			texORM:    r.defaultORM,
-			texHE:     r.defaultHE,
+			gpuTextures: gpuTextures{
+				texBase: r.defaultWhite,
+				texNorm: r.defaultNorm,
+				texORM:  r.defaultORM,
+				texHE:   r.defaultHE,
+			},
 		}
 		if m.MaterialIndex >= 0 && m.MaterialIndex < len(scene.Materials) {
 			mat := scene.Materials[m.MaterialIndex]
@@ -448,7 +455,9 @@ func (r *Renderer) uploadScene(scene *Scene) error {
 			gm.roughness = mat.Roughness
 			gm.emissive = mat.Emissive
 			tile := pickTile(mat.Tiles, m.UDIM)
-			if tile != nil {
+			if uploaded, ok := textures[tile]; ok {
+				gm.gpuTextures = uploaded
+			} else if tile != nil {
 				if tile.BaseColor != nil {
 					if tex, err := uploadImageTex(r.scope, r.dev, tile.BaseColor); err == nil {
 						gm.texBase, gm.hasBase = tex, true
@@ -476,6 +485,7 @@ func (r *Renderer) uploadScene(scene *Scene) error {
 						gm.hasEmiss = tile.Emissive != nil
 					}
 				}
+				textures[tile] = gm.gpuTextures
 			}
 		}
 		bg, err := r.dev.CreateBindGroup(r.scope, r.layout, []gpu.BindGroupEntry{

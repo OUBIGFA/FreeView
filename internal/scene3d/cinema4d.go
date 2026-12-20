@@ -25,11 +25,6 @@ import (
 // - Audits external texture links in the sibling `tex/` directory (and direct
 //   paths) referenced by ASCII or UTF-16LE/BE HyperFile strings, reporting found
 //   vs missing files and loading found textures onto materials.
-// - Extracts polygon mesh geometry from classic C4D chunks / HyperFile polygon
-//   containers (or structured "C4DM" blocks) into the real-time 3D viewport,
-//   falling back gracefully to a material-textured 3D sphere or embedded preview
-//   when procedural generators/Cineware evaluation would otherwise be required.
-
 var c4dTexExtRe = regexp.MustCompile(`(?i)[A-Za-z0-9_.\-\\/: ]+\.(?:png|jpe?g|tga|tif|tiff|bmp|webp|psd|exr|hdr|dds)`)
 
 // ParseCinema4D parses a Cinema 4D .c4d scene file.
@@ -43,8 +38,6 @@ func ParseCinema4D(data []byte, filePath string) (*Scene, error) {
 		Format:         "C4D",
 		Version:        detectC4DVersion(data),
 		Title:          filepath.Base(filePath),
-		AvailableModes: []ViewMode{ViewModeScene, ViewModeThumbnail, ViewModeGallery},
-		DefaultMode:    ViewModeScene,
 		DefaultShading: ShadingPBR,
 	}
 
@@ -115,69 +108,21 @@ func ParseCinema4D(data []byte, filePath string) (*Scene, error) {
 		}
 	}
 
-	// 3. Extract polygon meshes (structured C4D polygon chunks or HyperFile geometry blocks).
-	meshes := extractC4DMeshes(data)
-	if len(meshes) == 0 && len(embeddedImgs) == 0 && len(loadedTextures) == 0 {
-		return nil, ErrNoPreview
-	}
-	if len(meshes) > 0 {
-		// Ensure at least one material exists so loaded tex/ textures bind to the 3D scene.
-		if len(scene.Materials) == 0 {
-			mat := Material{
-				Name:      "C4D Material",
-				BaseColor: [4]float32{0.76, 0.76, 0.78, 1},
-				Metallic:  0.08,
-				Roughness: 0.44,
-			}
-			if len(loadedTextures) > 0 {
-				mat.Tiles = []TextureTile{{UDIM: 1001, BaseColor: loadedTextures[0]}}
-			}
-			scene.Materials = append(scene.Materials, mat)
-		} else if len(loadedTextures) > 0 && len(scene.Materials[0].Tiles) == 0 {
-			scene.Materials[0].Tiles = []TextureTile{{UDIM: 1001, BaseColor: loadedTextures[0]}}
-		}
-		for i := range meshes {
-			if meshes[i].MaterialIndex < 0 {
-				meshes[i].MaterialIndex = 0
-			}
-			scene.TextureSets = append(scene.TextureSets, meshes[i].Name)
-		}
-		scene.Meshes = meshes
-	} else {
-		// On-demand material sphere in the real-time 3D viewport when a file holds
-		// only procedural generators or preview bitmaps.
-		mat := Material{
-			Name:      strings.TrimSuffix(scene.Title, ".c4d"),
-			BaseColor: [4]float32{0.74, 0.75, 0.78, 1},
-			Metallic:  0.12,
-			Roughness: 0.38,
-		}
-		if len(loadedTextures) > 0 {
-			mat.Tiles = []TextureTile{{UDIM: 1001, BaseColor: loadedTextures[0]}}
-		} else if len(scene.Materials) > 0 {
-			mat = scene.Materials[0]
-		}
-		if len(scene.Materials) == 0 {
-			scene.Materials = []Material{mat}
-		}
-		scene.TextureSets = []string{mat.Name}
-		scene.Meshes = []Mesh{MakePreviewSphere(mat.Name, 28, 40, 1.0, 0)}
-		if scene.Thumbnail != nil {
-			// When only embedded preview is available without raw polygon cache,
-			// show the real-time 3D view if tex/ or materials exist, otherwise thumbnail first.
-			if len(loadedTextures) == 0 && len(embeddedImgs) <= 1 {
-				scene.DefaultMode = ViewModeThumbnail
-			}
+	scene.Meshes = extractC4DMeshes(data)
+	if len(scene.Meshes) > 0 && len(loadedTextures) > 0 {
+		materialIndex := len(scene.Materials)
+		scene.Materials = append(scene.Materials, Material{
+			Name:      "C4D Material",
+			BaseColor: [4]float32{0.76, 0.76, 0.78, 1},
+			Metallic:  0.08,
+			Roughness: 0.44,
+			Tiles:     []TextureTile{{UDIM: 1001, BaseColor: loadedTextures[0]}},
+		})
+		for index := range scene.Meshes {
+			scene.Meshes[index].MaterialIndex = materialIndex
 		}
 	}
-
-	scene.ComputeBoundsAndStats()
-	if scene.Thumbnail == nil && len(scene.Meshes) > 0 {
-		if thumb, err := RenderOffscreen(scene, 256, 256, ShadingPBR); err == nil {
-			scene.Thumbnail = thumb
-		}
-	}
-	return scene, nil
+	return scene.finishNative()
 }
 
 func detectC4DVersion(data []byte) string {
@@ -353,6 +298,10 @@ func resolveC4DTexPath(ref, baseDir string) (string, bool) {
 func extractC4DMeshes(data []byte) []Mesh {
 	var meshes []Mesh
 	scan := func(buf []byte) {
+		if objects := c4dObjects(buf); len(objects) > 0 {
+			meshes = append(meshes, objects...)
+			return
+		}
 		// Structured polygon record "C4DM"
 		pos := 0
 		for pos+16 < len(buf) {

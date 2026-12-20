@@ -9,7 +9,9 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+	"unicode/utf16"
 )
 
 func makePNGBytes(t *testing.T, w, h int, c color.RGBA) []byte {
@@ -109,5 +111,85 @@ func TestNoPlaceholderForUnreadableScenes(t *testing.T) {
 		if _, err := Parse(make([]byte, 128), name); err != ErrNoPreview {
 			t.Errorf("%s: got %v, want no preview", name, err)
 		}
+	}
+}
+
+func TestNativeProjectWithoutMeshShowsSavedPreview(t *testing.T) {
+	preview := makePNGBytes(t, 48, 32, color.RGBA{70, 102, 113, 255})
+	for _, name := range []string{"Project.C4D", "Project.SPP", "Sculpt.ZPR", "Sculpt.ZTL"} {
+		data := append(make([]byte, 100), preview...)
+		data = append(data, makePNGBytes(t, 20, 20, color.RGBA{50, 0, 222, 255})...)
+		scene, err := Parse(data, name)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if scene.DefaultMode != ViewModeThumbnail || scene.Thumbnail.Bounds().Dx() != 48 ||
+			len(scene.Meshes) != 0 || slices.Contains(scene.AvailableModes, ViewModeScene) {
+			t.Errorf("%s: modes %v, meshes %d", name, scene.AvailableModes, len(scene.Meshes))
+		}
+	}
+}
+
+func TestCinema4DCachedPolygonReplacesSourcePrimitive(t *testing.T) {
+	var file bytes.Buffer
+	file.WriteString("QC4DC4D6")
+	write := func(value any) {
+		if err := binary.Write(&file, binary.BigEndian, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	object := func(kind uint32, name string) {
+		text := utf16.Encode([]rune(name))
+		file.WriteByte(0x82)
+		write(uint32(len(text) * 2))
+		write(text)
+		for _, value := range []uint32{0, 1, 0} {
+			file.WriteByte(15)
+			write(value)
+		}
+		file.WriteByte(0x80)
+		write(uint32(14))
+		file.Write([]byte{1, 0, 1, 0xad, 0xf0, 0, 0, 0, 0, 15})
+		write(kind)
+	}
+	transform := func(horizontal float64) {
+		file.Write([]byte{1, 0, 1, 0xad, 0xe4, 0, 0, 0, 10})
+		for _, vector := range [][3]float64{{horizontal, 0, 0}, {1, 1, 1}, {}} {
+			file.WriteByte(0x17)
+			write(vector)
+		}
+	}
+	file.Write([]byte{1, 0, 1, 0xad, 0xe2, 15, 0, 0, 4, 0x4c, 15, 0, 0, 0, 23, 23})
+	write([3]float64{10, 2, 3})
+	object(5159, "变形")
+	transform(0)
+	primitive, err := Parse(file.Bytes(), "sample.c4d")
+	if err != nil || primitive.Stats.TriangleCount != 12 || primitive.BoundsMin[0] != -5 {
+		t.Fatalf("primitive: %v, %v", primitive, err)
+	}
+	file.Write([]byte{15, 0x80, 0, 0, 0, 15, 0, 0, 0x13, 0xec, 1, 0, 15, 0x46, 0x83, 0, 0, 0, 0})
+	file.Write([]byte{1, 0, 1, 0xad, 0xe2})
+	object(5100, "变形")
+	file.Write([]byte{1, 0, 0, 0x15, 0xe4, 0, 0, 0, 0, 15})
+	write(uint32(1))
+	for _, corner := range []uint32{0, 1, 2, 3} {
+		file.Write([]byte{0x8c, 0, 0, 0, 5, 3})
+		write(corner)
+	}
+	file.Write([]byte{1, 0, 0, 0x15, 0xe0, 0, 0, 0, 0, 15})
+	write(uint32(4))
+	for _, plane := range [][4]float64{{0, 1, 1, 0}, {0, 0, 2, 2}, {0, 0, 1, 1}} {
+		file.Write([]byte{0x8c, 0, 0, 0, 33, 6})
+		write(plane)
+	}
+	transform(5)
+	scene, err := Parse(file.Bytes(), "sample.c4d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scene.DefaultMode != ViewModeScene || !slices.Equal(scene.AvailableModes, []ViewMode{ViewModeScene}) ||
+		scene.Thumbnail == nil || len(scene.Meshes) != 1 || scene.Stats.TriangleCount != 2 ||
+		scene.Meshes[0].Name != "变形" || scene.BoundsMin != [3]float32{5, 0, -1} || scene.BoundsMax != [3]float32{6, 2, 0} {
+		t.Fatalf("cached geometry: %+v, bounds %v - %v", scene.Stats, scene.BoundsMin, scene.BoundsMax)
 	}
 }

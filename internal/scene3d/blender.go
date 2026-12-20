@@ -91,8 +91,6 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 		Format:         strings.ToUpper(strings.TrimPrefix(filepath.Ext(filePath), ".")),
 		Version:        formatBlendVersion(hdr.version),
 		Title:          filepath.Base(filePath),
-		AvailableModes: []ViewMode{ViewModeScene, ViewModeThumbnail, ViewModeGallery},
-		DefaultMode:    ViewModeScene,
 		DefaultShading: ShadingPBR,
 	}
 	if scene.Format == "" {
@@ -118,10 +116,8 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 
 	if dna == nil {
 		if scene.Thumbnail != nil {
-			scene.DefaultMode = ViewModeThumbnail
 			scene.Notes = append(scene.Notes, "DNA1 schema missing; showing embedded preview")
-			scene.ComputeBoundsAndStats()
-			return scene, nil
+			return scene.finishNative()
 		}
 		return nil, errors.New("blend file missing DNA1 structure table")
 	}
@@ -142,7 +138,7 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 		if st == nil {
 			continue
 		}
-		imgName := readBlendIDName(st, b.data)
+		imgName := dna.idName(st, b.data)
 		fileName := readCStringField(st, b.data, "filepath")
 		if fileName == "" {
 			fileName = readCStringField(st, b.data, "name")
@@ -238,7 +234,7 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 		if st == nil {
 			continue
 		}
-		name := nonEmpty(readBlendIDName(st, b.data), fmt.Sprintf("Material %d", len(scene.Materials)+1))
+		name := nonEmpty(dna.idName(st, b.data), fmt.Sprintf("Material %d", len(scene.Materials)+1))
 		r, g, bl := readFloatField(st, b.data, "r", hdr.endian, 0.78), readFloatField(st, b.data, "g", hdr.endian, 0.78), readFloatField(st, b.data, "b", hdr.endian, 0.78)
 		a := readFloatField(st, b.data, "a", hdr.endian, 1.0)
 		if a <= 0 {
@@ -298,7 +294,7 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 		if img := decodeBlendPreviewImage(pvPtr, byPtr, dna, hdr); img != nil {
 			cat := map[string]string{"OB": "object", "ME": "mesh", "GR": "collection"}[b.code]
 			scene.Gallery = append(scene.Gallery, GalleryItem{
-				Title:    nonEmpty(readBlendIDName(st, b.data), cat),
+				Title:    nonEmpty(dna.idName(st, b.data), cat),
 				Subtitle: cat,
 				Category: cat,
 				Image:    img,
@@ -313,7 +309,16 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 		if b.code != "ME" {
 			continue
 		}
-		pm := parseBlendMeshBlock(b, byPtr, dna, hdr, matIndexByPtr)
+		meshData := make(map[uint64]*blendBlock)
+		for next := i + 1; next < len(blocks) && blocks[next].code == "DATA"; next++ {
+			if ptr := blocks[next].oldPtr; ptr != 0 {
+				meshData[ptr] = &blocks[next]
+			}
+		}
+		if len(meshData) == 0 {
+			meshData = byPtr
+		}
+		pm := parseBlendMeshBlock(b, meshData, dna, hdr, matIndexByPtr)
 		if pm != nil && len(pm.verts) > 0 && len(pm.indices) >= 3 {
 			meshCache[b.oldPtr] = pm
 		}
@@ -331,7 +336,7 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 			continue
 		}
 		objType := readIntField(st, b.data, "type", hdr.endian, 0)
-		objName := nonEmpty(readBlendIDName(st, b.data), "Object")
+		objName := nonEmpty(dna.idName(st, b.data), "Object")
 		mat4 := readBlendObMat(st, b.data, hdr.endian)
 
 		// Camera object (OB_CAMERA == 11)
@@ -416,18 +421,7 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 		}}, scene.Gallery...)
 	}
 
-	scene.ComputeBoundsAndStats()
-	if len(scene.Meshes) == 0 && scene.Thumbnail != nil {
-		scene.DefaultMode = ViewModeThumbnail
-	} else if len(scene.Meshes) == 0 && len(scene.Gallery) > 0 {
-		scene.DefaultMode = ViewModeGallery
-	}
-	if scene.Thumbnail == nil && len(scene.Meshes) > 0 {
-		if thumb, err := RenderOffscreen(scene, 256, 256, ShadingPBR); err == nil {
-			scene.Thumbnail = thumb
-		}
-	}
-	return scene, nil
+	return scene.finishNative()
 }
 
 type parsedBlendMesh struct {
@@ -795,12 +789,14 @@ func (c *sdnaCatalog) structAt(nr int32) *dnaStruct {
 	return c.structs[nr]
 }
 
-func readBlendIDName(st *dnaStruct, data []byte) string {
-	// Embedded ID struct always starts at offset 0 of ID blocks; ID.name is
-	// 2-byte prefix + C string (e.g. "OBCube", "MEMesh", "MAMaterial").
-	if f, ok := st.fields["id"]; ok && f.offset+f.size <= len(data) {
-		// ID.name sits after next(ptr), prev(ptr), newid(ptr), lib(ptr) ... instead scan via known ID layout
-		// or check direct name field if flattened.
+func (dna *sdnaCatalog) idName(st *dnaStruct, data []byte) string {
+	if field, ok := st.fields["id"]; ok && field.offset+field.size <= len(data) {
+		if id := dna.byName[field.typeName]; id != nil {
+			name := readCStringField(id, data[field.offset:field.offset+field.size], "name")
+			if len(name) > 2 {
+				return name[2:]
+			}
+		}
 	}
 	// Look for standard ID name in first 128 bytes: 2-letter uppercase prefix followed by printable ASCII.
 	if f, ok := st.fields["name"]; ok && f.offset < len(data) {
@@ -947,8 +943,8 @@ func parseBlendMeshBlock(b *blendBlock, byPtr map[uint64]*blendBlock, dna *sdnaC
 	if st == nil {
 		return nil
 	}
-	name := nonEmpty(readBlendIDName(st, b.data), "Mesh")
-	totVert := readIntField(st, b.data, "totvert", hdr.endian, 0)
+	name := nonEmpty(dna.idName(st, b.data), "Mesh")
+	totVert := readIntField(st, b.data, "totvert", hdr.endian, readIntField(st, b.data, "verts_num", hdr.endian, 0))
 	totPoly := readIntField(st, b.data, "totpoly", hdr.endian, 0)
 	if totPoly == 0 {
 		totPoly = readIntField(st, b.data, "faces_num", hdr.endian, 0)
@@ -958,12 +954,15 @@ func parseBlendMeshBlock(b *blendBlock, byPtr map[uint64]*blendBlock, dna *sdnaC
 		totLoop = readIntField(st, b.data, "corners_num", hdr.endian, 0)
 	}
 
-	// 1. Vertex positions: try legacy mvert first, then Blender 3.5+/4.x/5.x CustomData ("position" layer, type CD_PROP_FLOAT3 = 48).
+	attributes := blendMeshAttributes(st, b.data, byPtr, dna, hdr)
 	var positions [][3]float32
 	if mvPtr := readPtrField(st, b.data, "mvert", hdr.endian, hdr.ptrSize); mvPtr != 0 {
 		if mvBlock := byPtr[mvPtr]; mvBlock != nil {
 			positions = readMVertPositions(mvBlock, dna, hdr, totVert)
 		}
+	}
+	if len(positions) == 0 {
+		positions = readFloat3Array(attributes.positions, hdr.endian, totVert)
 	}
 	if len(positions) == 0 {
 		if layerData := findCustomDataLayer(st, b.data, "vdata", "position", 48, byPtr, dna, hdr); layerData != nil {
@@ -988,6 +987,9 @@ func parseBlendMeshBlock(b *blendBlock, byPtr map[uint64]*blendBlock, dna *sdnaC
 		}
 	}
 	if len(loopVerts) == 0 {
+		loopVerts = readInt32AsUint32Array(attributes.corners, hdr.endian, totLoop)
+	}
+	if len(loopVerts) == 0 {
 		if layerData := findCustomDataLayer(st, b.data, "ldata", ".corner_vert", 11, byPtr, dna, hdr); layerData != nil {
 			loopVerts = readInt32AsUint32Array(layerData, hdr.endian, totLoop)
 		}
@@ -995,7 +997,9 @@ func parseBlendMeshBlock(b *blendBlock, byPtr map[uint64]*blendBlock, dna *sdnaC
 
 	// Optional UV layer (MLoopUV / CD_PROP_FLOAT2)
 	var loopUVs [][2]float32
-	if uvData := findCustomDataLayer(st, b.data, "ldata", "", 49, byPtr, dna, hdr); uvData != nil {
+	if attributes.uvs != nil {
+		loopUVs = readFloat2Array(attributes.uvs, hdr.endian, len(loopVerts))
+	} else if uvData := findCustomDataLayer(st, b.data, "ldata", "", 49, byPtr, dna, hdr); uvData != nil {
 		loopUVs = readFloat2Array(uvData, hdr.endian, len(loopVerts))
 	} else if uvData := findCustomDataLayer(st, b.data, "ldata", "", 16, byPtr, dna, hdr); uvData != nil {
 		// Legacy MLoopUV (uv[2] float + flag int32 = 12 bytes)
@@ -1010,13 +1014,17 @@ func parseBlendMeshBlock(b *blendBlock, byPtr map[uint64]*blendBlock, dna *sdnaC
 
 	// 3. Polygons: Blender 3.6+/4.x/5.x face_offset_indices OR legacy mpoly OR legacy mface
 	var indices []uint32
-	if foPtr := readPtrField(st, b.data, "face_offset_indices", hdr.endian, hdr.ptrSize); foPtr != 0 && len(loopVerts) > 0 {
+	foPtr := readPtrField(st, b.data, "face_offset_indices", hdr.endian, hdr.ptrSize)
+	if foPtr == 0 {
+		foPtr = readPtrField(st, b.data, "poly_offset_indices", hdr.endian, hdr.ptrSize)
+	}
+	if foPtr != 0 && len(loopVerts) > 0 {
 		if foBlock := byPtr[foPtr]; foBlock != nil {
 			offsets := readInt32AsUint32Array(foBlock.data, hdr.endian, totPoly+1)
 			for p := 0; p+1 < len(offsets); p++ {
 				start, end := int(offsets[p]), int(offsets[p+1])
-				if start < 0 || end > len(loopVerts) || end-start < 3 {
-					continue
+				if end > len(loopVerts) || end-start < 3 {
+					return nil
 				}
 				v0 := loopVerts[start]
 				for k := start + 1; k+1 < end; k++ {
@@ -1043,6 +1051,11 @@ func parseBlendMeshBlock(b *blendBlock, byPtr map[uint64]*blendBlock, dna *sdnaC
 	}
 	if len(indices) < 3 {
 		return nil
+	}
+	for _, index := range indices {
+		if int(index) >= len(positions) {
+			return nil
+		}
 	}
 
 	// Assemble Vertex slice (average UVs per vertex when present).
@@ -1203,8 +1216,67 @@ func triangulateMFace(b *blendBlock, dna *sdnaCatalog, hdr blendHeader, count in
 	return out
 }
 
+type blendAttributes struct {
+	positions []byte
+	corners   []byte
+	uvs       []byte
+}
+
+func blendMeshAttributes(mesh *dnaStruct, data []byte, byPtr map[uint64]*blendBlock, dna *sdnaCatalog, hdr blendHeader) blendAttributes {
+	var result blendAttributes
+	field, ok := mesh.fields["attribute_storage"]
+	storage := dna.byName["AttributeStorage"]
+	attribute := dna.byName["Attribute"]
+	array := dna.byName["AttributeArray"]
+	if !ok || field.offset+field.size > len(data) || storage == nil || attribute == nil || attribute.size <= 0 || array == nil {
+		return result
+	}
+	resolve := func(st *dnaStruct, record []byte, name string) *blendBlock {
+		return byPtr[readPtrField(st, record, name, hdr.endian, hdr.ptrSize)]
+	}
+	metadata := data[field.offset : field.offset+field.size]
+	list := resolve(storage, metadata, "dna_attributes")
+	if list == nil {
+		return result
+	}
+	count := readIntField(storage, metadata, "dna_attributes_num", hdr.endian, 0)
+	for index := range min(count, len(list.data)/attribute.size) {
+		record := list.data[index*attribute.size : (index+1)*attribute.size]
+		name := resolve(attribute, record, "name")
+		values := resolve(attribute, record, "data")
+		if name == nil || values == nil || dna.structAt(values.sdnaNr) != array {
+			continue
+		}
+		buffer := resolve(array, values.data, "data")
+		if buffer == nil {
+			continue
+		}
+		domain := readIntField(attribute, record, "domain", hdr.endian, -1)
+		kind := readIntField(attribute, record, "data_type", hdr.endian, -1)
+		switch cString(name.data) {
+		case "position":
+			result.positions = buffer.data
+		case ".corner_vert":
+			result.corners = buffer.data
+		default:
+			if domain == 3 && kind == 6 && result.uvs == nil {
+				result.uvs = buffer.data
+			}
+		}
+	}
+	return result
+}
+
 func findCustomDataLayer(meshSt *dnaStruct, meshData []byte, cdField, wantName string, wantType int, byPtr map[uint64]*blendBlock, dna *sdnaCatalog, hdr blendHeader) []byte {
 	f, ok := meshSt.fields[cdField]
+	if !ok {
+		switch cdField {
+		case "vdata":
+			f, ok = meshSt.fields["vert_data"]
+		case "ldata":
+			f, ok = meshSt.fields["corner_data"]
+		}
+	}
 	if !ok || f.offset+f.size > len(meshData) {
 		return nil
 	}

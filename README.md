@@ -84,7 +84,7 @@ PSD、PSB 和 SVG 可以直接打开。要在文件夹或压缩包中浏览 AI�
 
 ### 预览 3D 文件
 
-3D 预览默认开启，直接把模型或场景文件拖进窗口即可查看。主流 3D 格式由内置的 [F3D](https://github.com/f3d-app/f3d) 引擎渲染，同时保留对常见 DCC 工程文件的专用查看模式。
+3D 预览默认开启。将模型或工程文件拖入窗口，即可查看。
 
 | 类别与扩展名 | 可以查看什么 |
 | --- | --- |
@@ -93,9 +93,11 @@ PSD、PSB 和 SVG 可以直接打开。要在文件夹或压缩包中浏览 AI�
 | **CAD 与建筑 BIM**<br>`.step` `.stp` `.stpnc` `.p21` `.210` `.iges` `.igs` `.dxf` `.fcstd` `.brep` `.xbf` `.ifc` `.gml` | 预览 SolidWorks、Fusion 360、Rhino、AutoCAD、FreeCAD、Revit 等导出的工程与建筑模型 |
 | **3D 高斯泼溅与点云**<br>`.splat` `.spz` `.pts` `.pcd` `.las` `.laz` `.bpf` `.ptx` | 预览 3DGS 重建场景和激光雷达点云 |
 | **体积与科学/医学 3D**<br>`.vdb` `.vtk` `.vtp` `.vtu` `.vtr` `.vti` `.vts` `.vtm` `.vtkhdf` `.exo` `.ex2` `.nc` `.cdf` `.ncdf` `.dcm` `.nrrd` `.nhdr` `.mhd` `.mha` | 预览 OpenVDB 体积、VTK 网格以及常见科学和医学三维数据 |
-| **Blender / ZBrush / Substance / Cinema 4D 工程**<br>`.blend` `.blend1` `.ztl` `.zpr` `.zmt` `.zbp` 等 11 种 ZBrush 格式、`.spp` `.spt` `.spsm` 等 6 种 Substance 格式、`.c4d` | 切换“3D 场景”“内嵌预览”与“资产画廊”，支持雕刻层滑块、MatCap/Polypaint/PolyGroups、贴图通道独显及外部贴图检查 |
+| **Blender / ZBrush / Substance / Cinema 4D 工程**<br>`.blend` `.blend1` `.ztl` `.zpr` `.zmt` `.zbp` 等 11 种 ZBrush 格式、`.spp` `.spt` `.spsm` 等 6 种 Substance 格式、`.c4d` | 打开工程时，优先显示可读取的模型。可以切换部件、调整雕刻层强度、单独查看贴图通道或检查外部贴图 |
 
-按住左键拖动可旋转视角，按住 <kbd>Shift</kbd> 拖动可平移，滚动滚轮可缩放，双击或点“重置视角”可回到初始位置。点左上角按钮可切换线框、网格、坐标轴、环境遮蔽、正交投影、动画播放和“3D 检查”。
+按住左键拖动可旋转视角。按住 <kbd>Shift</kbd> 拖动可平移。滚动滚轮可缩放。双击或点“重置视角”可回到初始位置。
+
+工程预览取决于文件保存的内容。部分变形器、模拟和插件效果需要工程内保存的网格。若只能读取图像，FreeView 会显示“内嵌预览”或“资产画廊”。在画廊中点选材质，可用材质球查看它的效果。
 
 ## 下载与上手
 
@@ -163,6 +165,6 @@ PSD、PSB 和 SVG 可以直接打开。要在文件夹或压缩包中浏览 AI�
 
 ## 来源与许可
 
-FreeView 的看图操作参考了 [qView](https://github.com/jurplel/qView) 和 Honeyview。FreeView 采用 [GPL-3.0-only](LICENSE) 许可证。
+FreeView 的看图操作参考了 [qView](https://github.com/jurplel/qView) 和 Honeyview。[F3D](https://github.com/f3d-app/f3d) 提供通用 3D 格式预览。FreeView 采用 [GPL-3.0-only](LICENSE) 许可证。
 
 [项目主页](https://github.com/OUBIGFA/FreeView) · [第三方组件与许可](third_party/README.md)
