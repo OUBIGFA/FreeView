@@ -84,18 +84,18 @@ PSD、PSB 和 SVG 可以直接打开。要在文件夹或压缩包中浏览 AI�
 
 ### 预览 3D 文件
 
-支持 3D 预览的版本会在空白窗口中提示可拖入“3D 文件”。该功能默认开启，直接把文件拖进窗口即可。可查看的内容取决于文件中保存的模型、材质和预览图。
+3D 预览默认开启，直接把模型或场景文件拖进窗口即可查看。主流 3D 格式由内置的 [F3D](https://github.com/f3d-app/f3d) 引擎渲染，同时保留对常见 DCC 工程文件的专用查看模式。
 
-| 软件与扩展名 | 可以查看什么 |
+| 类别与扩展名 | 可以查看什么 |
 | --- | --- |
-| **Blender**<br>`.blend` `.blend1` | 旋转场景查看模型，切换到内嵌预览，或在资产画廊中浏览物体和材质 |
-| **ZBrush**<br>`.ztl` `.zpr` `.zmt` `.zbp` `.zgr` `.zsl` `.zrp` `.znm` `.zfp` `.zam` `.zli` | 切换 MatCap、Polypaint 和 PolyGroups，显示或隐藏 SubTool，拖动滑块预览雕刻层的强度变化 |
-| **Substance 3D Painter**<br>`.spp` `.spt` `.spsm` `.spmsk` `.sppr` `.spexp` | 切换材质集，单独查看基础色、法线、粗糙度、金属度等贴图通道 |
-| **Cinema 4D**<br>`.c4d` | 查看场景和材质球，在“3D 检查”中找出缺失的外部贴图 |
+| **通用 3D 场景与模型**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.abc` `.3ds` `.wrl` `.vrml` `.x` `.mdl` | 查看完整场景、材质与灯光，播放和拖动动画进度，在“3D 检查”中控制场景层级显隐 |
+| **网格与 3D 打印**<br>`.stl` `.ply` `.3mf` `.amf` `.off` `.drc` | 实时旋转检查几何体，切换线框、网格、坐标轴、环境遮蔽和正交视图 |
+| **CAD 与建筑 BIM**<br>`.step` `.stp` `.stpnc` `.p21` `.210` `.iges` `.igs` `.dxf` `.fcstd` `.brep` `.xbf` `.ifc` `.gml` | 预览 SolidWorks、Fusion 360、Rhino、AutoCAD、FreeCAD、Revit 等导出的工程与建筑模型 |
+| **3D 高斯泼溅与点云**<br>`.splat` `.spz` `.pts` `.pcd` `.las` `.laz` `.bpf` `.ptx` | 预览 3DGS 重建场景和激光雷达点云 |
+| **体积与科学/医学 3D**<br>`.vdb` `.vtk` `.vtp` `.vtu` `.vtr` `.vti` `.vts` `.vtm` `.vtkhdf` `.exo` `.ex2` `.nc` `.cdf` `.ncdf` `.dcm` `.nrrd` `.nhdr` `.mhd` `.mha` | 预览 OpenVDB 体积、VTK 网格以及常见科学和医学三维数据 |
+| **Blender / ZBrush / Substance / Cinema 4D 工程**<br>`.blend` `.blend1` `.ztl` `.zpr` `.zmt` `.zbp` 等 11 种 ZBrush 格式、`.spp` `.spt` `.spsm` 等 6 种 Substance 格式、`.c4d` | 切换“3D 场景”“内嵌预览”与“资产画廊”，支持雕刻层滑块、MatCap/Polypaint/PolyGroups、贴图通道独显及外部贴图检查 |
 
-在窗口左上角选择“3D 场景”、“内嵌预览”或“资产画廊”。部分文件只能显示预览图或材质球。只有参数的预设可能无法预览。点开材质球后，选“3D 场景”可返回原模型。
-
-在 **3D 场景** 中，按住左键拖动可旋转视角。按住 <kbd>Shift</kbd> 拖动可平移，滚动滚轮可缩放。点“重置视角”可回到初始位置。
+按住左键拖动可旋转视角，按住 <kbd>Shift</kbd> 拖动可平移，滚动滚轮可缩放，双击或点“重置视角”可回到初始位置。点左上角按钮可切换线框、网格、坐标轴、环境遮蔽、正交投影、动画播放和“3D 检查”。
 
 ## 下载与上手
 

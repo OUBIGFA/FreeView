@@ -84,18 +84,18 @@ If an EPS or older AI file lacks an embedded preview, select **Install Ghostscri
 
 ### Preview 3D files
 
-Versions with 3D previews list “3D file” in the empty window. Previews are on by default. Drag a file into the window to open it. Available views depend on the models, materials, and preview images saved in the file.
+3D preview is on by default. Drag a 3D model or scene file into the window to inspect it. The built-in [F3D](https://github.com/f3d-app/f3d) engine renders mainstream 3D formats, while dedicated native modes remain available for DCC project files.
 
-| Application and extensions | What you can see |
+| Category and extensions | What you can see |
 | --- | --- |
-| **Blender**<br>`.blend` `.blend1` | Rotate the view, check the embedded preview, or browse objects and materials in the asset gallery |
-| **ZBrush**<br>`.ztl` `.zpr` `.zmt` `.zbp` `.zgr` `.zsl` `.zrp` `.znm` `.zfp` `.zam` `.zli` | Switch between MatCap, Polypaint, and PolyGroups. Show or hide SubTools. Move a slider to preview changes in sculpt layer intensity |
-| **Substance 3D Painter**<br>`.spp` `.spt` `.spsm` `.spmsk` `.sppr` `.spexp` | Switch texture sets and inspect individual channels such as BaseColor, Normal, Roughness, and Metallic |
-| **Cinema 4D**<br>`.c4d` | Inspect the scene and material spheres. Open **3D Inspector** to find missing external textures |
+| **3D scenes and interchange**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.abc` `.3ds` `.wrl` `.vrml` `.x` `.mdl` | Inspect full scenes, materials, and lighting. Play or scrub animations, and toggle scene hierarchy nodes in **3D Inspector** |
+| **Meshes and 3D printing**<br>`.stl` `.ply` `.3mf` `.amf` `.off` `.drc` | Orbit models and toggle wireframe, grid, axis, ambient occlusion, and orthographic projection |
+| **CAD and BIM**<br>`.step` `.stp` `.stpnc` `.p21` `.210` `.iges` `.igs` `.dxf` `.fcstd` `.brep` `.xbf` `.ifc` `.gml` | Preview engineering and architectural files from SolidWorks, Fusion 360, Rhino, AutoCAD, FreeCAD, and Revit |
+| **3D Gaussian Splatting and point clouds**<br>`.splat` `.spz` `.pts` `.pcd` `.las` `.laz` `.bpf` `.ptx` | Inspect 3DGS reconstructions and LiDAR point clouds |
+| **Volumes and scientific / medical 3D**<br>`.vdb` `.vtk` `.vtp` `.vtu` `.vtr` `.vti` `.vts` `.vtm` `.vtkhdf` `.exo` `.ex2` `.nc` `.cdf` `.ncdf` `.dcm` `.nrrd` `.nhdr` `.mhd` `.mha` | Inspect OpenVDB volumes, VTK meshes, and scientific or medical 3D datasets |
+| **Blender, ZBrush, Substance, and Cinema 4D projects**<br>`.blend` `.blend1`, 11 ZBrush formats (`.ztl`, `.zpr`, `.zmt`, etc.), 6 Substance formats (`.spp`, `.spt`, `.spsm`, etc.), `.c4d` | Switch between **3D scene**, **Embedded preview**, and **Asset gallery**. Preview sculpt layer sliders, MatCap/Polypaint/PolyGroups, channel soloing, and missing external textures |
 
-At the top left, switch between **3D scene**, **Embedded preview**, and **Asset gallery**. Some files show only a preview image or a material sphere. Presets that contain only settings may have no preview. After inspecting a material sphere, select **3D scene** to return to the original model.
-
-In **3D scene**, drag with the left mouse button to rotate the view. Hold <kbd>Shift</kbd> and drag to pan. Scroll to zoom. Select **Reset view** to return to the original view.
+Drag with the left mouse button to orbit, hold <kbd>Shift</kbd> and drag to pan, scroll to zoom, and double-click or select **Reset view** to recenter. Use the top-left pill to toggle wireframe, grid, axis, ambient occlusion, orthographic view, animation playback, and **3D Inspector**.
 
 ## Download and get started
 

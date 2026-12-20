@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"image"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gpu"
@@ -34,6 +37,32 @@ type state3D struct {
 	panShift     bool
 	dirty        bool
 	gpuUnsupported *core.Signal[bool]
+
+	// F3D interactive worker state (view3d_f3d.go).
+	f3dFrame           *core.Signal[*image.RGBA]
+	f3dOpts            *core.Signal[scene3d.F3DOptions]
+	f3dLoading         *core.Signal[bool]
+	f3dErr             *core.Signal[string]
+	f3dPlaying         *core.Signal[bool]
+	f3dAnimIdx         *core.Signal[int]
+	f3dAnimTime        *core.Signal[float64]
+	f3dMetaRev         *core.Signal[int]
+	f3dClient          scene3d.F3DClient
+	f3dSeq             uint64
+	f3dBusy            bool
+	f3dPendingLoad     *scene3d.Scene
+	f3dPendingRender   bool
+	f3dPendingCam      scene3d.F3DCameraDelta
+	f3dPendingNodes    map[int]bool
+	f3dPendingAnimIdx  *int
+	f3dPendingAnimTime *float64
+	f3dPendingOpts     bool
+	f3dPendingHighRes  bool
+	f3dSettleTimer     *time.Timer
+	f3dIdleTimer       *time.Timer
+	f3dAnimTimer       *time.Timer
+	f3dAnimTick        time.Time
+	f3dCancel          context.CancelFunc
 }
 
 func (v *viewer) init3D(cx *core.Scope) {
@@ -47,6 +76,7 @@ func (v *viewer) init3D(cx *core.Scope) {
 	s.layerRev = core.NewSignal(cx, 0)
 	s.camRev = core.NewSignal(cx, 0)
 	s.gpuUnsupported = core.NewSignal(cx, false)
+	v.init3DF3D(cx)
 }
 
 func (v *viewer) activeScene3D() *scene3d.Scene {
@@ -67,10 +97,21 @@ func (v *viewer) commit3D(sc *scene3d.Scene) {
 	s.renderScene = nil
 	s.panActive = false
 	if sc == nil {
+		v.leaveF3D()
 		s.scene.Set(nil)
 		s.inspectorOn.Set(false)
 		return
 	}
+	if sc.IsF3D() {
+		s.hiddenGroups.Set(map[string]bool{})
+		s.mode.Set(scene3d.ViewModeScene)
+		s.shading.Set(scene3d.ShadingPBR)
+		s.inspectorOn.Set(false)
+		s.scene.Set(sc)
+		v.enterF3D(sc)
+		return
+	}
+	v.leaveF3D()
 	s.camera.FrameBounds(sc.BoundsMin, sc.BoundsMax)
 	s.hiddenGroups.Set(map[string]bool{})
 	mode := sc.DefaultMode
@@ -93,6 +134,10 @@ func (v *viewer) reset3DCamera() {
 	if sc == nil {
 		return
 	}
+	if sc.IsF3D() {
+		v.resetF3DCamera()
+		return
+	}
 	v.view3d.camera.FrameBounds(sc.BoundsMin, sc.BoundsMax)
 	v.view3d.dirty = true
 	v.view3d.camRev.Update(func(n int) int { return n + 1 })
@@ -100,6 +145,10 @@ func (v *viewer) reset3DCamera() {
 
 func (v *viewer) zoom3D(in bool) {
 	if !v.in3DSceneMode() {
+		return
+	}
+	if sc := v.view3d.scene.GetUntracked(); sc != nil && sc.IsF3D() {
+		v.zoomF3D(in)
 		return
 	}
 	if in {
@@ -200,8 +249,12 @@ func (v *viewer) render3DLayer(cx *core.Scope) core.Node {
 		},
 		Children: []core.Node{
 			core.Show{
-				When: func() bool { return v.in3DSceneMode() },
+				When: func() bool { return v.in3DSceneMode() && !v.activeScene3D().IsF3D() },
 				Then: v.render3DGPUViewport,
+			},
+			core.Show{
+				When: func() bool { return v.in3DSceneMode() && v.activeScene3D().IsF3D() },
+				Then: v.render3DF3DViewport,
 			},
 			core.Show{
 				When: func() bool { return v.in3DGalleryMode() },
@@ -506,19 +559,28 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 			})
 		},
 		Children: []core.Node{
-			pillBtn("mode-3d-scene", locales.Mode3DScene(cx),
-				func() bool { return v.in3DSceneMode() && v.activeScene3D() == v.img.Get().pic.Scene3D },
-				func() { v.show3DMode(scene3d.ViewModeScene) }),
-			pillBtn("mode-3d-thumb", locales.Mode3DThumbnail(cx),
-				func() bool { return v.view3d.mode.Get() == scene3d.ViewModeThumbnail },
-				func() { v.show3DMode(scene3d.ViewModeThumbnail) }),
-			pillBtn("mode-3d-gallery", locales.Mode3DGallery(cx),
-				func() bool { return v.view3d.mode.Get() == scene3d.ViewModeGallery },
-				func() { v.show3DMode(scene3d.ViewModeGallery) }),
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				sc := v.view3d.scene.Get()
-				if sc == nil || v.view3d.mode.Get() != scene3d.ViewModeScene {
+				if sc == nil {
 					return core.Group{}
+				}
+				if sc.IsF3D() {
+					return v.renderF3DBarControls(cx, sc, pillBtn)
+				}
+				var btns []core.Node
+				btns = append(btns,
+					pillBtn("mode-3d-scene", locales.Mode3DScene(cx),
+						func() bool { return v.in3DSceneMode() && v.activeScene3D() == v.img.Get().pic.Scene3D },
+						func() { v.show3DMode(scene3d.ViewModeScene) }),
+					pillBtn("mode-3d-thumb", locales.Mode3DThumbnail(cx),
+						func() bool { return v.view3d.mode.Get() == scene3d.ViewModeThumbnail },
+						func() { v.show3DMode(scene3d.ViewModeThumbnail) }),
+					pillBtn("mode-3d-gallery", locales.Mode3DGallery(cx),
+						func() bool { return v.view3d.mode.Get() == scene3d.ViewModeGallery },
+						func() { v.show3DMode(scene3d.ViewModeGallery) }),
+				)
+				if v.view3d.mode.Get() != scene3d.ViewModeScene {
+					return core.Group(btns)
 				}
 				type shadeOpt struct {
 					id    string
@@ -552,7 +614,6 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 						{"shade-wire", locales.Shade3DWire(cx), scene3d.ShadingWireframe},
 					}
 				}
-				var btns []core.Node
 				for _, o := range opts {
 					opt := o
 					btns = append(btns, pillBtn(opt.id, opt.label,
@@ -599,8 +660,12 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 					core.Dynamic(func(cx *core.Scope) core.Node {
 						sc := v.view3d.scene.Get()
 						v.view3d.layerRev.Get()
+						v.view3d.f3dMetaRev.Get()
 						if sc == nil {
 							return core.Group{}
+						}
+						if sc.IsF3D() {
+							return v.renderF3DInspectorBody(cx, sc)
 						}
 						var sections []core.Node
 						header := sc.Format

@@ -16,6 +16,7 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/picture"
+	"github.com/OUBIGFA/FreeView/internal/scene3d"
 	"github.com/OUBIGFA/FreeView/internal/thumbs"
 )
 
@@ -162,7 +163,7 @@ func (v *viewer) wantThumb(cat *catalog.Catalog, item catalog.Item) {
 			}
 		}
 		if img == nil && ctx.Err() == nil {
-			img, err = makeThumb(cat, item)
+			img, err = makeThumbContext(ctx, cat, item)
 		}
 		v.cx.Post(func() {
 			if ctx.Err() != nil || !e.thumbAsked[key] {
@@ -184,10 +185,31 @@ func (v *viewer) wantThumb(cat *catalog.Catalog, item catalog.Item) {
 }
 
 func makeThumb(cat *catalog.Catalog, item catalog.Item) (*image.RGBA, error) {
+	return makeThumbContext(context.Background(), cat, item)
+}
+
+func makeThumbContext(ctx context.Context, cat *catalog.Catalog, item catalog.Item) (*image.RGBA, error) {
 	if cat.Archive == "" {
 		if img, err := thumbs.File(item.Path, thumbSize); err == nil {
 			return img, nil
 		}
+	}
+	if scene3d.IsF3D(item.Name) {
+		if !scene3d.F3DAvailable() {
+			return nil, scene3d.ErrF3DMissing
+		}
+		var archiveData []byte
+		pathHint := item.Name
+		if cat.Archive == "" && item.Path != "" {
+			pathHint = item.Path
+		} else {
+			var err error
+			archiveData, err = cat.Read(item)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return scene3d.RenderF3DThumbnail(ctx, pathHint, archiveData, thumbSize)
 	}
 	pic, err := readPicture(cat, item)
 	if err != nil {

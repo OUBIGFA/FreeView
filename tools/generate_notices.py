@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EMBEDDED = {
+    "F3D 3D preview engine (BSD-3-Clause; dependency notices under f3d/licenses/)": "third_party/licenses/f3d-BSD-3-Clause.txt",
     "Iris Image conversion components (MIT)": "third_party/iris-image/LICENSE",
     "Image conversion codecs: libwebp, jpegli, Highway, libimagequant, oxipng and Rust crates": "third_party/iris-image/THIRD-PARTY-NOTICES.md",
     "Bundled UI fonts: Google Sans, Google Sans Code, Noto Sans SC (SIL OFL 1.1)": "third_party/licenses/fonts-OFL-1.1.txt",

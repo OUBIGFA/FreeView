@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"image"
 	"image/color"
@@ -9,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -223,5 +225,149 @@ func TestViewer3DOpensByDefaultAndSwitchesModesShadingLayersAndRefs(t *testing.T
 	app.Settle()
 	if v.activeScene3D() != c4dScene {
 		t.Fatal("scene button did not restore the original model")
+	}
+}
+
+type stubF3DClient struct {
+	mu           sync.Mutex
+	loads        []string
+	lastReq      scene3d.F3DRenderRequest
+	renderCount  int
+	closed       bool
+	nodeToggles  map[int]bool
+}
+
+func (s *stubF3DClient) makeFrame(w, h int, c color.RGBA) *image.RGBA {
+	if w < 1 {
+		w = 64
+	}
+	if h < 1 {
+		h = 64
+	}
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.SetRGBA(x, y, c)
+		}
+	}
+	return img
+}
+
+func (s *stubF3DClient) Load(_ context.Context, filePath string, _ []byte, width, height int, _ *scene3d.F3DOptions) (scene3d.F3DFrame, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loads = append(s.loads, filepath.Base(filePath))
+	sum := &scene3d.F3DSceneSummary{
+		Version: "4.0.1",
+		Backend: "WGL",
+		Actors:  2,
+		Points:  1024,
+		Cells:   512,
+		Nodes: []scene3d.F3DNode{
+			{ID: 0, ParentID: -1, Level: 0, Label: "Root", Visible: true, HasChildren: true},
+			{ID: 1, ParentID: 0, Level: 1, Label: "Chassis", Visible: true},
+		},
+		Animations: []string{"Idle", "Run"},
+		AnimRange:  [2]float64{0, 2.5},
+	}
+	return scene3d.F3DFrame{Image: s.makeFrame(width, height, color.RGBA{70, 110, 160, 255}), Summary: sum}, nil
+}
+
+func (s *stubF3DClient) Render(_ context.Context, req scene3d.F3DRenderRequest) (scene3d.F3DFrame, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.renderCount++
+	s.lastReq = req
+	for k, v := range req.NodeVisibility {
+		if s.nodeToggles == nil {
+			s.nodeToggles = map[int]bool{}
+		}
+		s.nodeToggles[k] = v
+	}
+	return scene3d.F3DFrame{Image: s.makeFrame(req.Width, req.Height, color.RGBA{90, 130, 180, 255})}, nil
+}
+
+func (s *stubF3DClient) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closed = true
+	return nil
+}
+
+func TestViewerF3DOpensMainstreamFormatsAndControls(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+
+	stub := &stubF3DClient{}
+	prev := openF3DClient
+	openF3DClient = func() scene3d.F3DClient { return stub }
+	t.Cleanup(func() { openF3DClient = prev })
+
+	dir := t.TempDir()
+	glbPath := filepath.Join(dir, "01_hero.glb")
+	stepPath := filepath.Join(dir, "02_bracket.step")
+	if err := os.WriteFile(glbPath, []byte("glTF"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stepPath, []byte("ISO-10303-21;"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var v *viewer
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		v = newViewer(cx)
+		return v.render(cx)
+	}, nsgotest.Size(1100, 760))
+
+	app.Post(func() { v.open(glbPath) })
+	app.WaitUntil(3*time.Second, func() bool {
+		return v.activeScene3D().IsF3D() && v.view3d.f3dFrame.Get() != nil
+	})
+	if v.count.Get() != 2 {
+		t.Fatalf("catalog count = %d, want 2 (glb + step)", v.count.Get())
+	}
+	if got := v.activeScene3D().F3DBackend; got != "WGL" {
+		t.Fatalf("backend = %q, want WGL", got)
+	}
+
+	// Toggle wireframe, AO, orthographic, and open inspector.
+	app.Press("id:btn-f3d-edges")
+	app.Press("id:btn-f3d-ao")
+	app.Press("id:btn-f3d-ortho")
+	app.Press("id:btn-3d-inspector")
+	app.Settle()
+	opts := v.view3d.f3dOpts.Get()
+	if !opts.ShowEdges || !opts.AmbientOcclusion || !opts.Orthographic {
+		t.Fatalf("F3D toggles did not apply: %+v", opts)
+	}
+	if !app.Exists("id:inspector-3d") || !app.Exists("id:btn-f3d-play") {
+		t.Fatal("expected F3D inspector and animation play control")
+	}
+	// Verify hierarchy toggle updates node visibility and sends it to F3D.
+	app.Press("id:toggle-f3d-node-1")
+	app.WaitUntil(2*time.Second, func() bool {
+		stub.mu.Lock()
+		defer stub.mu.Unlock()
+		vis, ok := stub.nodeToggles[1]
+		return ok && !vis
+	})
+
+	// Verify narrow window layout keeps inspector below wrapped bar.
+	app.Resize(560, 440)
+	app.Settle()
+	bar := app.Find("id:bar-3d").Bounds()
+	panel := app.Find("id:inspector-3d").Bounds()
+	if panel.Origin.Y < bar.Origin.Y+bar.Size.Height || panel.Origin.Y+panel.Size.Height > 440 {
+		t.Errorf("F3D inspector overlaps bar or leaves window: bar=%v panel=%v", bar, panel)
+	}
+
+	// Step to the STEP CAD file and verify format-specific defaults (+Z up, AO enabled).
+	app.Post(func() { v.step(1) })
+	app.WaitUntil(3*time.Second, func() bool {
+		return v.img.Get().item.Name == "02_bracket.step" && v.view3d.f3dFrame.Get() != nil
+	})
+	stepOpts := v.view3d.f3dOpts.Get()
+	if stepOpts.UpDirection != "+Z" || !stepOpts.AmbientOcclusion {
+		t.Fatalf("STEP CAD defaults not applied: %+v", stepOpts)
 	}
 }

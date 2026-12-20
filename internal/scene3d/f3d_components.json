@@ -1,0 +1,21 @@
+{
+  "upstream": "https://github.com/f3d-app/f3d",
+  "version": "4.0.1",
+  "tag": "v4.0.1",
+  "license": "BSD-3-Clause",
+  "archive": {
+    "name": "F3D-4.0.1-Windows-x86_64.zip",
+    "url": "https://github.com/f3d-app/f3d/releases/download/v4.0.1/F3D-4.0.1-Windows-x86_64.zip",
+    "size": 68680277,
+    "sha256": "7c36b7abc2929dafb7d93fc132354d69dbc1ea05c6bf858e7c70d75676ca56f8"
+  },
+  "rootDir": "F3D-4.0.1-Windows-x86_64",
+  "requiredFiles": [
+    "bin/f3d_c_api.dll",
+    "bin/f3d.dll",
+    "bin/usd_ms.dll",
+    "bin/osmesa.dll",
+    "bin/usd/plugInfo.json",
+    "licenses/f3d/LICENSE.md"
+  ]
+}

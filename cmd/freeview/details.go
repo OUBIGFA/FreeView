@@ -63,14 +63,19 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		return v.loadingName.Get()
 	}
 	facts := ui.Textf(func() string {
+		v.view3d.f3dMetaRev.Get()
 		pic := v.img.Get().pic
 		if sc := pic.Scene3D; sc != nil {
+			if sc.IsF3D() {
+				return v.positionText() + "   " + locales.F3dStats(cx, strconv.Itoa(sc.Stats.MeshCount), strconv.Itoa(sc.Stats.VertexCount), strconv.Itoa(sc.Stats.TriangleCount))
+			}
 			return v.positionText() + "   " + locales.Panel3DStats(cx, strconv.Itoa(sc.Stats.MeshCount), strconv.Itoa(sc.Stats.VertexCount), strconv.Itoa(sc.Stats.TriangleCount))
 		}
 		return v.positionText() + "   " + strconv.Itoa(pic.Width) + " × " + strconv.Itoa(pic.Height) + "   " + v.zoomText()
 	}, textBody, ui.Regular, colors.Text)
 	facts.TestID = "info-facts"
 	format := ui.Textf(func() string {
+		v.view3d.f3dMetaRev.Get()
 		shown := v.img.Get()
 		label := strings.ToUpper(shown.pic.Format) + "  ·  " + formatBytes(shown.item.Size)
 		if sc := shown.pic.Scene3D; sc != nil && sc.Version != "" {

@@ -744,6 +744,8 @@ func loadError(cx *core.Scope, err error) string {
 		return locales.LoadUnsupported(cx)
 	case errors.Is(err, scene3d.ErrNoPreview):
 		return locales.Panel3DNoThumb(cx)
+	case errors.Is(err, scene3d.ErrF3DMissing):
+		return locales.F3dEngineMissing(cx)
 	case !errors.As(err, &missing):
 		return locales.LoadDecodeFailed(cx, err.Error())
 	}

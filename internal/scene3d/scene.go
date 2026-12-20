@@ -20,6 +20,7 @@ type Kind string
 
 const (
 	KindUnknown   Kind = ""
+	KindF3D       Kind = "f3d"
 	KindBlender   Kind = "blender"
 	KindZBrush    Kind = "zbrush"
 	KindSubstance Kind = "substance"
@@ -63,6 +64,7 @@ var (
 
 var allExtensions = func() []string {
 	var out []string
+	out = append(out, F3DExtensions...)
 	out = append(out, BlenderExtensions...)
 	out = append(out, ZBrushExtensions...)
 	out = append(out, SubstanceExtensions...)
@@ -82,6 +84,8 @@ func IsSupported(name string) bool {
 func KindOf(name string) Kind {
 	ext := strings.ToLower(filepath.Ext(name))
 	switch {
+	case slices.Contains(F3DExtensions, ext):
+		return KindF3D
 	case slices.Contains(BlenderExtensions, ext):
 		return KindBlender
 	case slices.Contains(ZBrushExtensions, ext):
@@ -212,6 +216,38 @@ type Scene struct {
 	Notes         []string // human-readable parser findings / graceful degradation notices
 	BoundsMin     [3]float32
 	BoundsMax     [3]float32
+
+	// F3D-backed scene metadata. When Kind == KindF3D, rendering and camera
+	// interaction run through the bundled F3D engine worker process.
+	F3DPath       string
+	F3DData       []byte
+	F3DBackend    string
+	F3DNodes      []F3DNode
+	F3DAnimations []string
+	F3DAnimRange  [2]float64
+}
+
+// IsF3D reports whether this scene is rendered by the bundled F3D engine.
+func (s *Scene) IsF3D() bool { return s != nil && s.Kind == KindF3D }
+
+// NewF3DScene creates a lightweight descriptor for a file rendered by F3D.
+// On-disk files keep F3DData nil so large models stream directly from F3DPath.
+func NewF3DScene(filePath string, data []byte) *Scene {
+	ext := strings.ToUpper(strings.TrimPrefix(filepath.Ext(filePath), "."))
+	if ext == "" {
+		ext = "3D"
+	}
+	return &Scene{
+		Kind:           KindF3D,
+		Format:         ext,
+		Version:        F3DFormatLabel(filePath) + " · F3D " + F3DComponents.Version,
+		Title:          filepath.Base(filePath),
+		AvailableModes: []ViewMode{ViewModeScene},
+		DefaultMode:    ViewModeScene,
+		DefaultShading: ShadingPBR,
+		F3DPath:        filePath,
+		F3DData:        data,
+	}
 }
 
 // SceneStats summarizes geometry and asset counts for the info HUD.
@@ -232,7 +268,7 @@ type SceneStats struct {
 // RetainedBytes counts the large CPU buffers held by a cached scene. Gallery
 // entries and material tiles can share the same decoded image.
 func (s *Scene) RetainedBytes() int {
-	var total int
+	total := cap(s.F3DData)
 	for _, mesh := range s.Meshes {
 		// Vertex has sixteen float32 components, positions and deltas have three.
 		total += cap(mesh.Vertices)*64 + cap(mesh.Indices)*4 + cap(mesh.BasePositions)*12

@@ -366,3 +366,20 @@ panel3DStats: "{meshes} meshes · {verts} vertices · {tris} triangles"
 panel3DHint: Drag to orbit, Shift + drag to pan, scroll to zoom
 empty3DTitle: Drop an image, 3D file, folder or archive here
 pickImagesAnd3D: Images, 3D files and archives
+f3dLoading: Loading 3D scene…
+f3dEngineMissing: Bundled F3D 3D engine is missing or damaged
+f3dEdges: Wireframe
+f3dGrid: Grid
+f3dAxis: Axis
+f3dAO: AO
+f3dOrtho: Ortho
+f3dToneMapping: Tone mapping
+f3dUnlit: Unlit
+f3dBackfaceHidden: Hide backfaces
+f3dUpAxis: Up axis
+f3dHierarchy: Scene hierarchy
+f3dAnimations: Animations
+f3dPlay: Play
+f3dPause: Pause
+f3dDisplay: Display options
+f3dStats: "{actors} objects · {points} points · {cells} cells"

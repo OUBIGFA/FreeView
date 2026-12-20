@@ -4,6 +4,8 @@ package main
 // Only the engine goroutine mutates this state; workers return through Post.
 import (
 	"context"
+	"image"
+	"image/color"
 	"path/filepath"
 	"runtime/debug"
 	"slices"
@@ -235,12 +237,36 @@ func readPicture(cat *catalog.Catalog, item catalog.Item) (picture.Picture, erro
 }
 
 func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catalog.Item, enabled bool) (picture.Picture, error) {
-	data, err := cat.Read(item)
-	if err != nil {
-		return picture.Picture{}, err
-	}
 	if catalog.IsModel3D(item.Name) {
 		if err := ctx.Err(); err != nil {
+			return picture.Picture{}, err
+		}
+		if scene3d.IsF3D(item.Name) {
+			var archiveData []byte
+			pathHint := item.Name
+			if cat != nil && cat.Archive == "" && item.Path != "" {
+				pathHint = item.Path
+			} else {
+				var err error
+				archiveData, err = cat.Read(item)
+				if err != nil {
+					return picture.Picture{}, err
+				}
+			}
+			sc := scene3d.NewF3DScene(pathHint, archiveData)
+			placeholder := image.NewRGBA(image.Rect(0, 0, 1, 1))
+			placeholder.SetRGBA(0, 0, color.RGBA{R: 24, G: 24, B: 24, A: 255})
+			return picture.Picture{
+				Pixels:      placeholder,
+				Scene3D:     sc,
+				Width:       1,
+				Height:      1,
+				Format:      strings.ToLower(sc.Format),
+				Orientation: 1,
+			}, nil
+		}
+		data, err := cat.Read(item)
+		if err != nil {
 			return picture.Picture{}, err
 		}
 		pathHint := item.Name
@@ -266,6 +292,10 @@ func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catal
 			Format:      strings.ToLower(sc.Format),
 			Orientation: 1,
 		}, nil
+	}
+	data, err := cat.Read(item)
+	if err != nil {
+		return picture.Picture{}, err
 	}
 	// PSD/PSB retain full-image decoding; the upstream preview is a
 	// fallback, so opting in cannot replace a good original with a thumbnail.
