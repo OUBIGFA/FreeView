@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gpu"
@@ -15,9 +14,8 @@ import (
 )
 
 const (
-	inspectorPageSize   = 64
-	autoInspectMaxSets  = 32
-	orbitSettleInterval = 140 * time.Millisecond
+	inspectorPageSize  = 64
+	autoInspectMaxSets = 32
 )
 
 // state3D holds interactive 3D viewport state owned by the viewer on the
@@ -38,12 +36,10 @@ type state3D struct {
 	camera       scene3d.OrbitCamera
 	renderer     *scene3d.Renderer
 	renderScene  *scene3d.Scene
-	lastPan      core.Point
-	panActive    bool
-	panShift     bool
-	interacting  bool
-	settleSeq    uint64
-	dirty        bool
+	lastPan        core.Point
+	panActive      bool
+	panShift       bool
+	dirty          bool
 	gpuUnsupported *core.Signal[bool]
 
 	// Three.js WebGL2 viewport state (view3d_three.go).
@@ -97,8 +93,6 @@ func (v *viewer) commit3D(sc *scene3d.Scene) {
 	s.renderer = nil
 	s.renderScene = nil
 	s.panActive = false
-	s.interacting = false
-	s.settleSeq++
 	v.viewportDrag = false
 	s.groupLimit.Set(inspectorPageSize)
 	s.refLimit.Set(inspectorPageSize)
@@ -137,37 +131,6 @@ func (v *viewer) commit3D(sc *scene3d.Scene) {
 	s.camRev.Update(func(n int) int { return n + 1 })
 }
 
-func (v *viewer) mark3DInteracting(scheduleSettle bool) {
-	s := &v.view3d
-	s.settleSeq++
-	s.interacting = true
-	s.dirty = true
-	if !scheduleSettle {
-		return
-	}
-	seq := s.settleSeq
-	v.cx.AfterFunc(orbitSettleInterval, func() {
-		if seq != s.settleSeq || !s.interacting {
-			return
-		}
-		s.interacting = false
-		if s.renderer != nil && s.renderer.HasInteractiveLOD() {
-			s.dirty = true
-		}
-	})
-}
-
-func (v *viewer) finish3DInteracting() {
-	s := &v.view3d
-	s.settleSeq++
-	if s.interacting {
-		s.interacting = false
-		if s.renderer != nil && s.renderer.HasInteractiveLOD() {
-			s.dirty = true
-		}
-	}
-}
-
 func (v *viewer) reset3DCamera() {
 	sc := v.view3d.scene.GetUntracked()
 	if sc == nil {
@@ -195,7 +158,7 @@ func (v *viewer) zoom3D(in bool) {
 	} else {
 		v.view3d.camera.Zoom(1.19)
 	}
-	v.mark3DInteracting(true)
+	v.view3d.dirty = true
 	v.view3d.camRev.Update(func(n int) int { return n + 1 })
 }
 
@@ -368,7 +331,7 @@ func (v *viewer) render3DGPUViewport(cx *core.Scope) core.Node {
 					return
 				}
 				s.dirty = false
-				renderer.RenderWithQuality(s.camera, s.shading.GetUntracked(), s.hiddenGroups.GetUntracked(), s.interacting)
+				renderer.Render(s.camera, s.shading.GetUntracked(), s.hiddenGroups.GetUntracked())
 			},
 		})
 
@@ -409,11 +372,10 @@ func (v *viewer) render3DGPUViewport(cx *core.Scope) core.Node {
 					} else {
 						s.camera.Orbit(dx, dy)
 					}
-					v.mark3DInteracting(true)
+					s.dirty = true
 				case core.GestureEnded, core.GestureCancelled:
 					s.panActive = false
 					v.endViewportDrag()
-					v.finish3DInteracting()
 				}
 			},
 			OnWheel: func(e core.WheelEvent) {
@@ -811,7 +773,6 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 									TextStyle: core.Style{FontSize: textSmall},
 									OnPress: func() {
 										v.view3d.camera.ApplyPreset(preset)
-										v.finish3DInteracting()
 										v.view3d.dirty = true
 									},
 								})

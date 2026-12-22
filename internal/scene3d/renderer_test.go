@@ -60,7 +60,7 @@ func TestStudioShaderAndSoftwareRenderPBRMatCapChannels(t *testing.T) {
 	}
 }
 
-func TestRendererBatchesMeshesAndBuildsInteractiveLOD(t *testing.T) {
+func TestRendererBatchesMeshesAndRendersFullGeometry(t *testing.T) {
 	// Build 20 static meshes sharing material 0 with > 600,000 total triangles.
 	var meshes []Mesh
 	for i := range 20 {
@@ -78,9 +78,6 @@ func TestRendererBatchesMeshesAndBuildsInteractiveLOD(t *testing.T) {
 		Materials: []Material{{Name: "Shared", BaseColor: [4]float32{0.85, 0.75, 0.65, 1}, Roughness: 0.4}},
 	}
 	sc.ComputeBoundsAndStats()
-	if sc.Stats.TriangleCount <= interactiveTriangleBudget {
-		t.Fatalf("expected > %d triangles, got %d", interactiveTriangleBudget, sc.Stats.TriangleCount)
-	}
 
 	sw := gpu.NewSoftwareRenderer(64, 64, gpu.FormatDepth24Plus)
 	defer sw.Close()
@@ -91,20 +88,17 @@ func TestRendererBatchesMeshesAndBuildsInteractiveLOD(t *testing.T) {
 	if len(r.batches) != 1 {
 		t.Fatalf("batches = %d, want 1 merged material batch", len(r.batches))
 	}
-	if !r.HasInteractiveLOD() {
-		t.Fatal("expected interactive LOD index buffer on dense scene")
-	}
 	var cam OrbitCamera
 	cam.FrameBounds(sc.BoundsMin, sc.BoundsMax)
-	r.RenderWithQuality(cam, ShadingPBR, nil, true)
+	r.Render(cam, ShadingPBR, nil)
 	if err := sw.LastError(); err != nil {
-		t.Fatalf("interactive LOD render: %v", err)
+		t.Fatalf("batched render: %v", err)
 	}
 	c := sw.Image().RGBAAt(32, 32)
 	if c.R == 0x18 && c.G == 0x18 && c.B == 0x18 {
-		t.Fatal("interactive LOD rendered only background")
+		t.Fatal("batched render drew only background")
 	}
-	r.RenderWithQuality(cam, ShadingPBR, map[string]bool{"GroupA": true, "GroupB": true}, false)
+	r.Render(cam, ShadingPBR, map[string]bool{"GroupA": true, "GroupB": true})
 	if err := sw.LastError(); err != nil {
 		t.Fatalf("hidden-group render: %v", err)
 	}

@@ -16,9 +16,6 @@ const (
 	// maxBatchVertices caps a single merged GPU vertex buffer (~224 MiB) so
 	// large scenes never exceed D3D11 single-resource limits or uint32 indices.
 	maxBatchVertices = 3_500_000
-	// interactiveTriangleBudget caps triangles drawn during active camera drag
-	// or zoom across all native 3D formats; full geometry renders on settle.
-	interactiveTriangleBudget = 600_000
 )
 
 var hostLittleEndian = func() bool {
@@ -288,20 +285,16 @@ type batchPart struct {
 	group      string
 	firstIndex uint32
 	indexCount uint32
-	lodFirst   uint32
-	lodCount   uint32
 }
 
 type gpuBatch struct {
 	deformableMesh int // >= 0 when dedicated to one Sculpt-Layer mesh
 	vbuf           *gpu.Buffer
 	ibuf           *gpu.Buffer
-	lodIbuf        *gpu.Buffer // optional decimated index buffer for smooth orbit/zoom
 	ubuf           *gpu.Buffer
 	bindGroup      *gpu.BindGroup
 	parts          []batchPart
 	totalIndices   uint32
-	totalLod       uint32
 	baseColor      [4]float32
 	metallic       float32
 	roughness      float32
@@ -428,20 +421,6 @@ func NewRenderer(cx *core.Scope, dev *gpu.Device, scene *Scene) (*Renderer, erro
 
 func (r *Renderer) uploadScene(scene *Scene) error {
 	textures := make(map[*TextureTile]gpuTextures)
-
-	totalSceneTris := 0
-	for i := range scene.Meshes {
-		m := &scene.Meshes[i]
-		if len(m.Vertices) == 0 || len(m.Indices) < 3 {
-			continue
-		}
-		totalSceneTris += len(m.Indices) / 3
-	}
-	buildLOD := totalSceneTris > interactiveTriangleBudget
-	lodRatio := 1.0
-	if buildLOD {
-		lodRatio = float64(interactiveTriangleBudget) / float64(totalSceneTris)
-	}
 
 	type batchKey struct {
 		matIdx   int
@@ -612,25 +591,6 @@ func (r *Renderer) uploadScene(scene *Scene) error {
 			return err
 		}
 
-		var lodIbuf *gpu.Buffer
-		var totalLod uint32
-		if buildLOD {
-			lodIndices := buildBatchLODIndices(batchIndices, parts, lodRatio)
-			if len(lodIndices) >= 3 && len(lodIndices) < len(batchIndices) {
-				lodBytes := uint32sAsBytes(lodIndices)
-				lodIbuf, err = r.dev.CreateBuffer(r.scope, gpu.BufferDesc{
-					Label: "mesh-lod-ib",
-					Size:  uint64(len(lodBytes)),
-					Usage: gpu.UsageIndex | gpu.UsageCopyDst,
-					Data:  lodBytes,
-				})
-				if err != nil {
-					return err
-				}
-				totalLod = uint32(len(lodIndices))
-			}
-		}
-
 		ubuf, err := r.dev.CreateBuffer(r.scope, gpu.BufferDesc{
 			Label: "mesh-ub",
 			Size:  256,
@@ -645,11 +605,9 @@ func (r *Renderer) uploadScene(scene *Scene) error {
 			deformableMesh: deformableIdx,
 			vbuf:           vbuf,
 			ibuf:           ibuf,
-			lodIbuf:        lodIbuf,
 			ubuf:           ubuf,
 			parts:          parts,
 			totalIndices:   uint32(len(batchIndices)),
-			totalLod:       totalLod,
 			baseColor:      baseColor,
 			metallic:       metallic,
 			roughness:      roughness,
@@ -703,54 +661,6 @@ func (r *Renderer) uploadScene(scene *Scene) error {
 	return nil
 }
 
-// buildBatchLODIndices builds a proportional, uniformly-sampled triangle index
-// buffer for interactive camera orbit/zoom without duplicating vertex buffers.
-func buildBatchLODIndices(src []uint32, parts []batchPart, ratio float64) []uint32 {
-	est := int(float64(len(src))*ratio) + len(parts)*3
-	if est < 3 {
-		est = 3
-	}
-	out := make([]uint32, 0, min(est, len(src)))
-	for pi := range parts {
-		part := &parts[pi]
-		tris := int(part.indexCount / 3)
-		if tris <= 0 {
-			continue
-		}
-		target := max(1, int(math.Round(float64(tris)*ratio)))
-		if target > tris {
-			target = tris
-		}
-		part.lodFirst = uint32(len(out))
-		part.lodCount = uint32(target * 3)
-		base := int(part.firstIndex)
-		if target == tris {
-			out = append(out, src[base:base+tris*3]...)
-			continue
-		}
-		for k := range target {
-			tri := (k * tris) / target
-			off := base + tri*3
-			out = append(out, src[off], src[off+1], src[off+2])
-		}
-	}
-	return out
-}
-
-// HasInteractiveLOD reports whether this renderer built decimated LOD index
-// buffers for smooth interactive camera movement.
-func (r *Renderer) HasInteractiveLOD() bool {
-	if r == nil {
-		return false
-	}
-	for i := range r.batches {
-		if r.batches[i].lodIbuf != nil {
-			return true
-		}
-	}
-	return false
-}
-
 // UpdateMeshVertices re-uploads deformed vertex positions/normals (e.g. after a
 // ZBrush Sculpt Layer slider changes).
 func (r *Renderer) UpdateMeshVertices(meshIdx int) {
@@ -768,13 +678,6 @@ func (r *Renderer) UpdateMeshVertices(meshIdx int) {
 // Render submits one 3D frame onto the device's swapchain using camera, shading
 // mode, and optional texture-set visibility filter.
 func (r *Renderer) Render(cam OrbitCamera, shading ShadingMode, hiddenGroups map[string]bool) {
-	r.RenderWithQuality(cam, shading, hiddenGroups, false)
-}
-
-// RenderWithQuality renders a frame; when interactive is true and the scene
-// exceeded interactiveTriangleBudget, decimated LOD index buffers are drawn to
-// keep orbit/zoom responsive before snapping back to full resolution on settle.
-func (r *Renderer) RenderWithQuality(cam OrbitCamera, shading ShadingMode, hiddenGroups map[string]bool, interactive bool) {
 	if r == nil || r.dev == nil {
 		return
 	}
@@ -811,21 +714,14 @@ func (r *Renderer) RenderWithQuality(cam OrbitCamera, shading ShadingMode, hidde
 	hasHidden := len(hiddenGroups) > 0
 	for i := range r.batches {
 		batch := &r.batches[i]
-		useLOD := interactive && batch.lodIbuf != nil
-		ibuf := batch.ibuf
-		totalCount := batch.totalIndices
-		if useLOD {
-			ibuf = batch.lodIbuf
-			totalCount = batch.totalLod
-		}
-		if totalCount < 3 {
+		if batch.totalIndices < 3 {
 			continue
 		}
 		if !hasHidden && r.allPartsVisible(batch) {
 			pass.SetBindGroup(0, batch.bindGroup)
 			pass.SetVertexBuffer(0, batch.vbuf, 0)
-			pass.SetIndexBuffer(ibuf, gpu.IndexUint32, 0)
-			pass.DrawIndexed(totalCount, 0, 0)
+			pass.SetIndexBuffer(batch.ibuf, gpu.IndexUint32, 0)
+			pass.DrawIndexed(batch.totalIndices, 0, 0)
 			continue
 		}
 		bound := false
@@ -837,7 +733,7 @@ func (r *Renderer) RenderWithQuality(cam OrbitCamera, shading ShadingMode, hidde
 			if !bound {
 				pass.SetBindGroup(0, batch.bindGroup)
 				pass.SetVertexBuffer(0, batch.vbuf, 0)
-				pass.SetIndexBuffer(ibuf, gpu.IndexUint32, 0)
+				pass.SetIndexBuffer(batch.ibuf, gpu.IndexUint32, 0)
 				bound = true
 			}
 			pass.DrawIndexed(runCount, runStart, 0)
@@ -851,9 +747,6 @@ func (r *Renderer) RenderWithQuality(cam OrbitCamera, shading ShadingMode, hidde
 				continue
 			}
 			first, count := part.firstIndex, part.indexCount
-			if useLOD {
-				first, count = part.lodFirst, part.lodCount
-			}
 			if count == 0 {
 				continue
 			}
@@ -909,7 +802,7 @@ func RenderSceneOffscreen(scene *Scene, width, height int, cam OrbitCamera, shad
 	if err != nil {
 		return nil, err
 	}
-	r.RenderWithQuality(cam, shading, hiddenGroups, true)
+	r.Render(cam, shading, hiddenGroups)
 	if err := sw.LastError(); err != nil {
 		return nil, err
 	}
