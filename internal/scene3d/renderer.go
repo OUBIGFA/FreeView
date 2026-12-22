@@ -198,10 +198,18 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 
 	// PolyGroups shading (ZBrush)
 	var effAlbedo = albedo;
+	var effRoughness = roughness;
+	var effMetallic = metallic;
+	var effEmissive = emissive;
 	if (mode == 3) {
 		effAlbedo = srgbToLinear(in.groupColor.rgb);
 	} else if (mode == 2) {
 		effAlbedo = srgbToLinear(in.color.rgb);
+	} else if (mode == 12) {
+		effAlbedo = srgbToLinear(vec3<f32>(0.85, 0.85, 0.85));
+		effRoughness = 0.72;
+		effMetallic = 0.0;
+		effEmissive = vec3<f32>(0.0, 0.0, 0.0);
 	}
 
 	// Studio 3-point + hemisphere ambient lighting
@@ -209,15 +217,15 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 	let fillL = normalize(vec3<f32>(-0.75, 0.35, 0.45));
 	let rimL = normalize(vec3<f32>(0.10, 0.55, -0.82));
 
-	var color = evalLight(N, V, keyL, vec3<f32>(2.6, 2.55, 2.45), effAlbedo, metallic, roughness);
-	color = color + evalLight(N, V, fillL, vec3<f32>(0.95, 1.02, 1.15), effAlbedo, metallic, roughness);
-	color = color + evalLight(N, V, rimL, vec3<f32>(1.1, 1.1, 1.18), effAlbedo, metallic, roughness);
+	var color = evalLight(N, V, keyL, vec3<f32>(2.6, 2.55, 2.45), effAlbedo, effMetallic, effRoughness);
+	color = color + evalLight(N, V, fillL, vec3<f32>(0.95, 1.02, 1.15), effAlbedo, effMetallic, effRoughness);
+	color = color + evalLight(N, V, rimL, vec3<f32>(1.1, 1.1, 1.18), effAlbedo, effMetallic, effRoughness);
 
 	let hemi = N.y * 0.5 + 0.5;
 	let sky = mix(vec3<f32>(0.10, 0.10, 0.11), vec3<f32>(0.30, 0.32, 0.35), hemi);
-	let amb = sky * effAlbedo * (1.0 - metallic * 0.6) * ao;
-	let reflSpec = sky * mix(vec3<f32>(0.04, 0.04, 0.04), effAlbedo, metallic) * (1.0 - roughness * 0.7) * ao;
-	color = color + amb + reflSpec + emissive;
+	let amb = sky * effAlbedo * (1.0 - effMetallic * 0.6) * ao;
+	let reflSpec = sky * mix(vec3<f32>(0.04, 0.04, 0.04), effAlbedo, effMetallic) * (1.0 - effRoughness * 0.7) * ao;
+	color = color + amb + reflSpec + effEmissive;
 
 	if (mode == 4) {
 		let fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);

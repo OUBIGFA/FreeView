@@ -88,14 +88,12 @@ PSD、PSB 和 SVG 可以直接打开。要在文件夹或压缩包中浏览 AI�
 
 | 类别与扩展名 | 可以查看什么 |
 | --- | --- |
-| **通用 3D 场景与模型**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.abc` `.3ds` `.wrl` `.vrml` `.x` `.mdl` | 查看完整场景、材质与灯光，播放和拖动动画进度，在“3D 检查”中控制场景层级显隐 |
-| **网格与 3D 打印**<br>`.stl` `.ply` `.3mf` `.amf` `.off` `.drc` | 实时旋转检查几何体，切换线框、网格、坐标轴、环境遮蔽和正交视图 |
-| **CAD 与建筑 BIM**<br>`.step` `.stp` `.stpnc` `.p21` `.210` `.iges` `.igs` `.dxf` `.fcstd` `.brep` `.xbf` `.ifc` `.gml` | 预览 SolidWorks、Fusion 360、Rhino、AutoCAD、FreeCAD、Revit 等导出的工程与建筑模型 |
-| **3D 高斯泼溅与点云**<br>`.splat` `.spz` `.pts` `.pcd` `.las` `.laz` `.bpf` `.ptx` | 预览 3DGS 重建场景和激光雷达点云 |
-| **体积与科学/医学 3D**<br>`.vdb` `.vtk` `.vtp` `.vtu` `.vtr` `.vti` `.vts` `.vtm` `.vtkhdf` `.exo` `.ex2` `.nc` `.cdf` `.ncdf` `.dcm` `.nrrd` `.nhdr` `.mhd` `.mha` | 预览 OpenVDB 体积、VTK 网格以及常见科学和医学三维数据 |
+| **通用 3D 场景与模型**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.kmz` `.3ds` `.wrl` `.vrml` `.lwo` `.md2` | 查看完整场景、PBR 材质与贴图；支持材质、材质（线条）、白模、白模（线条）、纯线框、无光照、法线、MatCap 与 UV 网格；可播放和拖动动画进度，并在“3D 检查”中切换光照、快捷视角与场景层级 |
+| **网格、体素与 3D 打印**<br>`.stl` `.ply` `.3mf` `.amf` `.drc` `.vox` `.vtk` | 实时旋转检查几何体与拓扑布线，切换网格地面、坐标轴、地面阴影、正交视图、隐藏背面与自动旋转 |
+| **点云**<br>`.pcd` `.xyz` | 预览三维扫描与点云数据 |
 | **Blender / ZBrush / Substance / Cinema 4D 工程**<br>`.blend` `.blend1` `.ztl` `.zpr` `.zmt` `.zbp` 等 11 种 ZBrush 格式、`.spp` `.spt` `.spsm` 等 6 种 Substance 格式、`.c4d` | 打开工程时，优先显示可读取的模型。可以切换部件、调整雕刻层强度、单独查看贴图通道或检查外部贴图 |
 
-按住左键拖动可旋转视角。按住 <kbd>Shift</kbd> 拖动可平移。滚动滚轮可缩放。双击或点“重置视角”可回到初始位置。
+按住左键拖动可旋转视角。按住右键或 <kbd>Shift</kbd> + 左键拖动可平移。滚动滚轮可缩放。双击或点“重置视角”可回到初始位置。
 
 工程预览取决于文件保存的内容。部分变形器、模拟和插件效果需要工程内保存的网格。若只能读取图像，FreeView 会显示“内嵌预览”或“资产画廊”。在画廊中点选材质，可用材质球查看它的效果。
 
@@ -165,6 +163,6 @@ PSD、PSB 和 SVG 可以直接打开。要在文件夹或压缩包中浏览 AI�
 
 ## 来源与许可
 
-FreeView 的看图操作参考了 [qView](https://github.com/jurplel/qView) 和 Honeyview。[F3D](https://github.com/f3d-app/f3d) 提供通用 3D 格式预览。FreeView 采用 [GPL-3.0-only](LICENSE) 许可证。
+FreeView 的看图操作参考了 [qView](https://github.com/jurplel/qView) 和 Honeyview。[Three.js](https://github.com/mrdoob/three.js) 提供通用 3D 格式预览。FreeView 采用 [GPL-3.0-only](LICENSE) 许可证。
 
 [项目主页](https://github.com/OUBIGFA/FreeView) · [第三方组件与许可](third_party/README.md)

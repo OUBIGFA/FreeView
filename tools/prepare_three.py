@@ -1,8 +1,9 @@
-"""Prepare the pinned, unmodified F3D Windows runtime without installing it.
+"""Prepare the pinned, unmodified Three.js runtime for offline 3D previews.
 
-Downloads stay in .local/f3d/<version>/. Extracts only runtime DLLs (excluding
-F3DShellExtension.dll and CLI executables), OpenUSD plugin schemas, colormaps,
-and upstream license notices into .local/f3d/<version>/runtime/.
+Downloads stay in .local/three/<version>/. Extracts only the minimal Three.js
+ES modules, official 3D loaders, WASM geometry/texture decoders, and license
+notices listed in internal/scene3d/three_components.json into
+.local/three/<version>/runtime/.
 """
 
 import argparse
@@ -12,19 +13,14 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import urllib.request
-import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = json.loads((ROOT / "internal/scene3d/f3d_components.json").read_text(encoding="utf-8"))
-CACHE = ROOT / ".local/f3d" / MANIFEST["version"]
+MANIFEST = json.loads((ROOT / "internal/scene3d/three_components.json").read_text(encoding="utf-8"))
+CACHE = ROOT / ".local/three" / MANIFEST["version"]
 RUNTIME_DIR = CACHE / "runtime"
 MARKER = RUNTIME_DIR / ".prepared.json"
-EXCLUDED_BIN_FILES = {
-    "f3d.exe",
-    "f3d-console.exe",
-    "f3dshellextension.dll",
-}
 
 
 def verify_archive(path, record):
@@ -60,27 +56,7 @@ def download_archive(dest, record):
         with urllib.request.urlopen(req, timeout=180) as response, dest.open("wb") as out:
             shutil.copyfileobj(response, out)
     if not verify_archive(dest, record):
-        raise RuntimeError(f"F3D archive checksum mismatch: {dest.name}")
-
-
-def map_runtime_member(member_name, root_prefix):
-    if not member_name.startswith(root_prefix) or member_name.endswith("/"):
-        return None
-    rel = member_name[len(root_prefix):]
-    if rel.startswith("bin/"):
-        rest = rel[len("bin/"):]
-        if "/" not in rest:
-            if rest.lower() in EXCLUDED_BIN_FILES or not rest.lower().endswith(".dll"):
-                return None
-            return rel
-        if rest.startswith("usd/"):
-            return rel
-        return None
-    if rel.startswith("share/f3d/colormaps/"):
-        return "colormaps/" + rel[len("share/f3d/colormaps/"):]
-    if rel.startswith("share/licenses/"):
-        return "licenses/" + rel[len("share/licenses/"):]
-    return None
+        raise RuntimeError(f"Three.js archive checksum mismatch: {dest.name}")
 
 
 def runtime_ready():
@@ -92,7 +68,9 @@ def runtime_ready():
         return False
     if meta.get("version") != MANIFEST["version"] or meta.get("sha256") != MANIFEST["archive"]["sha256"]:
         return False
-    return all((RUNTIME_DIR / rel).is_file() for rel in MANIFEST["requiredFiles"])
+    if meta.get("files") != len(MANIFEST["runtimeFiles"]):
+        return False
+    return all((RUNTIME_DIR / rel).is_file() for rel in MANIFEST["runtimeFiles"])
 
 
 def prepare():
@@ -105,26 +83,35 @@ def prepare():
             shutil.rmtree(RUNTIME_DIR)
         RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
         root_prefix = MANIFEST["rootDir"].rstrip("/") + "/"
-        extracted = 0
-        with zipfile.ZipFile(archive) as zf:
-            for info in zf.infolist():
-                mapped = map_runtime_member(info.filename, root_prefix)
-                if mapped is None:
+        wanted = set(MANIFEST["runtimeFiles"])
+        extracted = set()
+        with tarfile.open(archive, "r:gz") as tf:
+            for member in tf.getmembers():
+                if not member.isfile() or not member.name.startswith(root_prefix):
                     continue
-                target = RUNTIME_DIR / mapped
+                rel = member.name[len(root_prefix):]
+                if rel not in wanted:
+                    continue
+                target = RUNTIME_DIR / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(info) as src, target.open("wb") as dst:
+                src = tf.extractfile(member)
+                if src is None:
+                    continue
+                with src, target.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
-                extracted += 1
+                extracted.add(rel)
+        missing = sorted(wanted - extracted)
+        if missing:
+            raise RuntimeError(f"Three.js archive missing runtime files: {missing}")
         for rel in MANIFEST["requiredFiles"]:
             if not (RUNTIME_DIR / rel).is_file():
-                raise RuntimeError(f"F3D runtime missing required file: {rel}")
+                raise RuntimeError(f"Three.js runtime missing required file: {rel}")
         MARKER.write_text(
             json.dumps(
                 {
                     "version": MANIFEST["version"],
                     "sha256": record["sha256"],
-                    "files": extracted,
+                    "files": len(extracted),
                 },
                 indent=2,
             )
@@ -137,13 +124,13 @@ def prepare():
 
 def stage_into(stage_dir):
     runtime = prepare()
-    target = Path(stage_dir) / "f3d"
+    target = Path(stage_dir) / "three"
     if target.exists():
         shutil.rmtree(target)
     shutil.copytree(runtime, target, ignore=shutil.ignore_patterns(".prepared.json"))
     for rel in MANIFEST["requiredFiles"]:
         if not (target / rel).is_file():
-            raise RuntimeError(f"staged F3D runtime missing: {rel}")
+            raise RuntimeError(f"staged Three.js runtime missing: {rel}")
     return target
 
 
@@ -154,5 +141,6 @@ if __name__ == "__main__":
     runtime = prepare()
     if args.output:
         stage_into(args.output)
-    count = sum(1 for p in runtime.rglob("*") if p.is_file() and p.name != ".prepared.json")
-    print(f"Verified F3D {MANIFEST['version']} runtime: {count} files in {runtime}")
+    files = [p for p in runtime.rglob("*") if p.is_file() and p.name != ".prepared.json"]
+    total_bytes = sum(p.stat().st_size for p in files)
+    print(f"Verified Three.js {MANIFEST['version']} ({MANIFEST['release']}) runtime: {len(files)} files ({total_bytes} bytes) in {runtime}")

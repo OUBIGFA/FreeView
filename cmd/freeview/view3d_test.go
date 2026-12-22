@@ -2,15 +2,15 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/binary"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
-	"sync"
+	"strings"
 	"testing"
 	"time"
 
@@ -267,146 +267,159 @@ func TestViewerProjectOffersOnlyAvailableModes(t *testing.T) {
 	}
 }
 
-type stubF3DClient struct {
-	mu           sync.Mutex
-	loads        []string
-	lastReq      scene3d.F3DRenderRequest
-	renderCount  int
-	closed       bool
-	nodeToggles  map[int]bool
-}
-
-func (s *stubF3DClient) makeFrame(w, h int, c color.RGBA) *image.RGBA {
-	if w < 1 {
-		w = 64
-	}
-	if h < 1 {
-		h = 64
-	}
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		for x := range w {
-			img.SetRGBA(x, y, c)
-		}
-	}
-	return img
-}
-
-func (s *stubF3DClient) Load(_ context.Context, filePath string, _ []byte, width, height int, _ *scene3d.F3DOptions) (scene3d.F3DFrame, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.loads = append(s.loads, filepath.Base(filePath))
-	sum := &scene3d.F3DSceneSummary{
-		Version: "4.0.1",
-		Backend: "WGL",
-		Actors:  2,
-		Points:  1024,
-		Cells:   512,
-		Nodes: []scene3d.F3DNode{
-			{ID: 0, ParentID: -1, Level: 0, Label: "Root", Visible: true, HasChildren: true},
-			{ID: 1, ParentID: 0, Level: 1, Label: "Chassis", Visible: true},
-		},
-		Animations: []string{"Idle", "Run"},
-		AnimRange:  [2]float64{0, 2.5},
-	}
-	return scene3d.F3DFrame{Image: s.makeFrame(width, height, color.RGBA{70, 110, 160, 255}), Summary: sum}, nil
-}
-
-func (s *stubF3DClient) Render(_ context.Context, req scene3d.F3DRenderRequest) (scene3d.F3DFrame, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.renderCount++
-	s.lastReq = req
-	for k, v := range req.NodeVisibility {
-		if s.nodeToggles == nil {
-			s.nodeToggles = map[int]bool{}
-		}
-		s.nodeToggles[k] = v
-	}
-	return scene3d.F3DFrame{Image: s.makeFrame(req.Width, req.Height, color.RGBA{90, 130, 180, 255})}, nil
-}
-
-func (s *stubF3DClient) Close() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.closed = true
-	return nil
-}
-
-func TestViewerF3DOpensMainstreamFormatsAndControls(t *testing.T) {
+func TestViewerThreeOpensMainstreamFormatsAndDisplayModes(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 
-	stub := &stubF3DClient{}
-	prev := openF3DClient
-	openF3DClient = func() scene3d.F3DClient { return stub }
-	t.Cleanup(func() { openF3DClient = prev })
+	prevAvail := threeRuntimeAvailable
+	threeRuntimeAvailable = func() bool { return true }
+	t.Cleanup(func() { threeRuntimeAvailable = prevAvail })
 
 	dir := t.TempDir()
 	glbPath := filepath.Join(dir, "01_hero.glb")
-	stepPath := filepath.Join(dir, "02_bracket.step")
+	stlPath := filepath.Join(dir, "02_bracket.stl")
 	if err := os.WriteFile(glbPath, []byte("glTF"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(stepPath, []byte("ISO-10303-21;"), 0o644); err != nil {
+	if err := os.WriteFile(stlPath, []byte("solid test\nendsolid test\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	var v *viewer
+	var posted []string
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		v = newViewer(cx)
+		v.view3d.threePostHook = func(msg string) {
+			posted = append(posted, msg)
+		}
 		return v.render(cx)
 	}, nsgotest.Size(1100, 760))
 
 	app.Post(func() { v.open(glbPath) })
 	app.WaitUntil(3*time.Second, func() bool {
-		return v.activeScene3D().IsF3D() && v.view3d.f3dFrame.Get() != nil
+		return v.activeScene3D().IsThree() && app.Exists("id:three-3d-view")
 	})
 	if v.count.Get() != 2 {
-		t.Fatalf("catalog count = %d, want 2 (glb + step)", v.count.Get())
+		t.Fatalf("catalog count = %d, want 2 (glb + stl)", v.count.Get())
 	}
-	if got := v.activeScene3D().F3DBackend; got != "WGL" {
-		t.Fatalf("backend = %q, want WGL", got)
+	// Default display mode must be Material.
+	if got := v.view3d.threeOpts.Get().DisplayMode; got != scene3d.ThreeDisplayMaterial {
+		t.Fatalf("default display mode = %q, want %q", got, scene3d.ThreeDisplayMaterial)
 	}
 
-	// Toggle wireframe, AO, orthographic, and open inspector.
-	app.Press("id:btn-f3d-edges")
-	app.Press("id:btn-f3d-ao")
-	app.Press("id:btn-f3d-ortho")
+	// Simulate WebView ready + loaded response from viewer.js.
+	app.Post(func() {
+		v.onThreeMessage(`{"type":"ready"}`)
+		tok := v.view3d.threeToken
+		loaded, _ := json.Marshal(map[string]any{
+			"type":          "loaded",
+			"token":         tok,
+			"meshCount":     3,
+			"vertexCount":   2048,
+			"triangleCount": 1024,
+			"materialCount": 2,
+			"renderer":      "ANGLE (Direct3D11)",
+			"nodes": []scene3d.ThreeNode{
+				{ID: 1, Label: "Body", Level: 0, Visible: true},
+				{ID: 2, Label: "Wheel", Level: 1, Visible: true},
+			},
+			"animations": []scene3d.ThreeAnimation{
+				{Name: "Idle", Duration: 2.0},
+				{Name: "Spin", Duration: 1.5},
+			},
+		})
+		v.onThreeMessage(string(loaded))
+	})
+	app.Settle()
+	if v.view3d.threeLoading.Get() {
+		t.Fatal("expected threeLoading to clear after loaded event")
+	}
+	if got := v.activeScene3D().Stats.TriangleCount; got != 1024 {
+		t.Fatalf("triangle count = %d, want 1024", got)
+	}
+
+	// Switch across all professional display modes.
+	for _, tc := range []struct {
+		id   string
+		want scene3d.ThreeDisplayMode
+	}{
+		{"id:btn-three-mode-material-wire", scene3d.ThreeDisplayMaterialWire},
+		{"id:btn-three-mode-clay", scene3d.ThreeDisplayClay},
+		{"id:btn-three-mode-clay-wire", scene3d.ThreeDisplayClayWire},
+		{"id:btn-three-mode-wireframe", scene3d.ThreeDisplayWireframe},
+		{"id:btn-three-mode-unlit", scene3d.ThreeDisplayUnlit},
+		{"id:btn-three-mode-normals", scene3d.ThreeDisplayNormals},
+		{"id:btn-three-mode-matcap", scene3d.ThreeDisplayMatCap},
+		{"id:btn-three-mode-uv", scene3d.ThreeDisplayUV},
+		{"id:btn-three-mode-material", scene3d.ThreeDisplayMaterial},
+	} {
+		app.Press(tc.id)
+		app.Settle()
+		if got := v.view3d.threeOpts.Get().DisplayMode; got != tc.want {
+			t.Fatalf("pressing %s: DisplayMode = %q, want %q", tc.id, got, tc.want)
+		}
+	}
+
+	// Open Inspector and verify animation, viewport toggles, lighting, camera view, and hierarchy controls.
 	app.Press("id:btn-3d-inspector")
 	app.Settle()
-	opts := v.view3d.f3dOpts.Get()
-	if !opts.ShowEdges || !opts.AmbientOcclusion || !opts.Orthographic {
-		t.Fatalf("F3D toggles did not apply: %+v", opts)
+	if !app.Exists("id:inspector-3d") || !app.Exists("id:btn-three-play") {
+		t.Fatal("expected Three.js inspector and animation play button")
 	}
-	if !app.Exists("id:inspector-3d") || !app.Exists("id:btn-f3d-play") {
-		t.Fatal("expected F3D inspector and animation play control")
-	}
-	// Verify hierarchy toggle updates node visibility and sends it to F3D.
-	app.Press("id:toggle-f3d-node-1")
-	app.WaitUntil(2*time.Second, func() bool {
-		stub.mu.Lock()
-		defer stub.mu.Unlock()
-		vis, ok := stub.nodeToggles[1]
-		return ok && !vis
-	})
+	app.Press("id:toggle-three-ortho")
+	app.Press("id:toggle-three-backface")
+	app.Press("id:toggle-three-autorotate")
+	app.Press("id:btn-three-light-contrast")
+	app.Press("id:btn-three-view-front")
+	app.Press("id:toggle-three-node-2")
+	app.Settle()
 
-	// Verify narrow window layout keeps inspector below wrapped bar.
+	opts := v.view3d.threeOpts.Get()
+	if !opts.Orthographic || !opts.BackfaceCulling || !opts.AutoRotate || opts.Lighting != scene3d.ThreeLightingContrast {
+		t.Fatalf("inspector options did not apply: %+v", opts)
+	}
+	if v.activeScene3D().ThreeNodes[1].Visible {
+		t.Fatal("node 2 visibility toggle did not hide Wheel")
+	}
+	if !strings.Contains(strings.Join(posted, "\n"), `"preset":"front"`) {
+		t.Fatal("camera preset command was not posted to Three.js view")
+	}
+
+	// Verify narrow window layout keeps inspector below wrapped bar without clipping out of window.
 	app.Resize(560, 440)
 	app.Settle()
 	bar := app.Find("id:bar-3d").Bounds()
 	panel := app.Find("id:inspector-3d").Bounds()
 	if panel.Origin.Y < bar.Origin.Y+bar.Size.Height || panel.Origin.Y+panel.Size.Height > 440 {
-		t.Errorf("F3D inspector overlaps bar or leaves window: bar=%v panel=%v", bar, panel)
+		t.Errorf("Three.js inspector overlaps bar or leaves window: bar=%v panel=%v", bar, panel)
 	}
 
-	// Step to the STEP CAD file and verify format-specific defaults (+Z up, AO enabled).
-	app.Post(func() { v.step(1) })
-	app.WaitUntil(3*time.Second, func() bool {
-		return v.img.Get().item.Name == "02_bracket.step" && v.view3d.f3dFrame.Get() != nil
+	// Verify keyboard forwarding from WebView (ArrowRight steps to 02_bracket.stl).
+	app.Post(func() {
+		v.onThreeMessage(`{"type":"keydown","key":"ArrowRight","code":"ArrowRight"}`)
 	})
-	stepOpts := v.view3d.f3dOpts.Get()
-	if stepOpts.UpDirection != "+Z" || !stepOpts.AmbientOcclusion {
-		t.Fatalf("STEP CAD defaults not applied: %+v", stepOpts)
+	app.WaitUntil(3*time.Second, func() bool {
+		return v.img.Get().item.Name == "02_bracket.stl"
+	})
+	stlOpts := v.view3d.threeOpts.Get()
+	if stlOpts.DisplayMode != scene3d.ThreeDisplayMaterial || stlOpts.UpDirection != "+Z" {
+		t.Fatalf("STL defaults not applied: %+v", stlOpts)
+	}
+
+	// Verify mouse side button (Back = button 3) steps back to 01_hero.glb.
+	app.Post(func() {
+		v.onThreeMessage(`{"type":"mouseButton","button":3,"x":200,"y":200}`)
+	})
+	app.WaitUntil(3*time.Second, func() bool {
+		return v.img.Get().item.Name == "01_hero.glb"
+	})
+
+	// Verify right-click context menu bridge opens FreeView's native menu.
+	app.Post(func() {
+		v.onThreeMessage(`{"type":"contextMenu","x":120,"y":140}`)
+	})
+	app.Settle()
+	if !v.menuOpen.Get() {
+		t.Fatal("expected contextMenu bridge message to open viewer context menu")
 	}
 }

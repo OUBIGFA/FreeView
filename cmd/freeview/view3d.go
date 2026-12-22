@@ -1,12 +1,9 @@
 package main
 
 import (
-	"context"
 	"fmt"
-	"image"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gpu"
@@ -38,31 +35,20 @@ type state3D struct {
 	dirty        bool
 	gpuUnsupported *core.Signal[bool]
 
-	// F3D interactive worker state (view3d_f3d.go).
-	f3dFrame           *core.Signal[*image.RGBA]
-	f3dOpts            *core.Signal[scene3d.F3DOptions]
-	f3dLoading         *core.Signal[bool]
-	f3dErr             *core.Signal[string]
-	f3dPlaying         *core.Signal[bool]
-	f3dAnimIdx         *core.Signal[int]
-	f3dAnimTime        *core.Signal[float64]
-	f3dMetaRev         *core.Signal[int]
-	f3dClient          scene3d.F3DClient
-	f3dSeq             uint64
-	f3dBusy            bool
-	f3dPendingLoad     *scene3d.Scene
-	f3dPendingRender   bool
-	f3dPendingCam      scene3d.F3DCameraDelta
-	f3dPendingNodes    map[int]bool
-	f3dPendingAnimIdx  *int
-	f3dPendingAnimTime *float64
-	f3dPendingOpts     bool
-	f3dPendingHighRes  bool
-	f3dSettleTimer     *time.Timer
-	f3dIdleTimer       *time.Timer
-	f3dAnimTimer       *time.Timer
-	f3dAnimTick        time.Time
-	f3dCancel          context.CancelFunc
+	// Three.js WebGL2 viewport state (view3d_three.go).
+	threeRef         core.Ref
+	threeAssets      *scene3d.ThreeAssetStore
+	threeOpts        *core.Signal[scene3d.ThreeOptions]
+	threeLoading     *core.Signal[bool]
+	threeErr         *core.Signal[string]
+	threePlaying     *core.Signal[bool]
+	threeAnimIdx     *core.Signal[int]
+	threeAnimTime    *core.Signal[float64]
+	threeMetaRev     *core.Signal[int]
+	threeToken       uint64
+	threeReady       bool
+	threePendingLoad *threePendingLoad
+	threePostHook    func(string)
 }
 
 func (v *viewer) init3D(cx *core.Scope) {
@@ -76,7 +62,7 @@ func (v *viewer) init3D(cx *core.Scope) {
 	s.layerRev = core.NewSignal(cx, 0)
 	s.camRev = core.NewSignal(cx, 0)
 	s.gpuUnsupported = core.NewSignal(cx, false)
-	v.init3DF3D(cx)
+	v.init3DThree(cx)
 }
 
 func (v *viewer) activeScene3D() *scene3d.Scene {
@@ -97,21 +83,21 @@ func (v *viewer) commit3D(sc *scene3d.Scene) {
 	s.renderScene = nil
 	s.panActive = false
 	if sc == nil {
-		v.leaveF3D()
+		v.leaveThree()
 		s.scene.Set(nil)
 		s.inspectorOn.Set(false)
 		return
 	}
-	if sc.IsF3D() {
+	if sc.IsThree() {
 		s.hiddenGroups.Set(map[string]bool{})
 		s.mode.Set(scene3d.ViewModeScene)
 		s.shading.Set(scene3d.ShadingPBR)
 		s.inspectorOn.Set(false)
 		s.scene.Set(sc)
-		v.enterF3D(sc)
+		v.enterThree(sc)
 		return
 	}
-	v.leaveF3D()
+	v.leaveThree()
 	s.camera.FrameBounds(sc.BoundsMin, sc.BoundsMax)
 	s.hiddenGroups.Set(map[string]bool{})
 	mode := sc.DefaultMode
@@ -134,8 +120,8 @@ func (v *viewer) reset3DCamera() {
 	if sc == nil {
 		return
 	}
-	if sc.IsF3D() {
-		v.resetF3DCamera()
+	if sc.IsThree() {
+		v.resetThreeCamera()
 		return
 	}
 	v.view3d.camera.FrameBounds(sc.BoundsMin, sc.BoundsMax)
@@ -147,8 +133,8 @@ func (v *viewer) zoom3D(in bool) {
 	if !v.in3DSceneMode() {
 		return
 	}
-	if sc := v.view3d.scene.GetUntracked(); sc != nil && sc.IsF3D() {
-		v.zoomF3D(in)
+	if sc := v.view3d.scene.GetUntracked(); sc != nil && sc.IsThree() {
+		v.zoomThree(in)
 		return
 	}
 	if in {
@@ -249,12 +235,12 @@ func (v *viewer) render3DLayer(cx *core.Scope) core.Node {
 		},
 		Children: []core.Node{
 			core.Show{
-				When: func() bool { return v.in3DSceneMode() && !v.activeScene3D().IsF3D() },
+				When: func() bool { return v.in3DSceneMode() && !v.activeScene3D().IsThree() },
 				Then: v.render3DGPUViewport,
 			},
 			core.Show{
-				When: func() bool { return v.in3DSceneMode() && v.activeScene3D().IsF3D() },
-				Then: v.render3DF3DViewport,
+				When: func() bool { return v.in3DSceneMode() && v.activeScene3D().IsThree() },
+				Then: v.render3DThreeViewport,
 			},
 			core.Show{
 				When: func() bool { return v.in3DGalleryMode() },
@@ -564,8 +550,8 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 				if sc == nil {
 					return core.Group{}
 				}
-				if sc.IsF3D() {
-					return v.renderF3DBarControls(cx, sc, pillBtn)
+				if sc.IsThree() {
+					return v.renderThreeBarControls(cx, sc, pillBtn)
 				}
 				var btns []core.Node
 				for _, mode := range sc.AvailableModes {
@@ -613,6 +599,7 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 				default:
 					opts = []shadeOpt{
 						{"shade-pbr", locales.Shade3DPBR(cx), scene3d.ShadingPBR},
+						{"shade-clay", locales.ThreeDisplayClay(cx), scene3d.ShadingClay},
 						{"shade-matcap", locales.Shade3DMatCap(cx), scene3d.ShadingMatCap},
 						{"shade-wire", locales.Shade3DWire(cx), scene3d.ShadingWireframe},
 					}
@@ -663,12 +650,12 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 					core.Dynamic(func(cx *core.Scope) core.Node {
 						sc := v.view3d.scene.Get()
 						v.view3d.layerRev.Get()
-						v.view3d.f3dMetaRev.Get()
+						v.view3d.threeMetaRev.Get()
 						if sc == nil {
 							return core.Group{}
 						}
-						if sc.IsF3D() {
-							return v.renderF3DInspectorBody(cx, sc)
+						if sc.IsThree() {
+							return v.renderThreeInspectorBody(cx, sc)
 						}
 						var sections []core.Node
 						header := sc.Format

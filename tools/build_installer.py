@@ -21,6 +21,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,9 +29,9 @@ import urllib.request
 
 from generate_notices import embedded_notices
 from prepare_design_preview import prepare as design_preview_resources
-from prepare_f3d import stage_into as stage_f3d_runtime
 from prepare_fonts import all_resources as font_resources
 from prepare_image_conversion import build as image_conversion_resources
+from prepare_three import stage_into as stage_three_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "cmd" / "freeview"
@@ -131,19 +132,24 @@ def verify_stage(stage_dir, name, additions):
         if required not in notices:
             sys.exit(f"generated notices have no {required}")
     embedded = (stage_dir / EMBEDDED_NAME).read_text(encoding="utf-8")
-    for required in ("F3D", "BSD 3-Clause", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
+    for required in ("Three.js", "The MIT License", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
         if required not in embedded:
             sys.exit(f"embedded notices have no {required}")
     for required in (
-        "f3d/bin/f3d_c_api.dll",
-        "f3d/bin/f3d.dll",
-        "f3d/bin/usd_ms.dll",
-        "f3d/bin/osmesa.dll",
-        "f3d/bin/usd/plugInfo.json",
-        "f3d/licenses/f3d/LICENSE.md",
+        "three/build/three.module.js",
+        "three/build/three.core.js",
+        "three/examples/jsm/controls/OrbitControls.js",
+        "three/examples/jsm/environments/RoomEnvironment.js",
+        "three/examples/jsm/loaders/GLTFLoader.js",
+        "three/examples/jsm/loaders/FBXLoader.js",
+        "three/examples/jsm/loaders/OBJLoader.js",
+        "three/examples/jsm/loaders/USDLoader.js",
+        "three/examples/jsm/libs/draco/draco_decoder.wasm",
+        "three/examples/jsm/libs/basis/basis_transcoder.wasm",
+        "three/LICENSE",
     ):
         if not (stage_dir / required).is_file():
-            sys.exit(f"built app missing F3D runtime file: {required}")
+            sys.exit(f"built app missing Three.js runtime file: {required}")
 
 
 def render_iss(name, app_id, version, publisher, stage_dir, output_dir, output_base, icon_path):
@@ -444,6 +450,9 @@ def main():
         for filename, content in additions.items():
             (resources / filename).parent.mkdir(parents=True, exist_ok=True)
             (resources / filename).write_bytes(content)
+        stage_dir = DIST / f"{name}-{version}-windows_x64"
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir)
         subprocess.run(["go", "tool", "nsgo", "build"], cwd=APP, check=True)
     finally:
         for filename in additions:
@@ -460,7 +469,7 @@ def main():
             resources.rmdir()
 
     stage_dir = DIST / f"{name}-{version}-windows_x64"
-    stage_f3d_runtime(stage_dir)
+    stage_three_runtime(stage_dir)
     verify_stage(stage_dir, name, additions)
 
     # Remove stale nsgo setup binary so only the verified Inno Setup installer lives in dist/releases.
@@ -491,7 +500,7 @@ def main():
     digest = hashlib.sha256(raw).hexdigest()
     target.with_name(target.name + ".sha256").write_text(f"{digest}  {target.name}\n", encoding="utf-8")
     print(f"{target.relative_to(ROOT)}  {target.stat().st_size} bytes  sha256 {digest}")
-    print(f"Verified Inno Setup {INNO_VERSION} installer with app, notices, fonts, F3D 3D engine, design preview and optional image converter")
+    print(f"Verified Inno Setup {INNO_VERSION} installer with app, notices, fonts, Three.js 3D engine, design preview and optional image converter")
 
 
 if __name__ == "__main__":

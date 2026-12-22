@@ -107,7 +107,6 @@ var Parameters = map[string][]string{
 	"DesignProviderBlocked":   {"name"},
 	"DesignOverlayLabel":      {"format"},
 	"Panel3DStats":            {"meshes", "verts", "tris"},
-	"F3dStats":                {"actors", "points", "cells"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -164,7 +163,6 @@ type Translation struct {
 	DesignProviderBlocked   func(name string) string
 	DesignOverlayLabel      func(format string) string
 	Panel3DStats            func(meshes string, verts string, tris string) string
-	F3dStats                func(actors string, points string, cells string) string
 }
 
 var supplyMu sync.Mutex
@@ -492,22 +490,41 @@ const (
 	textPanel3DHint
 	textEmpty3DTitle
 	textPickImagesAnd3D
-	textF3dLoading
-	textF3dEngineMissing
-	textF3dEdges
-	textF3dGrid
-	textF3dAxis
-	textF3dAO
-	textF3dOrtho
-	textF3dToneMapping
-	textF3dUnlit
-	textF3dBackfaceHidden
-	textF3dUpAxis
-	textF3dHierarchy
-	textF3dAnimations
-	textF3dPlay
-	textF3dPause
-	textF3dDisplay
+	textThreeLoading
+	textThreeEngineMissing
+	textThreeDisplayMaterial
+	textThreeDisplayMaterialWire
+	textThreeDisplayClay
+	textThreeDisplayClayWire
+	textThreeDisplayWireframe
+	textThreeDisplayUnlit
+	textThreeDisplayNormals
+	textThreeDisplayMatCap
+	textThreeDisplayUV
+	textThreeDisplay
+	textThreeGrid
+	textThreeAxis
+	textThreeShadow
+	textThreeOrtho
+	textThreeBackface
+	textThreeAutoRotate
+	textThreeLighting
+	textThreeLightStudio
+	textThreeLightContrast
+	textThreeLightSoft
+	textThreeViews
+	textThreeViewFront
+	textThreeViewBack
+	textThreeViewRight
+	textThreeViewLeft
+	textThreeViewTop
+	textThreeViewBottom
+	textThreeUpAxis
+	textThreeHierarchy
+	textThreeAnimations
+	textThreePlay
+	textThreePause
+	textThreeHint
 	numTexts
 )
 
@@ -833,26 +850,45 @@ var keyOfText = [numTexts]string{
 	"panel3DHint",
 	"empty3DTitle",
 	"pickImagesAnd3D",
-	"f3dLoading",
-	"f3dEngineMissing",
-	"f3dEdges",
-	"f3dGrid",
-	"f3dAxis",
-	"f3dAO",
-	"f3dOrtho",
-	"f3dToneMapping",
-	"f3dUnlit",
-	"f3dBackfaceHidden",
-	"f3dUpAxis",
-	"f3dHierarchy",
-	"f3dAnimations",
-	"f3dPlay",
-	"f3dPause",
-	"f3dDisplay",
+	"threeLoading",
+	"threeEngineMissing",
+	"threeDisplayMaterial",
+	"threeDisplayMaterialWire",
+	"threeDisplayClay",
+	"threeDisplayClayWire",
+	"threeDisplayWireframe",
+	"threeDisplayUnlit",
+	"threeDisplayNormals",
+	"threeDisplayMatCap",
+	"threeDisplayUV",
+	"threeDisplay",
+	"threeGrid",
+	"threeAxis",
+	"threeShadow",
+	"threeOrtho",
+	"threeBackface",
+	"threeAutoRotate",
+	"threeLighting",
+	"threeLightStudio",
+	"threeLightContrast",
+	"threeLightSoft",
+	"threeViews",
+	"threeViewFront",
+	"threeViewBack",
+	"threeViewRight",
+	"threeViewLeft",
+	"threeViewTop",
+	"threeViewBottom",
+	"threeUpAxis",
+	"threeHierarchy",
+	"threeAnimations",
+	"threePlay",
+	"threePause",
+	"threeHint",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("FreeViewImage controlsCapture detailsDrop an image, folder or archive hereOr press Ctrl+O to open one, or P for preferencesOpen…Move to Recycle Bin?DeleteCancelImages inside an archive cannot be deletedPath copiedImage copiedSlideshow startedSlideshow stoppedImages and archivesDo nothingNext imagePrevious imageFirst imageLast imageZoom inZoom outFit to windowOriginal sizeRotate leftRotate rightFlip horizontallyFlip verticallyFull screenLeave full screen or closeClose FreeViewMinimizeOpen…Show in ExplorerDeleteCopy pathCopy imageSlideshowShow informationAlways on topShow title barShow menuPreferences…Wheel upWheel downCtrl + wheel upCtrl + wheel downShift + wheel upShift + wheel downAlt + wheel upAlt + wheel downMiddle buttonBack side buttonForward side buttonLeft double-clickRight clickPreferencesSearch preferencesResultsNothing matchesMouseMouse buttons and wheelKeyboardShortcutsAddPress a key…ViewingDisplaySorting and navigationFitShrink large imagesFit to windowOriginal sizeShrink large images: large images fit the window, small ones stay at original sizeZoom stepShow image informationImage information positionChoose a corner or drag the file name in the panel to save a custom positionTop leftTop rightBottom leftBottom rightCustomKeep the window on topShow the title barShow the full title when the mouse is at the topWorks while the title bar is hiddenTop title positionLeftCenterRightOpen at the last window size and positionSort byNameDate modifiedSizeDescending orderLoop at the first and last imageSlideshow interval (seconds)Ask before deletingRestore defaultsFileViewGoImageAnimationDisplayZoomRotate and flipBackMaximize the window when it opensAllow several images open at onceOn: each image you open gets a new window; off: it shows in the open windowAboutDevelopment build, does not check for updatesA lightweight image viewer for Windows with custom mouse and keyboard actions, archive browsing and animationsOpen repositoryFeedbackReport a problem or make a suggestion on GitHubReport an issueUpdatesAutomatic updatesOff by default; when enabled, checks and downloads updates in the background, installs after FreeView closes, and takes effect on next launchCheck for updatesCheck now even when automatic updates are off; asks before downloading and installingCheck nowRelease notesSee what changed in each version and download it on GitHubOpenSources and licensesLicenseThird-party softwareThe open-source software FreeView uses and its licenses; THIRD_PARTY_NOTICES.txt is also in the install folderIconsSolar Icons by 480 Design, licensed under CC BY 4.0ViewCannot open the linkInstall AV1 Video Extension from the Microsoft StoreInstall Raw Image Extension from the Microsoft StoreInformationDownload and install it now? FreeView closes during the install and opens again when it is doneDownload and installInstall nowLaterChecking for updates…FreeView is up to dateUpdate failedThe installer is missing or has changed, check for updates againOKOverviewThumbnail stripRenameCopy to folderMove to folderOpen in external editorFile propertiesExport live photo videoPause or play animationPrevious animation frameNext animation frameFaster animationSlower animationAnimation pausedAnimation playingThe animation is too large to control frame by frameThis image is not an animationImages inside an archive cannot be renamed or movedThe name is emptyThe name cannot contain \\ / : * ? \" < > | and similar charactersWindows reserves this nameA file with this name existsChoose the external editorChoose the target folderThis image has no live photo videoThe file does not exist or was movedThis format is not supportedCameraLensExposureTakenLocationSoftwareCommentAI promptCopy full promptFull prompt copiedLive photo, its video can be exportedCurrent imageLive cacheImage detailsWindow totalsImages cachedQueuedReadingNot cachedReadyPreparingFile cachedLoadingLoadedCache hitLoad failedEnhancementsOverviewWhen the image overflows the window, show all of it and the visible part at the bottom right; click or drag to move thereThumbnail stripBottom toolbarShow navigation and zoom controls when the pointer pauses at the bottom edgeShow the folder's thumbnails when the mouse is at the bottom of the windowBottom trigger heightHow close to the bottom edge the mouse shows the thumbnail strip and bottom toolbar; a larger value shows them soonerSmooth when shrinkingResample shrunk images once the view is still, so fine lines do not aliasColor managementShow images with Adobe RGB, Display P3 and other color profiles in the monitor's colorsClick the window edges to moveA click on the left or right side shows the previous or next image; on the top left or right corner it rotatesAnimation speedFile commandsExternal editorThe program Open in external editor runs; asked for the first time when not setFolder to copy and move toAsked for each time when not setNot setChoose…ClearGeneralWindow behavior and startup optionsDisplayZoom, image quality and informationBrowseImage order, navigation and playbackFilesVersion, updates and open-source licensesStartup and window restorationInformation and navigationPrograms and foldersFind settings and shortcuts across all categoriesDeletion confirmation, external editor and target folderCustomize mouse buttons and wheel gesturesFind and customize shortcuts by functionWindowImage displayMouse buttonsWheelModifier keys and wheelImage navigationZoom and transformsWindow and interfaceFile actionsAnimation and slideshowRestore all default settings?Custom mouse actions, shortcuts and other settings will be reset, window positions are keptDesign filesPreview design files in FreeViewPreview AI, EPS, SVG and the first page of PDF; use embedded previews when PSD or PSB cannot be decodedEnable design file previews in Settings → Files to open this filePreview, dimensions refer to this previewThumbnail and preview componentOptional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeViewai-psd-thumbnails is not installedChecking installed components…Applying changes or waiting for the installer…Install or choose formats…Uninstall…Current providersWindows may choose another installed provider; these registrations do not confirm that every file can be renderedFile ExplorerFormatThumbnailPreview paneNot registeredRefresh statusThumbnail file iconsUse the associated file icon for PSD, PSB and SVG only; Restore returns each format to its setting before FreeView changed itEnable “Display file icon on thumbnails” in Windows Folder Options firstRestoreNot installedInstalledOptional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately; restart Explorer preview hosts if they cached its absenceInstall Ghostscript…Image format conversionEnabled · JPG, PNG, WebP, BMP, GIF, TIFF, ICOOffRegistration needs repair, turn off and enable againThe registered component is an older build without newer features such as compression; select Update, which requires administrator approvalUpdateAdds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed appsCompress images when convertingOff by default, which keeps the original conversion; when on, files get smaller without falling below the original conversion's quality; JPG uses jpegli, WebP its highest effort and lossless coding for screenshots and other images with few colors, PNG a libimagequant palette for such images while photos keep full color, all optimized with oxipng; conversion is slower; selections of only PNG, JPG or WebP get a Compress entry that saves a new file, skipped when it is not smaller; requires image format conversion3D sceneEmbedded previewAsset galleryPBRMatCapPolypaintPolyGroupsEdge highlightBaseColorNormalRoughnessMetallicHeightAOEmissive3D InspectorReset viewSculpt LayersTexture Sets / SubToolsScene camerasExternal textures and linksMissingFoundPackedNo readable model, material or preview image foundNo gallery items in this fileDrag to orbit, Shift + drag to pan, scroll to zoomDrop an image, 3D file, folder or archive hereImages, 3D files and archivesLoading 3D scene…Bundled F3D 3D engine is missing or damagedWireframeGridAxisAOOrthoTone mappingUnlitHide backfacesUp axisScene hierarchyAnimationsPlayPauseDisplay options",
+var textsEn = i18n.NewTexts("FreeViewImage controlsCapture detailsDrop an image, folder or archive hereOr press Ctrl+O to open one, or P for preferencesOpen…Move to Recycle Bin?DeleteCancelImages inside an archive cannot be deletedPath copiedImage copiedSlideshow startedSlideshow stoppedImages and archivesDo nothingNext imagePrevious imageFirst imageLast imageZoom inZoom outFit to windowOriginal sizeRotate leftRotate rightFlip horizontallyFlip verticallyFull screenLeave full screen or closeClose FreeViewMinimizeOpen…Show in ExplorerDeleteCopy pathCopy imageSlideshowShow informationAlways on topShow title barShow menuPreferences…Wheel upWheel downCtrl + wheel upCtrl + wheel downShift + wheel upShift + wheel downAlt + wheel upAlt + wheel downMiddle buttonBack side buttonForward side buttonLeft double-clickRight clickPreferencesSearch preferencesResultsNothing matchesMouseMouse buttons and wheelKeyboardShortcutsAddPress a key…ViewingDisplaySorting and navigationFitShrink large imagesFit to windowOriginal sizeShrink large images: large images fit the window, small ones stay at original sizeZoom stepShow image informationImage information positionChoose a corner or drag the file name in the panel to save a custom positionTop leftTop rightBottom leftBottom rightCustomKeep the window on topShow the title barShow the full title when the mouse is at the topWorks while the title bar is hiddenTop title positionLeftCenterRightOpen at the last window size and positionSort byNameDate modifiedSizeDescending orderLoop at the first and last imageSlideshow interval (seconds)Ask before deletingRestore defaultsFileViewGoImageAnimationDisplayZoomRotate and flipBackMaximize the window when it opensAllow several images open at onceOn: each image you open gets a new window; off: it shows in the open windowAboutDevelopment build, does not check for updatesA lightweight image viewer for Windows with custom mouse and keyboard actions, archive browsing and animationsOpen repositoryFeedbackReport a problem or make a suggestion on GitHubReport an issueUpdatesAutomatic updatesOff by default; when enabled, checks and downloads updates in the background, installs after FreeView closes, and takes effect on next launchCheck for updatesCheck now even when automatic updates are off; asks before downloading and installingCheck nowRelease notesSee what changed in each version and download it on GitHubOpenSources and licensesLicenseThird-party softwareThe open-source software FreeView uses and its licenses; THIRD_PARTY_NOTICES.txt is also in the install folderIconsSolar Icons by 480 Design, licensed under CC BY 4.0ViewCannot open the linkInstall AV1 Video Extension from the Microsoft StoreInstall Raw Image Extension from the Microsoft StoreInformationDownload and install it now? FreeView closes during the install and opens again when it is doneDownload and installInstall nowLaterChecking for updates…FreeView is up to dateUpdate failedThe installer is missing or has changed, check for updates againOKOverviewThumbnail stripRenameCopy to folderMove to folderOpen in external editorFile propertiesExport live photo videoPause or play animationPrevious animation frameNext animation frameFaster animationSlower animationAnimation pausedAnimation playingThe animation is too large to control frame by frameThis image is not an animationImages inside an archive cannot be renamed or movedThe name is emptyThe name cannot contain \\ / : * ? \" < > | and similar charactersWindows reserves this nameA file with this name existsChoose the external editorChoose the target folderThis image has no live photo videoThe file does not exist or was movedThis format is not supportedCameraLensExposureTakenLocationSoftwareCommentAI promptCopy full promptFull prompt copiedLive photo, its video can be exportedCurrent imageLive cacheImage detailsWindow totalsImages cachedQueuedReadingNot cachedReadyPreparingFile cachedLoadingLoadedCache hitLoad failedEnhancementsOverviewWhen the image overflows the window, show all of it and the visible part at the bottom right; click or drag to move thereThumbnail stripBottom toolbarShow navigation and zoom controls when the pointer pauses at the bottom edgeShow the folder's thumbnails when the mouse is at the bottom of the windowBottom trigger heightHow close to the bottom edge the mouse shows the thumbnail strip and bottom toolbar; a larger value shows them soonerSmooth when shrinkingResample shrunk images once the view is still, so fine lines do not aliasColor managementShow images with Adobe RGB, Display P3 and other color profiles in the monitor's colorsClick the window edges to moveA click on the left or right side shows the previous or next image; on the top left or right corner it rotatesAnimation speedFile commandsExternal editorThe program Open in external editor runs; asked for the first time when not setFolder to copy and move toAsked for each time when not setNot setChoose…ClearGeneralWindow behavior and startup optionsDisplayZoom, image quality and informationBrowseImage order, navigation and playbackFilesVersion, updates and open-source licensesStartup and window restorationInformation and navigationPrograms and foldersFind settings and shortcuts across all categoriesDeletion confirmation, external editor and target folderCustomize mouse buttons and wheel gesturesFind and customize shortcuts by functionWindowImage displayMouse buttonsWheelModifier keys and wheelImage navigationZoom and transformsWindow and interfaceFile actionsAnimation and slideshowRestore all default settings?Custom mouse actions, shortcuts and other settings will be reset, window positions are keptDesign filesPreview design files in FreeViewPreview AI, EPS, SVG and the first page of PDF; use embedded previews when PSD or PSB cannot be decodedEnable design file previews in Settings → Files to open this filePreview, dimensions refer to this previewThumbnail and preview componentOptional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeViewai-psd-thumbnails is not installedChecking installed components…Applying changes or waiting for the installer…Install or choose formats…Uninstall…Current providersWindows may choose another installed provider; these registrations do not confirm that every file can be renderedFile ExplorerFormatThumbnailPreview paneNot registeredRefresh statusThumbnail file iconsUse the associated file icon for PSD, PSB and SVG only; Restore returns each format to its setting before FreeView changed itEnable “Display file icon on thumbnails” in Windows Folder Options firstRestoreNot installedInstalledOptional for EPS and older AI files without embedded previews; download the official installer only when requested, install and uninstall separately; restart Explorer preview hosts if they cached its absenceInstall Ghostscript…Image format conversionEnabled · JPG, PNG, WebP, BMP, GIF, TIFF, ICOOffRegistration needs repair, turn off and enable againThe registered component is an older build without newer features such as compression; select Update, which requires administrator approvalUpdateAdds FreeView Convert image to the Windows 11 context menu; saves a new file beside the original without overwriting; animations and multi-page TIFF use only the first frame or page; this test component requires administrator approval to enable, and stays installed if FreeView is removed; turn off this switch or remove it in Windows Installed appsCompress images when convertingOff by default, which keeps the original conversion; when on, files get smaller without falling below the original conversion's quality; JPG uses jpegli, WebP its highest effort and lossless coding for screenshots and other images with few colors, PNG a libimagequant palette for such images while photos keep full color, all optimized with oxipng; conversion is slower; selections of only PNG, JPG or WebP get a Compress entry that saves a new file, skipped when it is not smaller; requires image format conversion3D sceneEmbedded previewAsset galleryPBRMatCapPolypaintPolyGroupsEdge highlightBaseColorNormalRoughnessMetallicHeightAOEmissive3D InspectorReset viewSculpt LayersTexture Sets / SubToolsScene camerasExternal textures and linksMissingFoundPackedNo readable model, material or preview image foundNo gallery items in this fileDrag to orbit, Shift + drag to pan, scroll to zoomDrop an image, 3D file, folder or archive hereImages, 3D files and archivesLoading 3D scene…Bundled Three.js 3D engine is missing or damagedMaterialMaterial + WireClayClay + WireWireframeUnlitNormalsMatCapUV GridDisplay optionsGridAxesGround shadowOrthographicBackface cullingAuto rotateLightingStudioContrastSoftCamera viewsFrontBackRightLeftTopBottomUp axisScene hierarchyAnimationsPlayPauseDrag to orbit, right-drag or Shift + drag to pan, scroll to zoom, double-click to reset",
 	[]uint16{
 		8, 14, 15, 37, 49, 7, 20, 6, 6, 42, 11, 12, 17, 17, 19, 10,
 		10, 14, 11, 10, 7, 8, 13, 13, 11, 12, 17, 15, 11, 26, 14, 8,
@@ -874,11 +910,13 @@ var textsEn = i18n.NewTexts("FreeViewImage controlsCapture detailsDrop an image,
 		14, 20, 125, 76, 7, 13, 9, 207, 22, 23, 46, 3, 52, 139, 6, 349,
 		31, 515, 8, 16, 13, 3, 6, 9, 10, 14, 9, 6, 9, 8, 6, 2,
 		8, 12, 10, 13, 23, 13, 27, 7, 5, 6, 50, 29, 50, 46, 29, 19,
-		43, 9, 4, 4, 2, 5, 12, 5, 14, 7, 15, 10, 4, 5, 15,
+		48, 8, 15, 4, 11, 9, 5, 7, 6, 7, 15, 4, 4, 13, 12, 16,
+		11, 8, 6, 8, 4, 12, 5, 4, 5, 4, 3, 6, 7, 15, 10, 4,
+		5, 87,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("FreeView看图操作拍摄信息将图片、文件夹或压缩包拖到这里也可以按 Ctrl+O 打开，按 P 打开设置打开…移到回收站？删除取消压缩包内的图片不能删除已复制路径已复制图片已开始幻灯片已停止幻灯片图片和压缩包无操作下一张上一张第一张最后一张放大缩小适应窗口原始大小向左旋转向右旋转水平翻转垂直翻转全屏退出全屏或关闭关闭 FreeView最小化打开…在资源管理器中显示删除复制路径复制图片幻灯片显示图片信息窗口置顶显示标题栏显示菜单设置…滚轮向上滚轮向下Ctrl + 滚轮向上Ctrl + 滚轮向下Shift + 滚轮向上Shift + 滚轮向下Alt + 滚轮向上Alt + 滚轮向下中键单击侧键（后退）侧键（前进）左键双击右键单击设置搜索设置搜索结果没有匹配项鼠标鼠标按键与滚轮键盘快捷键添加请按键…查看显示排序与导航缩放方式只缩小大图适应窗口原始大小只缩小大图：大图缩小到窗口内，小图保持原始大小缩放步长显示图片信息图片信息位置可选择窗口四角，也可在看图时拖动面板顶部的文件名，松开后保存位置左上角右上角左下角右下角自定义位置窗口置顶显示标题栏鼠标移到顶部时显示完整标题隐藏标题栏时生效顶部标题位置左侧居中右侧打开时恢复上次的窗口大小和位置排序方式名称修改日期大小降序在首张和末张之间循环幻灯片间隔（秒）删除前确认恢复默认文件查看浏览图像动图显示缩放旋转和翻转返回打开时最大化窗口允许同时打开多张图片开启后每次打开图片都使用新窗口；关闭时在已打开的窗口中显示关于开发版，不检查更新轻量的 Windows 看图软件，鼠标和键盘操作都能自定义，也能直接浏览压缩包和播放动图打开仓库问题反馈在 GitHub 上报告问题或提出建议反馈问题软件更新自动更新默认关闭，开启后在后台自动检查并下载新版本，关闭 FreeView 后自动安装，下次启动生效检查更新关闭自动更新时也可立即检查；下载安装前会询问立即检查更新日志在 GitHub 上查看各版本的变化和下载打开来源与许可许可第三方组件使用的开源组件及其许可；安装目录中也有 THIRD_PARTY_NOTICES.txt图标Solar Icons，作者 480 Design，按 CC BY 4.0 许可使用查看无法打开链接需要从 Microsoft Store 安装“AV1 视频扩展”需要从 Microsoft Store 安装“Raw 图像扩展”基本信息现在下载并安装吗？安装时 FreeView 会关闭，装好后自动重新打开下载并安装立即安装以后再说正在检查更新…已是最新版本更新失败安装包已丢失或发生变化，请重新检查更新确定鸟瞰图底部缩略图带重命名复制到文件夹移动到文件夹用外部编辑器打开文件属性导出实况照片视频动图暂停或播放动图上一帧动图下一帧动图加速动图减速动图已暂停动图继续播放动图太大，无法逐帧控制当前图片不是动图压缩包内的图片不能改名或移动文件名不能为空文件名不能包含 \\ / : * ? \" < > | 等字符这是 Windows 保留的名称已有同名文件选择外部编辑器选择目标文件夹这张图片没有实况视频文件不存在或已被移走不支持这种格式相机镜头拍摄参数拍摄时间位置软件注释AI 提示词复制完整提示词已复制完整提示词实况照片，可导出视频当前图片实时缓存图片属性窗口累计已缓存排队中读取中未缓存已就绪解码中文件已缓存载入中已载入缓存命中载入失败增强鸟瞰图图片超出窗口时在右下角显示整张图和当前区域，可点击或拖动定位底部缩略图带底部工具条鼠标在窗口底边停留时显示翻页和缩放按钮鼠标移到窗口底部时显示同一文件夹的缩略图底部触发高度鼠标离窗口底边多近时显示缩略图带和底部工具条，数值越大越早出现缩小时平滑显示缩小显示的图片停稳后重新采样，细线不起锯齿色彩管理带有 Adobe RGB、Display P3 等色彩配置的图片按显示器颜色显示点击窗口边缘切换图片单击左右两侧切换上一张和下一张，单击左上角和右上角旋转动图播放速度文件操作外部编辑器“用外部编辑器打开”使用的程序；未设置时第一次使用会询问复制和移动的目标文件夹未设置时每次都询问未设置选择…清除常规窗口行为与启动选项显示缩放、画质与图片信息浏览图片顺序、翻页与播放文件版本、更新与开源许可启动与窗口恢复图片信息与定位程序与文件夹在所有分类中查找设置和快捷键删除确认、外部编辑器与目标文件夹自定义鼠标按键与滚轮操作按功能查找和自定义快捷键窗口图片显示鼠标按键普通滚轮组合键与滚轮图片导航缩放与图像窗口与界面文件操作动图与幻灯片恢复所有默认设置？自定义的鼠标操作、快捷键和其他设置都将恢复默认，窗口位置不受影响设计文件在 FreeView 中预览设计文件预览 AI、EPS、SVG 和 PDF 首页；PSD 或 PSB 无法解码时尝试内嵌预览请在设置 → 文件中开启设计文件预览后打开此文件预览，尺寸为预览图尺寸缩略图与预览组件可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理尚未安装 ai-psd-thumbnails正在检查已安装组件…正在应用更改或等待安装器完成…安装或选择格式…卸载…当前提供程序Windows 可能使用其他已安装程序；这里显示当前关联，不代表每个文件都能正常显示资源管理器格式缩略图预览窗格未注册刷新状态缩略图角标仅为 PSD、PSB、SVG 使用关联的文件图标；恢复按钮还原 FreeView 修改前的设置请先在 Windows 文件夹选项中开启“在缩略图上显示文件图标”恢复未安装已安装用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载；安装后资源管理器若仍不显示，需要重新打开预览进程安装 Ghostscript…图片格式转换已启用 · JPG、PNG、WebP、BMP、GIF、TIFF、ICO已关闭注册异常，请关闭后重新启用已注册的组件是旧版本，压缩等新功能不会生效，请点击更新；需要管理员确认更新在 Windows 11 右键菜单添加 FreeView 格式转换，转换结果保存在原目录，不覆盖已有文件；动图只取首帧，多页 TIFF 只取第一页；启用此测试组件需要管理员确认，卸载 FreeView 不会移除此独立组件，请关闭开关或在 Windows 已安装的应用中卸载转换时压缩图片默认关闭，关闭时保持原有转换方式；开启后在不低于原转换画质的前提下减小体积：JPG 用 jpegli，WebP 用最高压缩档，截图等少色图片改存无损，PNG 对少色图片用 libimagequant 调色板，照片保持全彩，都经 oxipng 优化；转换更慢；选中的全是 PNG、JPG 或 WebP 时菜单显示“压缩”项，结果另存为新文件，压缩后不更小则不保存；需要先启用图片格式转换3D 场景内嵌预览资产画廊PBRMatCapPolypaintPolyGroups边缘高光BaseColorNormalRoughnessMetallicHeightAOEmissive3D 检查重置视角雕刻层材质集 / SubTool场景相机外部贴图与引用缺失已找到已打包未找到可读取的模型、材质或预览图此文件没有可展示的画廊项目拖动旋转，Shift + 拖动平移，滚轮缩放将图片、3D 文件、文件夹或压缩包拖到这里图片、3D 文件和压缩包正在加载 3D 场景…未找到内置的 F3D 3D 引擎组件线框网格坐标轴环境遮蔽正交色调映射无光照隐藏背面上方向场景层级动画播放暂停显示选项",
+var textsZhHans = i18n.NewTexts("FreeView看图操作拍摄信息将图片、文件夹或压缩包拖到这里也可以按 Ctrl+O 打开，按 P 打开设置打开…移到回收站？删除取消压缩包内的图片不能删除已复制路径已复制图片已开始幻灯片已停止幻灯片图片和压缩包无操作下一张上一张第一张最后一张放大缩小适应窗口原始大小向左旋转向右旋转水平翻转垂直翻转全屏退出全屏或关闭关闭 FreeView最小化打开…在资源管理器中显示删除复制路径复制图片幻灯片显示图片信息窗口置顶显示标题栏显示菜单设置…滚轮向上滚轮向下Ctrl + 滚轮向上Ctrl + 滚轮向下Shift + 滚轮向上Shift + 滚轮向下Alt + 滚轮向上Alt + 滚轮向下中键单击侧键（后退）侧键（前进）左键双击右键单击设置搜索设置搜索结果没有匹配项鼠标鼠标按键与滚轮键盘快捷键添加请按键…查看显示排序与导航缩放方式只缩小大图适应窗口原始大小只缩小大图：大图缩小到窗口内，小图保持原始大小缩放步长显示图片信息图片信息位置可选择窗口四角，也可在看图时拖动面板顶部的文件名，松开后保存位置左上角右上角左下角右下角自定义位置窗口置顶显示标题栏鼠标移到顶部时显示完整标题隐藏标题栏时生效顶部标题位置左侧居中右侧打开时恢复上次的窗口大小和位置排序方式名称修改日期大小降序在首张和末张之间循环幻灯片间隔（秒）删除前确认恢复默认文件查看浏览图像动图显示缩放旋转和翻转返回打开时最大化窗口允许同时打开多张图片开启后每次打开图片都使用新窗口；关闭时在已打开的窗口中显示关于开发版，不检查更新轻量的 Windows 看图软件，鼠标和键盘操作都能自定义，也能直接浏览压缩包和播放动图打开仓库问题反馈在 GitHub 上报告问题或提出建议反馈问题软件更新自动更新默认关闭，开启后在后台自动检查并下载新版本，关闭 FreeView 后自动安装，下次启动生效检查更新关闭自动更新时也可立即检查；下载安装前会询问立即检查更新日志在 GitHub 上查看各版本的变化和下载打开来源与许可许可第三方组件使用的开源组件及其许可；安装目录中也有 THIRD_PARTY_NOTICES.txt图标Solar Icons，作者 480 Design，按 CC BY 4.0 许可使用查看无法打开链接需要从 Microsoft Store 安装“AV1 视频扩展”需要从 Microsoft Store 安装“Raw 图像扩展”基本信息现在下载并安装吗？安装时 FreeView 会关闭，装好后自动重新打开下载并安装立即安装以后再说正在检查更新…已是最新版本更新失败安装包已丢失或发生变化，请重新检查更新确定鸟瞰图底部缩略图带重命名复制到文件夹移动到文件夹用外部编辑器打开文件属性导出实况照片视频动图暂停或播放动图上一帧动图下一帧动图加速动图减速动图已暂停动图继续播放动图太大，无法逐帧控制当前图片不是动图压缩包内的图片不能改名或移动文件名不能为空文件名不能包含 \\ / : * ? \" < > | 等字符这是 Windows 保留的名称已有同名文件选择外部编辑器选择目标文件夹这张图片没有实况视频文件不存在或已被移走不支持这种格式相机镜头拍摄参数拍摄时间位置软件注释AI 提示词复制完整提示词已复制完整提示词实况照片，可导出视频当前图片实时缓存图片属性窗口累计已缓存排队中读取中未缓存已就绪解码中文件已缓存载入中已载入缓存命中载入失败增强鸟瞰图图片超出窗口时在右下角显示整张图和当前区域，可点击或拖动定位底部缩略图带底部工具条鼠标在窗口底边停留时显示翻页和缩放按钮鼠标移到窗口底部时显示同一文件夹的缩略图底部触发高度鼠标离窗口底边多近时显示缩略图带和底部工具条，数值越大越早出现缩小时平滑显示缩小显示的图片停稳后重新采样，细线不起锯齿色彩管理带有 Adobe RGB、Display P3 等色彩配置的图片按显示器颜色显示点击窗口边缘切换图片单击左右两侧切换上一张和下一张，单击左上角和右上角旋转动图播放速度文件操作外部编辑器“用外部编辑器打开”使用的程序；未设置时第一次使用会询问复制和移动的目标文件夹未设置时每次都询问未设置选择…清除常规窗口行为与启动选项显示缩放、画质与图片信息浏览图片顺序、翻页与播放文件版本、更新与开源许可启动与窗口恢复图片信息与定位程序与文件夹在所有分类中查找设置和快捷键删除确认、外部编辑器与目标文件夹自定义鼠标按键与滚轮操作按功能查找和自定义快捷键窗口图片显示鼠标按键普通滚轮组合键与滚轮图片导航缩放与图像窗口与界面文件操作动图与幻灯片恢复所有默认设置？自定义的鼠标操作、快捷键和其他设置都将恢复默认，窗口位置不受影响设计文件在 FreeView 中预览设计文件预览 AI、EPS、SVG 和 PDF 首页；PSD 或 PSB 无法解码时尝试内嵌预览请在设置 → 文件中开启设计文件预览后打开此文件预览，尺寸为预览图尺寸缩略图与预览组件可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理尚未安装 ai-psd-thumbnails正在检查已安装组件…正在应用更改或等待安装器完成…安装或选择格式…卸载…当前提供程序Windows 可能使用其他已安装程序；这里显示当前关联，不代表每个文件都能正常显示资源管理器格式缩略图预览窗格未注册刷新状态缩略图角标仅为 PSD、PSB、SVG 使用关联的文件图标；恢复按钮还原 FreeView 修改前的设置请先在 Windows 文件夹选项中开启“在缩略图上显示文件图标”恢复未安装已安装用于没有内嵌预览的 EPS 和旧版 AI；仅在点击后下载官方安装器，单独安装和卸载；安装后资源管理器若仍不显示，需要重新打开预览进程安装 Ghostscript…图片格式转换已启用 · JPG、PNG、WebP、BMP、GIF、TIFF、ICO已关闭注册异常，请关闭后重新启用已注册的组件是旧版本，压缩等新功能不会生效，请点击更新；需要管理员确认更新在 Windows 11 右键菜单添加 FreeView 格式转换，转换结果保存在原目录，不覆盖已有文件；动图只取首帧，多页 TIFF 只取第一页；启用此测试组件需要管理员确认，卸载 FreeView 不会移除此独立组件，请关闭开关或在 Windows 已安装的应用中卸载转换时压缩图片默认关闭，关闭时保持原有转换方式；开启后在不低于原转换画质的前提下减小体积：JPG 用 jpegli，WebP 用最高压缩档，截图等少色图片改存无损，PNG 对少色图片用 libimagequant 调色板，照片保持全彩，都经 oxipng 优化；转换更慢；选中的全是 PNG、JPG 或 WebP 时菜单显示“压缩”项，结果另存为新文件，压缩后不更小则不保存；需要先启用图片格式转换3D 场景内嵌预览资产画廊PBRMatCapPolypaintPolyGroups边缘高光BaseColorNormalRoughnessMetallicHeightAOEmissive3D 检查重置视角雕刻层材质集 / SubTool场景相机外部贴图与引用缺失已找到已打包未找到可读取的模型、材质或预览图此文件没有可展示的画廊项目拖动旋转，Shift + 拖动平移，滚轮缩放将图片、3D 文件、文件夹或压缩包拖到这里图片、3D 文件和压缩包正在加载 3D 场景…未找到内置的 Three.js 3D 引擎组件材质材质（线条）白模白模（线条）纯线框无光照法线MatCapUV 网格显示选项网格地面坐标轴地面阴影正交视图隐藏背面自动旋转光照方案棚拍高对比柔和快捷视角前后右左顶底上方向场景层级动画播放暂停拖动旋转，右键或 Shift + 拖动平移，滚轮缩放，双击重置视角",
 	[]uint16{
 		8, 12, 12, 45, 47, 9, 18, 6, 6, 33, 15, 15, 18, 18, 18, 9,
 		9, 9, 9, 12, 6, 6, 12, 12, 12, 12, 12, 12, 6, 21, 15, 9,
@@ -900,7 +938,9 @@ var textsZhHans = i18n.NewTexts("FreeView看图操作拍摄信息将图片、文
 		12, 15, 99, 81, 6, 9, 9, 182, 21, 18, 54, 9, 39, 105, 6, 314,
 		21, 462, 9, 12, 12, 3, 6, 9, 10, 12, 9, 6, 9, 8, 6, 2,
 		8, 9, 12, 9, 19, 12, 21, 6, 9, 9, 48, 39, 50, 57, 30, 25,
-		38, 6, 6, 9, 12, 6, 12, 9, 12, 9, 12, 6, 6, 6, 12,
+		43, 6, 18, 6, 18, 9, 9, 6, 6, 9, 12, 12, 9, 12, 12, 12,
+		12, 12, 6, 9, 6, 12, 3, 3, 3, 3, 3, 3, 9, 12, 6, 6,
+		6, 81,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1021,7 +1061,6 @@ func init() {
 		i18n.MessageSpec{Key: "designProviderBlocked", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "designOverlayLabel", Params: []i18n.Param{{Name: "format", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "panel3DStats", Params: []i18n.Param{{Name: "meshes", Kind: i18n.ParamString}, {Name: "verts", Kind: i18n.ParamString}, {Name: "tris", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "f3dStats", Params: []i18n.Param{{Name: "actors", Kind: i18n.ParamString}, {Name: "points", Kind: i18n.ParamString}, {Name: "cells", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1198,9 +1237,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Panel3DStats != nil {
 		s.Panel3DStats = t.Panel3DStats
-	}
-	if t.F3dStats != nil {
-		s.F3dStats = t.F3dStats
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -5563,159 +5599,251 @@ func PickImagesAnd3D(cx *core.Scope) string { return textFor(cx, textPickImagesA
 // PickImagesAnd3D is the package's PickImagesAnd3D in the language of msgs.
 func (msgs Messages) PickImagesAnd3D() string { return msgs.text(textPickImagesAnd3D) }
 
-// F3dLoading says "Loading 3D scene…"
+// ThreeLoading says "Loading 3D scene…"
 // in the language the app shows under cx.
-func F3dLoading(cx *core.Scope) string { return textFor(cx, textF3dLoading) }
+func ThreeLoading(cx *core.Scope) string { return textFor(cx, textThreeLoading) }
 
-// F3dLoading is the package's F3dLoading in the language of msgs.
-func (msgs Messages) F3dLoading() string { return msgs.text(textF3dLoading) }
+// ThreeLoading is the package's ThreeLoading in the language of msgs.
+func (msgs Messages) ThreeLoading() string { return msgs.text(textThreeLoading) }
 
-// F3dEngineMissing says "Bundled F3D 3D engine is missing or damaged"
+// ThreeEngineMissing says "Bundled Three.js 3D engine is missing or damaged"
 // in the language the app shows under cx.
-func F3dEngineMissing(cx *core.Scope) string { return textFor(cx, textF3dEngineMissing) }
+func ThreeEngineMissing(cx *core.Scope) string { return textFor(cx, textThreeEngineMissing) }
 
-// F3dEngineMissing is the package's F3dEngineMissing in the language of msgs.
-func (msgs Messages) F3dEngineMissing() string { return msgs.text(textF3dEngineMissing) }
+// ThreeEngineMissing is the package's ThreeEngineMissing in the language of msgs.
+func (msgs Messages) ThreeEngineMissing() string { return msgs.text(textThreeEngineMissing) }
 
-// F3dEdges says "Wireframe"
+// ThreeDisplayMaterial says "Material"
 // in the language the app shows under cx.
-func F3dEdges(cx *core.Scope) string { return textFor(cx, textF3dEdges) }
+func ThreeDisplayMaterial(cx *core.Scope) string { return textFor(cx, textThreeDisplayMaterial) }
 
-// F3dEdges is the package's F3dEdges in the language of msgs.
-func (msgs Messages) F3dEdges() string { return msgs.text(textF3dEdges) }
+// ThreeDisplayMaterial is the package's ThreeDisplayMaterial in the language of msgs.
+func (msgs Messages) ThreeDisplayMaterial() string { return msgs.text(textThreeDisplayMaterial) }
 
-// F3dGrid says "Grid"
+// ThreeDisplayMaterialWire says "Material + Wire"
 // in the language the app shows under cx.
-func F3dGrid(cx *core.Scope) string { return textFor(cx, textF3dGrid) }
-
-// F3dGrid is the package's F3dGrid in the language of msgs.
-func (msgs Messages) F3dGrid() string { return msgs.text(textF3dGrid) }
-
-// F3dAxis says "Axis"
-// in the language the app shows under cx.
-func F3dAxis(cx *core.Scope) string { return textFor(cx, textF3dAxis) }
-
-// F3dAxis is the package's F3dAxis in the language of msgs.
-func (msgs Messages) F3dAxis() string { return msgs.text(textF3dAxis) }
-
-// F3dAO says "AO"
-// in the language the app shows under cx.
-func F3dAO(cx *core.Scope) string { return textFor(cx, textF3dAO) }
-
-// F3dAO is the package's F3dAO in the language of msgs.
-func (msgs Messages) F3dAO() string { return msgs.text(textF3dAO) }
-
-// F3dOrtho says "Ortho"
-// in the language the app shows under cx.
-func F3dOrtho(cx *core.Scope) string { return textFor(cx, textF3dOrtho) }
-
-// F3dOrtho is the package's F3dOrtho in the language of msgs.
-func (msgs Messages) F3dOrtho() string { return msgs.text(textF3dOrtho) }
-
-// F3dToneMapping says "Tone mapping"
-// in the language the app shows under cx.
-func F3dToneMapping(cx *core.Scope) string { return textFor(cx, textF3dToneMapping) }
-
-// F3dToneMapping is the package's F3dToneMapping in the language of msgs.
-func (msgs Messages) F3dToneMapping() string { return msgs.text(textF3dToneMapping) }
-
-// F3dUnlit says "Unlit"
-// in the language the app shows under cx.
-func F3dUnlit(cx *core.Scope) string { return textFor(cx, textF3dUnlit) }
-
-// F3dUnlit is the package's F3dUnlit in the language of msgs.
-func (msgs Messages) F3dUnlit() string { return msgs.text(textF3dUnlit) }
-
-// F3dBackfaceHidden says "Hide backfaces"
-// in the language the app shows under cx.
-func F3dBackfaceHidden(cx *core.Scope) string { return textFor(cx, textF3dBackfaceHidden) }
-
-// F3dBackfaceHidden is the package's F3dBackfaceHidden in the language of msgs.
-func (msgs Messages) F3dBackfaceHidden() string { return msgs.text(textF3dBackfaceHidden) }
-
-// F3dUpAxis says "Up axis"
-// in the language the app shows under cx.
-func F3dUpAxis(cx *core.Scope) string { return textFor(cx, textF3dUpAxis) }
-
-// F3dUpAxis is the package's F3dUpAxis in the language of msgs.
-func (msgs Messages) F3dUpAxis() string { return msgs.text(textF3dUpAxis) }
-
-// F3dHierarchy says "Scene hierarchy"
-// in the language the app shows under cx.
-func F3dHierarchy(cx *core.Scope) string { return textFor(cx, textF3dHierarchy) }
-
-// F3dHierarchy is the package's F3dHierarchy in the language of msgs.
-func (msgs Messages) F3dHierarchy() string { return msgs.text(textF3dHierarchy) }
-
-// F3dAnimations says "Animations"
-// in the language the app shows under cx.
-func F3dAnimations(cx *core.Scope) string { return textFor(cx, textF3dAnimations) }
-
-// F3dAnimations is the package's F3dAnimations in the language of msgs.
-func (msgs Messages) F3dAnimations() string { return msgs.text(textF3dAnimations) }
-
-// F3dPlay says "Play"
-// in the language the app shows under cx.
-func F3dPlay(cx *core.Scope) string { return textFor(cx, textF3dPlay) }
-
-// F3dPlay is the package's F3dPlay in the language of msgs.
-func (msgs Messages) F3dPlay() string { return msgs.text(textF3dPlay) }
-
-// F3dPause says "Pause"
-// in the language the app shows under cx.
-func F3dPause(cx *core.Scope) string { return textFor(cx, textF3dPause) }
-
-// F3dPause is the package's F3dPause in the language of msgs.
-func (msgs Messages) F3dPause() string { return msgs.text(textF3dPause) }
-
-// F3dDisplay says "Display options"
-// in the language the app shows under cx.
-func F3dDisplay(cx *core.Scope) string { return textFor(cx, textF3dDisplay) }
-
-// F3dDisplay is the package's F3dDisplay in the language of msgs.
-func (msgs Messages) F3dDisplay() string { return msgs.text(textF3dDisplay) }
-
-// F3dStats says "{actors} objects · {points} points · {cells} cells"
-// in the language the app shows under cx.
-func F3dStats(cx *core.Scope, actors string, points string, cells string) string {
-	return For(cx).F3dStats(actors, points, cells)
+func ThreeDisplayMaterialWire(cx *core.Scope) string {
+	return textFor(cx, textThreeDisplayMaterialWire)
 }
 
-// F3dStats is the package's F3dStats in the language of msgs.
-func (msgs Messages) F3dStats(actors string, points string, cells string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.F3dStats(actors, points, cells))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "f3dStats", actors, points, cells); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].F3dStats; f != nil {
-					return f(actors, points, cells)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "f3dStats", actors, points, cells); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].F3dStats; f != nil {
-					return f(actors, points, cells)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(actors) + " objects · " + msgs.arg(points) + " points · " + msgs.arg(cells) + " cells"
-		case "zh-Hans":
-			return actors + " 对象 · " + points + " 顶点 · " + cells + " 面"
-		}
-	}
+// ThreeDisplayMaterialWire is the package's ThreeDisplayMaterialWire in the language of msgs.
+func (msgs Messages) ThreeDisplayMaterialWire() string {
+	return msgs.text(textThreeDisplayMaterialWire)
 }
+
+// ThreeDisplayClay says "Clay"
+// in the language the app shows under cx.
+func ThreeDisplayClay(cx *core.Scope) string { return textFor(cx, textThreeDisplayClay) }
+
+// ThreeDisplayClay is the package's ThreeDisplayClay in the language of msgs.
+func (msgs Messages) ThreeDisplayClay() string { return msgs.text(textThreeDisplayClay) }
+
+// ThreeDisplayClayWire says "Clay + Wire"
+// in the language the app shows under cx.
+func ThreeDisplayClayWire(cx *core.Scope) string { return textFor(cx, textThreeDisplayClayWire) }
+
+// ThreeDisplayClayWire is the package's ThreeDisplayClayWire in the language of msgs.
+func (msgs Messages) ThreeDisplayClayWire() string { return msgs.text(textThreeDisplayClayWire) }
+
+// ThreeDisplayWireframe says "Wireframe"
+// in the language the app shows under cx.
+func ThreeDisplayWireframe(cx *core.Scope) string { return textFor(cx, textThreeDisplayWireframe) }
+
+// ThreeDisplayWireframe is the package's ThreeDisplayWireframe in the language of msgs.
+func (msgs Messages) ThreeDisplayWireframe() string { return msgs.text(textThreeDisplayWireframe) }
+
+// ThreeDisplayUnlit says "Unlit"
+// in the language the app shows under cx.
+func ThreeDisplayUnlit(cx *core.Scope) string { return textFor(cx, textThreeDisplayUnlit) }
+
+// ThreeDisplayUnlit is the package's ThreeDisplayUnlit in the language of msgs.
+func (msgs Messages) ThreeDisplayUnlit() string { return msgs.text(textThreeDisplayUnlit) }
+
+// ThreeDisplayNormals says "Normals"
+// in the language the app shows under cx.
+func ThreeDisplayNormals(cx *core.Scope) string { return textFor(cx, textThreeDisplayNormals) }
+
+// ThreeDisplayNormals is the package's ThreeDisplayNormals in the language of msgs.
+func (msgs Messages) ThreeDisplayNormals() string { return msgs.text(textThreeDisplayNormals) }
+
+// ThreeDisplayMatCap says "MatCap"
+// in the language the app shows under cx.
+func ThreeDisplayMatCap(cx *core.Scope) string { return textFor(cx, textThreeDisplayMatCap) }
+
+// ThreeDisplayMatCap is the package's ThreeDisplayMatCap in the language of msgs.
+func (msgs Messages) ThreeDisplayMatCap() string { return msgs.text(textThreeDisplayMatCap) }
+
+// ThreeDisplayUV says "UV Grid"
+// in the language the app shows under cx.
+func ThreeDisplayUV(cx *core.Scope) string { return textFor(cx, textThreeDisplayUV) }
+
+// ThreeDisplayUV is the package's ThreeDisplayUV in the language of msgs.
+func (msgs Messages) ThreeDisplayUV() string { return msgs.text(textThreeDisplayUV) }
+
+// ThreeDisplay says "Display options"
+// in the language the app shows under cx.
+func ThreeDisplay(cx *core.Scope) string { return textFor(cx, textThreeDisplay) }
+
+// ThreeDisplay is the package's ThreeDisplay in the language of msgs.
+func (msgs Messages) ThreeDisplay() string { return msgs.text(textThreeDisplay) }
+
+// ThreeGrid says "Grid"
+// in the language the app shows under cx.
+func ThreeGrid(cx *core.Scope) string { return textFor(cx, textThreeGrid) }
+
+// ThreeGrid is the package's ThreeGrid in the language of msgs.
+func (msgs Messages) ThreeGrid() string { return msgs.text(textThreeGrid) }
+
+// ThreeAxis says "Axes"
+// in the language the app shows under cx.
+func ThreeAxis(cx *core.Scope) string { return textFor(cx, textThreeAxis) }
+
+// ThreeAxis is the package's ThreeAxis in the language of msgs.
+func (msgs Messages) ThreeAxis() string { return msgs.text(textThreeAxis) }
+
+// ThreeShadow says "Ground shadow"
+// in the language the app shows under cx.
+func ThreeShadow(cx *core.Scope) string { return textFor(cx, textThreeShadow) }
+
+// ThreeShadow is the package's ThreeShadow in the language of msgs.
+func (msgs Messages) ThreeShadow() string { return msgs.text(textThreeShadow) }
+
+// ThreeOrtho says "Orthographic"
+// in the language the app shows under cx.
+func ThreeOrtho(cx *core.Scope) string { return textFor(cx, textThreeOrtho) }
+
+// ThreeOrtho is the package's ThreeOrtho in the language of msgs.
+func (msgs Messages) ThreeOrtho() string { return msgs.text(textThreeOrtho) }
+
+// ThreeBackface says "Backface culling"
+// in the language the app shows under cx.
+func ThreeBackface(cx *core.Scope) string { return textFor(cx, textThreeBackface) }
+
+// ThreeBackface is the package's ThreeBackface in the language of msgs.
+func (msgs Messages) ThreeBackface() string { return msgs.text(textThreeBackface) }
+
+// ThreeAutoRotate says "Auto rotate"
+// in the language the app shows under cx.
+func ThreeAutoRotate(cx *core.Scope) string { return textFor(cx, textThreeAutoRotate) }
+
+// ThreeAutoRotate is the package's ThreeAutoRotate in the language of msgs.
+func (msgs Messages) ThreeAutoRotate() string { return msgs.text(textThreeAutoRotate) }
+
+// ThreeLighting says "Lighting"
+// in the language the app shows under cx.
+func ThreeLighting(cx *core.Scope) string { return textFor(cx, textThreeLighting) }
+
+// ThreeLighting is the package's ThreeLighting in the language of msgs.
+func (msgs Messages) ThreeLighting() string { return msgs.text(textThreeLighting) }
+
+// ThreeLightStudio says "Studio"
+// in the language the app shows under cx.
+func ThreeLightStudio(cx *core.Scope) string { return textFor(cx, textThreeLightStudio) }
+
+// ThreeLightStudio is the package's ThreeLightStudio in the language of msgs.
+func (msgs Messages) ThreeLightStudio() string { return msgs.text(textThreeLightStudio) }
+
+// ThreeLightContrast says "Contrast"
+// in the language the app shows under cx.
+func ThreeLightContrast(cx *core.Scope) string { return textFor(cx, textThreeLightContrast) }
+
+// ThreeLightContrast is the package's ThreeLightContrast in the language of msgs.
+func (msgs Messages) ThreeLightContrast() string { return msgs.text(textThreeLightContrast) }
+
+// ThreeLightSoft says "Soft"
+// in the language the app shows under cx.
+func ThreeLightSoft(cx *core.Scope) string { return textFor(cx, textThreeLightSoft) }
+
+// ThreeLightSoft is the package's ThreeLightSoft in the language of msgs.
+func (msgs Messages) ThreeLightSoft() string { return msgs.text(textThreeLightSoft) }
+
+// ThreeViews says "Camera views"
+// in the language the app shows under cx.
+func ThreeViews(cx *core.Scope) string { return textFor(cx, textThreeViews) }
+
+// ThreeViews is the package's ThreeViews in the language of msgs.
+func (msgs Messages) ThreeViews() string { return msgs.text(textThreeViews) }
+
+// ThreeViewFront says "Front"
+// in the language the app shows under cx.
+func ThreeViewFront(cx *core.Scope) string { return textFor(cx, textThreeViewFront) }
+
+// ThreeViewFront is the package's ThreeViewFront in the language of msgs.
+func (msgs Messages) ThreeViewFront() string { return msgs.text(textThreeViewFront) }
+
+// ThreeViewBack says "Back"
+// in the language the app shows under cx.
+func ThreeViewBack(cx *core.Scope) string { return textFor(cx, textThreeViewBack) }
+
+// ThreeViewBack is the package's ThreeViewBack in the language of msgs.
+func (msgs Messages) ThreeViewBack() string { return msgs.text(textThreeViewBack) }
+
+// ThreeViewRight says "Right"
+// in the language the app shows under cx.
+func ThreeViewRight(cx *core.Scope) string { return textFor(cx, textThreeViewRight) }
+
+// ThreeViewRight is the package's ThreeViewRight in the language of msgs.
+func (msgs Messages) ThreeViewRight() string { return msgs.text(textThreeViewRight) }
+
+// ThreeViewLeft says "Left"
+// in the language the app shows under cx.
+func ThreeViewLeft(cx *core.Scope) string { return textFor(cx, textThreeViewLeft) }
+
+// ThreeViewLeft is the package's ThreeViewLeft in the language of msgs.
+func (msgs Messages) ThreeViewLeft() string { return msgs.text(textThreeViewLeft) }
+
+// ThreeViewTop says "Top"
+// in the language the app shows under cx.
+func ThreeViewTop(cx *core.Scope) string { return textFor(cx, textThreeViewTop) }
+
+// ThreeViewTop is the package's ThreeViewTop in the language of msgs.
+func (msgs Messages) ThreeViewTop() string { return msgs.text(textThreeViewTop) }
+
+// ThreeViewBottom says "Bottom"
+// in the language the app shows under cx.
+func ThreeViewBottom(cx *core.Scope) string { return textFor(cx, textThreeViewBottom) }
+
+// ThreeViewBottom is the package's ThreeViewBottom in the language of msgs.
+func (msgs Messages) ThreeViewBottom() string { return msgs.text(textThreeViewBottom) }
+
+// ThreeUpAxis says "Up axis"
+// in the language the app shows under cx.
+func ThreeUpAxis(cx *core.Scope) string { return textFor(cx, textThreeUpAxis) }
+
+// ThreeUpAxis is the package's ThreeUpAxis in the language of msgs.
+func (msgs Messages) ThreeUpAxis() string { return msgs.text(textThreeUpAxis) }
+
+// ThreeHierarchy says "Scene hierarchy"
+// in the language the app shows under cx.
+func ThreeHierarchy(cx *core.Scope) string { return textFor(cx, textThreeHierarchy) }
+
+// ThreeHierarchy is the package's ThreeHierarchy in the language of msgs.
+func (msgs Messages) ThreeHierarchy() string { return msgs.text(textThreeHierarchy) }
+
+// ThreeAnimations says "Animations"
+// in the language the app shows under cx.
+func ThreeAnimations(cx *core.Scope) string { return textFor(cx, textThreeAnimations) }
+
+// ThreeAnimations is the package's ThreeAnimations in the language of msgs.
+func (msgs Messages) ThreeAnimations() string { return msgs.text(textThreeAnimations) }
+
+// ThreePlay says "Play"
+// in the language the app shows under cx.
+func ThreePlay(cx *core.Scope) string { return textFor(cx, textThreePlay) }
+
+// ThreePlay is the package's ThreePlay in the language of msgs.
+func (msgs Messages) ThreePlay() string { return msgs.text(textThreePlay) }
+
+// ThreePause says "Pause"
+// in the language the app shows under cx.
+func ThreePause(cx *core.Scope) string { return textFor(cx, textThreePause) }
+
+// ThreePause is the package's ThreePause in the language of msgs.
+func (msgs Messages) ThreePause() string { return msgs.text(textThreePause) }
+
+// ThreeHint says "Drag to orbit, right-drag or Shift + drag to pan, scroll to zoom, double-click to reset"
+// in the language the app shows under cx.
+func ThreeHint(cx *core.Scope) string { return textFor(cx, textThreeHint) }
+
+// ThreeHint is the package's ThreeHint in the language of msgs.
+func (msgs Messages) ThreeHint() string { return msgs.text(textThreeHint) }

@@ -9,11 +9,11 @@
 
 ## 持续跟进稳定版本
 
-- Go、nsgo 与 F3D 始终以官方最新稳定版为默认目标，不把预发布版、RC、nightly 或主分支提交当作稳定版。
-- 每次开始开发、更新依赖及准备构建或发布前，联网核对 Go 官方下载列表、nsgo 正式 Releases 与 F3D（`f3d-app/f3d`）正式 Releases。发现新稳定版后及时更新，不长期停留旧版。
+- Go、nsgo 与 Three.js 始终以官方最新稳定版为默认目标，不把预发布版、RC、nightly 或主分支提交当作稳定版。
+- 每次开始开发、更新依赖及准备构建或发布前，联网核对 Go 官方下载列表、nsgo 正式 Releases 与 Three.js（`mrdoob/three.js` / npm `three`）正式版本。发现新稳定版后及时更新，不长期停留旧版。
 - Go 更新先核对当前安装方式和实际命令路径；下载后校验官方 SHA-256，安装后验证 go version、命令解析及最小编译测试。保留用户已有配置，不误改其他项目环境。
 - nsgo 更新使用最新非 draft、非 prerelease 的正式版本。建立应用模块后，同步 go.mod、go.sum、工具版本、第三方登记与受影响测试；固定已验证版本，禁止以浮动 main 代替可复现依赖。
-- F3D 更新使用 `f3d-app/f3d` 最新非 draft、非 prerelease 的正式版本（Windows x86_64 发行包 `F3D-<版本>-Windows-x86_64.zip`）。更新时同步 `internal/scene3d/f3d_components.json`（版本号、tag、URL、字节数与 SHA-256）、`third_party/licenses/f3d-BSD-3-Clause.txt`、`third_party/README.md`、`docs/architecture.md` 以及新增支持格式；运行 `python tools/prepare_f3d.py` 校验并提取到 `.local/f3d/<版本>/runtime/`，再用真实 F3D 运行时复验 `internal/scene3d` 测试、私有桌面验收与安装器构建。
+- Three.js 更新使用 `mrdoob/three.js` 最新正式版本（npm `three-<版本>.tgz`）。更新时同步 `internal/scene3d/three_components.json`（版本号、release、URL、字节数、SHA-256 与运行时文件清单）、`third_party/licenses/three-MIT.txt`、`third_party/README.md`、`docs/architecture.md` 以及新增支持格式；运行 `python tools/prepare_three.py` 校验并提取到 `.local/three/<版本>/runtime/`，再复验 `internal/scene3d` 测试、私有桌面渲染验收与安装器构建。
 - 最新稳定版出现兼容故障时，记录准确版本、失败证据和暂时保留旧版的原因；不得静默降级或宣称已升级成功。恢复兼容后重新更新并验证。
 - 稳定版跟进是开发工作约定，不等于授权创建定时任务、自动发布或修改生产环境。
 
@@ -44,7 +44,7 @@
 - Release 只上传安装器 `FreeView-<版本>.exe`，不上传 `.sha256`、appcast 或其他文件。自动更新复用 `github.com/creativeprojects/go-selfupdate` 读 GitHub 最新 Release 的 tag 和安装器附件，用 GitHub 接口给出的 SHA-256（`digest`）校验下载，再由 Inno Setup 6.7.4 安装器以 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /RESTARTAPPLICATIONS /RELAUNCH`（并兼容旧版 `/S /RELAUNCH`）静默覆盖安装，启动安装器后主进程立即退出释放锁。因此 tag 必须是 `v<版本>`，附件必须叫 `FreeView-<版本>.exe`；换名或换格式会让已安装的用户检查不到更新。
 - Release 安装器附件不设置额外显示标签，不在文件名后显示源码提交号；来源提交与校验值留在本地交付记录
 - 设计文件预览与资源管理器扩展分别启用，默认关闭；Ghostscript 等独立组件仅在用户点击安装按钮后下载并打开安装向导。构建只提取并校验组件，不在开发机安装或注册它们
-- 3D 预览默认开启，主流 3D 格式由独立 `--f3d-worker` 子进程调用固定官方 F3D 运行时（`f3d_c_api.dll`，优先 WGL 硬件加速并内置 OSMesa 兜底）渲染；开发与测试前可运行 `python tools/prepare_f3d.py` 将运行时提取到 `.local/f3d/<版本>/runtime/`，`tools/build_installer.py` 自动将其打包到安装目录 `f3d/`，不安装或注册 F3D 的资源管理器扩展（`F3DShellExtension.dll`）
+- 3D 预览默认开启，主流 3D 格式由按需挂载的 `core.WebView`（DirectComposition WebView2 + 本地自定义 `three://` 离线协议）加载固定官方 Three.js 运行时渲染，默认显示材质并支持材质（线条）、白模、白模（线条）、纯线框、无光照、法线、MatCap 与 UV 网格；开发与测试前可运行 `python tools/prepare_three.py` 将运行时提取到 `.local/three/<版本>/runtime/`，`tools/build_installer.py` 自动将其打包到安装目录 `three/`
 - 右键图片转换独立启用，默认不注册；复用 `third_party/iris-image/`，原生测试用 `python tools/prepare_image_conversion.py --test` 在私有桌面运行。组件由 Windows 单独管理，关闭开关或从已安装的应用移除；测试 MSIX 未签名，需要管理员确认，禁止自动退回旧菜单
 - 转换组件的 MSIX 版本由组件源码摘要生成，升级 FreeView 不会替换已注册的旧组件，要在设置中点“更新”（UAC）。验证系统实际注册的组件时，给原生测试加 `--packaged`（`python tools/run_private.py .local/image-conversion/build/ConversionTests.exe .local/image-conversion/build/FreeViewConvert.exe --packaged`），不要只测开发目录的 DLL
 - 压缩参数以“画质不低于关闭压缩时的输出”为底线：改参数前后用 SSIMULACRA2 对照片、截图、线稿样本比较体积与分数，并确认关闭压缩时输出与旧转换程序逐字节一致

@@ -1,0 +1,144 @@
+package scene3d
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+func TestThreeManifestAndFormats(t *testing.T) {
+	if ThreeComponents.Version == "" || ThreeComponents.Release == "" {
+		t.Fatalf("missing Three.js manifest version: %+v", ThreeComponents)
+	}
+	if len(ThreeComponents.RuntimeFiles) < 40 || len(ThreeComponents.RequiredFiles) < 8 {
+		t.Fatalf("unexpected manifest file counts: runtime=%d required=%d",
+			len(ThreeComponents.RuntimeFiles), len(ThreeComponents.RequiredFiles))
+	}
+	for _, name := range []string{
+		"hero.glb", "scene.gltf", "char.fbx", "prop.obj",
+		"asset.usd", "asset.usdz", "model.dae", "mesh.stl",
+		"scan.ply", "part.3mf", "voxel.vox", "cloud.pcd",
+	} {
+		if !IsThree(name) || KindOf(name) != KindThree || !IsSupported(name) {
+			t.Errorf("expected %s to be recognized as Three.js 3D asset", name)
+		}
+	}
+	for _, name := range []string{"photo.png", "image.jpg", "clip.gif", "doc.pdf", "part.step", "model.blend"} {
+		if IsThree(name) {
+			t.Errorf("expected %s not to be claimed by Three.js", name)
+		}
+	}
+	// Default display mode must always be Material.
+	glbOpts := DefaultThreeOptions("hero.glb")
+	if glbOpts.DisplayMode != ThreeDisplayMaterial || glbOpts.UpDirection != "+Y" || !glbOpts.Grid || !glbOpts.Axis || !glbOpts.GroundShadow {
+		t.Fatalf("unexpected GLB default options: %+v", glbOpts)
+	}
+	stlOpts := DefaultThreeOptions("bracket.stl")
+	if stlOpts.DisplayMode != ThreeDisplayMaterial || stlOpts.UpDirection != "+Z" {
+		t.Fatalf("unexpected STL default options: %+v", stlOpts)
+	}
+	if got := ThreeFormatLabel("scene.usdz"); got != "OpenUSD" {
+		t.Fatalf("ThreeFormatLabel(.usdz) = %q, want OpenUSD", got)
+	}
+}
+
+func TestThreeAssetStoreServesViewerRuntimeAndModelSafely(t *testing.T) {
+	dir := t.TempDir()
+	runtimeDir := filepath.Join(dir, "three")
+	modelDir := filepath.Join(dir, "models")
+	secretFile := filepath.Join(dir, "secret.txt")
+	if err := os.MkdirAll(filepath.Join(runtimeDir, "build"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(modelDir, "textures"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(runtimeDir, "build", "three.module.js"), []byte("export const REVISION = '188';"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	modelPath := filepath.Join(modelDir, "hero model.obj")
+	mtlPath := filepath.Join(modelDir, "hero model.mtl")
+	texPath := filepath.Join(modelDir, "textures", "albedo.png")
+	if err := os.WriteFile(modelPath, []byte("v 0 0 0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(mtlPath, []byte("newmtl mat\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(texPath, []byte{0x89, 'P', 'N', 'G'}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(secretFile, []byte("private"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	store := NewThreeAssetStore(runtimeDir)
+
+	// Embedded viewer HTML and JS
+	idx := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: ThreeIndexURL})
+	if idx.Status != 200 || !strings.Contains(string(idx.Body), "importmap") {
+		t.Fatalf("index.html response unexpected: status=%d", idx.Status)
+	}
+	js := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: ThreeAppOrigin + "/viewer.js"})
+	if js.Status != 200 || !strings.Contains(js.Headers["Content-Type"], "javascript") {
+		t.Fatalf("viewer.js response unexpected: status=%d headers=%v", js.Status, js.Headers)
+	}
+
+	// Three.js runtime file
+	rt := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: ThreeAppOrigin + "/three/build/three.module.js"})
+	if rt.Status != 200 || !strings.Contains(string(rt.Body), "REVISION") {
+		t.Fatalf("three.module.js response unexpected: status=%d", rt.Status)
+	}
+
+	// Registered disk model + sibling mtl + nested texture
+	sc := NewThreeScene(modelPath, nil)
+	token, modelURL := store.Register(sc)
+	if token == 0 || !strings.HasPrefix(modelURL, ThreeAppOrigin+"/model/") {
+		t.Fatalf("unexpected model registration: token=%d url=%q", token, modelURL)
+	}
+	resp := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: modelURL})
+	if resp.Status != 200 || string(resp.Body) != "v 0 0 0\n" {
+		t.Fatalf("model response = %d %q", resp.Status, string(resp.Body))
+	}
+	texURL := ThreeAppOrigin + "/model/" + strings.Split(strings.TrimPrefix(modelURL, ThreeAppOrigin+"/model/"), "/")[0] + "/textures/albedo.png"
+	texResp := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: texURL})
+	if texResp.Status != 200 || texResp.Headers["Content-Type"] != "image/png" {
+		t.Fatalf("sibling texture response = %d headers=%v", texResp.Status, texResp.Headers)
+	}
+
+	// Directory traversal escape must be blocked.
+	escapeURL := ThreeAppOrigin + "/model/" + strings.Split(strings.TrimPrefix(modelURL, ThreeAppOrigin+"/model/"), "/")[0] + "/../secret.txt"
+	escResp := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: escapeURL})
+	if escResp.Status == 200 {
+		t.Fatalf("path traversal should be rejected, got status 200")
+	}
+
+	// Archive-backed model serves memory bytes and prunes previous token.
+	archScene := NewThreeScene("packed.glb", []byte("glTF-bytes"))
+	_, archURL := store.Register(archScene)
+	if old := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: modelURL}); old.Status != 404 {
+		t.Fatalf("previous token should be invalidated, got %d", old.Status)
+	}
+	archResp := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: archURL})
+	if archResp.Status != 200 || string(archResp.Body) != "glTF-bytes" {
+		t.Fatalf("archive response = %d %q", archResp.Status, string(archResp.Body))
+	}
+	if postResp := store.Serve(&core.WebSchemeRequest{Method: "POST", URL: archURL}); postResp.Status != 405 {
+		t.Fatalf("POST should return 405, got %d", postResp.Status)
+	}
+}
+
+func TestThreeLocalRuntimeReady(t *testing.T) {
+	dir := ThreeDirectory()
+	if dir == "" {
+		t.Skip("prepared Three.js runtime not present; run python tools/prepare_three.py")
+	}
+	for _, rel := range ThreeComponents.RuntimeFiles {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); err != nil {
+			t.Errorf("missing Three.js runtime file %s: %v", rel, err)
+		}
+	}
+}

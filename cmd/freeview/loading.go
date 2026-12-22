@@ -241,7 +241,7 @@ func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catal
 		if err := ctx.Err(); err != nil {
 			return picture.Picture{}, err
 		}
-		if scene3d.IsF3D(item.Name) {
+		if scene3d.IsThree(item.Name) {
 			var archiveData []byte
 			pathHint := item.Name
 			if cat != nil && cat.Archive == "" && item.Path != "" {
@@ -253,7 +253,7 @@ func readPictureWithDesign(ctx context.Context, cat *catalog.Catalog, item catal
 					return picture.Picture{}, err
 				}
 			}
-			sc := scene3d.NewF3DScene(pathHint, archiveData)
+			sc := scene3d.NewThreeScene(pathHint, archiveData)
 			placeholder := image.NewRGBA(image.Rect(0, 0, 1, 1))
 			placeholder.SetRGBA(0, 0, color.RGBA{R: 24, G: 24, B: 24, A: 255})
 			return picture.Picture{

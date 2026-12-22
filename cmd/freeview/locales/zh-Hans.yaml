@@ -366,20 +366,38 @@ panel3DStats: "{meshes} 网格 · {verts} 顶点 · {tris} 三角面"
 panel3DHint: 拖动旋转，Shift + 拖动平移，滚轮缩放
 empty3DTitle: 将图片、3D 文件、文件夹或压缩包拖到这里
 pickImagesAnd3D: 图片、3D 文件和压缩包
-f3dLoading: 正在加载 3D 场景…
-f3dEngineMissing: 未找到内置的 F3D 3D 引擎组件
-f3dEdges: 线框
-f3dGrid: 网格
-f3dAxis: 坐标轴
-f3dAO: 环境遮蔽
-f3dOrtho: 正交
-f3dToneMapping: 色调映射
-f3dUnlit: 无光照
-f3dBackfaceHidden: 隐藏背面
-f3dUpAxis: 上方向
-f3dHierarchy: 场景层级
-f3dAnimations: 动画
-f3dPlay: 播放
-f3dPause: 暂停
-f3dDisplay: 显示选项
-f3dStats: "{actors} 对象 · {points} 顶点 · {cells} 面"
+threeLoading: 正在加载 3D 场景…
+threeEngineMissing: 未找到内置的 Three.js 3D 引擎组件
+threeDisplayMaterial: 材质
+threeDisplayMaterialWire: 材质（线条）
+threeDisplayClay: 白模
+threeDisplayClayWire: 白模（线条）
+threeDisplayWireframe: 纯线框
+threeDisplayUnlit: 无光照
+threeDisplayNormals: 法线
+threeDisplayMatCap: MatCap
+threeDisplayUV: UV 网格
+threeDisplay: 显示选项
+threeGrid: 网格地面
+threeAxis: 坐标轴
+threeShadow: 地面阴影
+threeOrtho: 正交视图
+threeBackface: 隐藏背面
+threeAutoRotate: 自动旋转
+threeLighting: 光照方案
+threeLightStudio: 棚拍
+threeLightContrast: 高对比
+threeLightSoft: 柔和
+threeViews: 快捷视角
+threeViewFront: 前
+threeViewBack: 后
+threeViewRight: 右
+threeViewLeft: 左
+threeViewTop: 顶
+threeViewBottom: 底
+threeUpAxis: 上方向
+threeHierarchy: 场景层级
+threeAnimations: 动画
+threePlay: 播放
+threePause: 暂停
+threeHint: 拖动旋转，右键或 Shift + 拖动平移，滚轮缩放，双击重置视角

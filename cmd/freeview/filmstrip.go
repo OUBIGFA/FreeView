@@ -194,22 +194,8 @@ func makeThumbContext(ctx context.Context, cat *catalog.Catalog, item catalog.It
 			return img, nil
 		}
 	}
-	if scene3d.IsF3D(item.Name) {
-		if !scene3d.F3DAvailable() {
-			return nil, scene3d.ErrF3DMissing
-		}
-		var archiveData []byte
-		pathHint := item.Name
-		if cat.Archive == "" && item.Path != "" {
-			pathHint = item.Path
-		} else {
-			var err error
-			archiveData, err = cat.Read(item)
-			if err != nil {
-				return nil, err
-			}
-		}
-		return scene3d.RenderF3DThumbnail(ctx, pathHint, archiveData, thumbSize)
+	if scene3d.IsThree(item.Name) {
+		return nil, nil
 	}
 	pic, err := readPicture(cat, item)
 	if err != nil {

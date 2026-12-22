@@ -88,14 +88,12 @@ If an EPS or older AI file lacks an embedded preview, select **Install Ghostscri
 
 | Category and extensions | What you can see |
 | --- | --- |
-| **3D scenes and interchange**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.abc` `.3ds` `.wrl` `.vrml` `.x` `.mdl` | Inspect full scenes, materials, and lighting. Play or scrub animations, and toggle scene hierarchy nodes in **3D Inspector** |
-| **Meshes and 3D printing**<br>`.stl` `.ply` `.3mf` `.amf` `.off` `.drc` | Orbit models and toggle wireframe, grid, axis, ambient occlusion, and orthographic projection |
-| **CAD and BIM**<br>`.step` `.stp` `.stpnc` `.p21` `.210` `.iges` `.igs` `.dxf` `.fcstd` `.brep` `.xbf` `.ifc` `.gml` | Preview engineering and architectural files from SolidWorks, Fusion 360, Rhino, AutoCAD, FreeCAD, and Revit |
-| **3D Gaussian Splatting and point clouds**<br>`.splat` `.spz` `.pts` `.pcd` `.las` `.laz` `.bpf` `.ptx` | Inspect 3DGS reconstructions and LiDAR point clouds |
-| **Volumes and scientific / medical 3D**<br>`.vdb` `.vtk` `.vtp` `.vtu` `.vtr` `.vti` `.vts` `.vtm` `.vtkhdf` `.exo` `.ex2` `.nc` `.cdf` `.ncdf` `.dcm` `.nrrd` `.nhdr` `.mhd` `.mha` | Inspect OpenVDB volumes, VTK meshes, and scientific or medical 3D datasets |
+| **3D scenes and interchange**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.kmz` `.3ds` `.wrl` `.vrml` `.lwo` `.md2` | Inspect full scenes, PBR materials, and textures. Switch between Material, Material + Wire, Clay, Clay + Wire, Wireframe, Unlit, Normals, MatCap, and UV Grid. Play or scrub animations, change lighting or camera views, and toggle scene hierarchy nodes in **3D Inspector** |
+| **Meshes, voxels, and 3D printing**<br>`.stl` `.ply` `.3mf` `.amf` `.drc` `.vox` `.vtk` | Orbit models and inspect topology. Toggle grid, axes, ground shadow, orthographic projection, backface culling, and auto rotate |
+| **Point clouds**<br>`.pcd` `.xyz` | Inspect 3D scans and point cloud datasets |
 | **Blender, ZBrush, Substance, and Cinema 4D projects**<br>`.blend` `.blend1`, 11 ZBrush formats (`.ztl`, `.zpr`, `.zmt`, etc.), 6 Substance formats (`.spp`, `.spt`, `.spsm`, etc.), `.c4d` | Open the saved model when available. Toggle parts, adjust sculpt layers, isolate texture channels, or check external textures |
 
-Drag with the left mouse button to orbit. Hold <kbd>Shift</kbd> and drag to pan. Scroll to zoom. Double-click or select **Reset view** to recenter.
+Drag with the left mouse button to orbit. Right-drag or hold <kbd>Shift</kbd> and drag to pan. Scroll to zoom. Double-click or select **Reset view** to recenter.
 
 Project previews depend on the data saved in the file. Some deformers, simulations, and plug-ins require a saved mesh. If only images are available, FreeView shows **Embedded preview** or **Asset gallery**. Select a material in the gallery to inspect it on a sphere.
 
@@ -165,6 +163,6 @@ Go to **Preferences → About** and select **Check now**. FreeView asks before i
 
 ## Sources and license
 
-[qView](https://github.com/jurplel/qView) and Honeyview inspired FreeView’s controls. [F3D](https://github.com/f3d-app/f3d) provides previews for common 3D formats. FreeView is available under the [GPL-3.0-only license](LICENSE).
+[qView](https://github.com/jurplel/qView) and Honeyview inspired FreeView’s controls. [Three.js](https://github.com/mrdoob/three.js) provides previews for common 3D formats. FreeView is available under the [GPL-3.0-only license](LICENSE).
 
 [Project home](https://github.com/OUBIGFA/FreeView) · [Third-party components and licenses](third_party/README.md)

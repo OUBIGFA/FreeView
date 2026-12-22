@@ -20,7 +20,7 @@ type Kind string
 
 const (
 	KindUnknown   Kind = ""
-	KindF3D       Kind = "f3d"
+	KindThree     Kind = "three"
 	KindBlender   Kind = "blender"
 	KindZBrush    Kind = "zbrush"
 	KindSubstance Kind = "substance"
@@ -52,6 +52,7 @@ const (
 	ShadingHeight     ShadingMode = 9 // height / displacement channel solo
 	ShadingAO         ShadingMode = 10 // ambient occlusion solo
 	ShadingEmissive   ShadingMode = 11 // emissive channel solo
+	ShadingClay       ShadingMode = 12 // neutral studio white-model clay
 )
 
 // Extensions lists every 3D asset extension FreeView recognizes by default.
@@ -64,7 +65,7 @@ var (
 
 var allExtensions = func() []string {
 	var out []string
-	out = append(out, F3DExtensions...)
+	out = append(out, ThreeExtensions...)
 	out = append(out, BlenderExtensions...)
 	out = append(out, ZBrushExtensions...)
 	out = append(out, SubstanceExtensions...)
@@ -84,8 +85,8 @@ func IsSupported(name string) bool {
 func KindOf(name string) Kind {
 	ext := strings.ToLower(filepath.Ext(name))
 	switch {
-	case slices.Contains(F3DExtensions, ext):
-		return KindF3D
+	case slices.Contains(ThreeExtensions, ext):
+		return KindThree
 	case slices.Contains(BlenderExtensions, ext):
 		return KindBlender
 	case slices.Contains(ZBrushExtensions, ext):
@@ -217,36 +218,35 @@ type Scene struct {
 	BoundsMin     [3]float32
 	BoundsMax     [3]float32
 
-	// F3D-backed scene metadata. When Kind == KindF3D, rendering and camera
-	// interaction run through the bundled F3D engine worker process.
-	F3DPath       string
-	F3DData       []byte
-	F3DBackend    string
-	F3DNodes      []F3DNode
-	F3DAnimations []string
-	F3DAnimRange  [2]float64
+	// Three.js-backed scene metadata. When Kind == KindThree, rendering and
+	// camera interaction run inside the embedded offline Three.js WebGL2 view.
+	ThreePath       string
+	ThreeData       []byte
+	ThreeRenderer   string
+	ThreeNodes      []ThreeNode
+	ThreeAnimations []ThreeAnimation
 }
 
-// IsF3D reports whether this scene is rendered by the bundled F3D engine.
-func (s *Scene) IsF3D() bool { return s != nil && s.Kind == KindF3D }
+// IsThree reports whether this scene is rendered by the bundled Three.js engine.
+func (s *Scene) IsThree() bool { return s != nil && s.Kind == KindThree }
 
-// NewF3DScene creates a lightweight descriptor for a file rendered by F3D.
-// On-disk files keep F3DData nil so large models stream directly from F3DPath.
-func NewF3DScene(filePath string, data []byte) *Scene {
+// NewThreeScene creates a lightweight descriptor for a file rendered by Three.js.
+// On-disk files keep ThreeData nil so models stream directly over the local scheme.
+func NewThreeScene(filePath string, data []byte) *Scene {
 	ext := strings.ToUpper(strings.TrimPrefix(filepath.Ext(filePath), "."))
 	if ext == "" {
 		ext = "3D"
 	}
 	return &Scene{
-		Kind:           KindF3D,
+		Kind:           KindThree,
 		Format:         ext,
-		Version:        F3DFormatLabel(filePath) + " · F3D " + F3DComponents.Version,
+		Version:        ThreeFormatLabel(filePath) + " · Three.js " + ThreeComponents.Release,
 		Title:          filepath.Base(filePath),
 		AvailableModes: []ViewMode{ViewModeScene},
 		DefaultMode:    ViewModeScene,
 		DefaultShading: ShadingPBR,
-		F3DPath:        filePath,
-		F3DData:        data,
+		ThreePath:      filePath,
+		ThreeData:      data,
 	}
 }
 
@@ -294,7 +294,7 @@ type SceneStats struct {
 // RetainedBytes counts the large CPU buffers held by a cached scene. Gallery
 // entries and material tiles can share the same decoded image.
 func (s *Scene) RetainedBytes() int {
-	total := cap(s.F3DData)
+	total := cap(s.ThreeData)
 	for _, mesh := range s.Meshes {
 		// Vertex has sixteen float32 components, positions and deltas have three.
 		total += cap(mesh.Vertices)*64 + cap(mesh.Indices)*4 + cap(mesh.BasePositions)*12
