@@ -30,15 +30,21 @@ func IsThree(name string) bool {
 // soft ground shadows, plus format-aware up-axis defaults.
 func DefaultThreeOptions(filePath string) ThreeOptions {
 	opts := ThreeOptions{
-		DisplayMode:     ThreeDisplayMaterial,
-		Lighting:        ThreeLightingStudio,
-		Grid:            true,
-		Axis:            true,
-		GroundShadow:    true,
-		Orthographic:    false,
-		BackfaceCulling: false,
-		AutoRotate:      false,
-		UpDirection:     "+Y",
+		DisplayMode:       ThreeDisplayMaterial,
+		Lighting:          ThreeLightingStudio,
+		ToneMapping:       ThreeToneMappingAgX,
+		AmbientOcclusion:  true,
+		EnvBackdrop:       false,
+		EnvRotation:       0,
+		RayTracing:        false,
+		RayTracingDenoise: true,
+		Grid:              true,
+		Axis:              true,
+		GroundShadow:      true,
+		Orthographic:      false,
+		BackfaceCulling:   false,
+		AutoRotate:        false,
+		UpDirection:       "+Y",
 	}
 	switch strings.ToLower(filepath.Ext(filePath)) {
 	case ".stl", ".3mf", ".amf", ".pcd", ".xyz", ".3ds":

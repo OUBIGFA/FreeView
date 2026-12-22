@@ -45,6 +45,8 @@ type state3D struct {
 	threeAnimIdx     *core.Signal[int]
 	threeAnimTime    *core.Signal[float64]
 	threeMetaRev     *core.Signal[int]
+	threeRayAvail    *core.Signal[bool]
+	threeRayStatus   *core.Signal[string]
 	threeToken       uint64
 	threeReady       bool
 	threePendingLoad *threePendingLoad

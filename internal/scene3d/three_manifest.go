@@ -22,6 +22,23 @@ type ThreeArchive struct {
 	SHA256 string `json:"sha256"`
 }
 
+// ThreeAddon describes a pinned offline rendering addon bundled alongside Three.js
+// (such as three-gpu-pathtracer, three-mesh-bvh, oidn-webgpu, and OIDN weights).
+type ThreeAddon struct {
+	Name            string       `json:"name"`
+	Version         string       `json:"version"`
+	Repository      string       `json:"repository"`
+	License         string       `json:"license"`
+	Kind            string       `json:"kind"`
+	RootDir         string       `json:"rootDir,omitempty"`
+	TargetDir       string       `json:"targetDir,omitempty"`
+	TargetPath      string       `json:"targetPath,omitempty"`
+	Archive         ThreeArchive `json:"archive"`
+	Files           []string     `json:"files,omitempty"`
+	IncludePrefixes []string     `json:"includePrefixes,omitempty"`
+	ExcludePatterns []string     `json:"excludePatterns,omitempty"`
+}
+
 // ThreeManifest records the pinned upstream Three.js release metadata.
 type ThreeManifest struct {
 	Version       string       `json:"version"`
@@ -31,6 +48,7 @@ type ThreeManifest struct {
 	Archive       ThreeArchive `json:"archive"`
 	RootDir       string       `json:"rootDir"`
 	RuntimeFiles  []string     `json:"runtimeFiles"`
+	Addons        []ThreeAddon `json:"addons"`
 	RequiredFiles []string     `json:"requiredFiles"`
 }
 

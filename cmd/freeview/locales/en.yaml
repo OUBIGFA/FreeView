@@ -388,6 +388,25 @@ threeLighting: Lighting
 threeLightStudio: Studio
 threeLightContrast: Contrast
 threeLightSoft: Soft
+threeLightOutdoor: Daylight
+threeRenderQuality: Render quality
+threeRayTracing: Ray tracing
+threeRayTracingShort: Ray Trace
+threeRayTracingDenoise: AI denoise
+threeRayTracingUnavailable: WebGPU ray tracing is unavailable on this GPU
+threeRayBuilding: Building ray tracing scene…
+threeRayCompiling: Compiling ray tracing shaders…
+threeRaySampling: "Samples {samples} / {max}"
+threeRayDenoising: Running OIDN denoise…
+threeRayComplete: "Ray tracing complete ({samples} samples)"
+threeAmbientOcclusion: Ambient occlusion
+threeToneMapping: Tone mapping
+threeToneAgX: AgX
+threeToneNeutral: Neutral
+threeToneACES: ACES
+threeToneNone: Off
+threeEnvBackdrop: Environment backdrop
+threeEnvRotation: Environment rotation
 threeViews: Camera views
 threeViewFront: Front
 threeViewBack: Back
@@ -400,4 +419,4 @@ threeHierarchy: Scene hierarchy
 threeAnimations: Animations
 threePlay: Play
 threePause: Pause
-threeHint: Drag to orbit, right-drag or Shift + drag to pan, scroll to zoom, double-click to reset
+threeHint: Drag to orbit, right-drag to pan, Shift + right-drag to rotate lighting, scroll to zoom, double-click to reset

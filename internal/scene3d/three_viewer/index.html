@@ -27,16 +27,24 @@
   }
   canvas {
     display: block;
-    width: 100%;
-    height: 100%;
+    width: 100% !important;
+    height: 100% !important;
     outline: none;
   }
 </style>
 <script type="importmap">
 {
   "imports": {
-    "three": "freeview3d://app/three/build/three.module.js",
-    "three/addons/": "freeview3d://app/three/examples/jsm/"
+    "three": "freeview3d://app/three/build/three.webgpu.js",
+    "three/webgpu": "freeview3d://app/three/build/three.webgpu.js",
+    "three/tsl": "freeview3d://app/three/build/three.tsl.js",
+    "three/addons/": "freeview3d://app/three/examples/jsm/",
+    "three/examples/jsm/": "freeview3d://app/three/examples/jsm/",
+    "three-mesh-bvh": "freeview3d://app/three/addons/three-mesh-bvh/src/index.js",
+    "three-mesh-bvh/webgpu": "freeview3d://app/three/addons/three-mesh-bvh/src/webgpu/index.js",
+    "three-gpu-pathtracer": "freeview3d://app/three/addons/three-gpu-pathtracer/src/index.js",
+    "three-gpu-pathtracer/webgpu": "freeview3d://app/three/addons/three-gpu-pathtracer/src/webgpu/index.js",
+    "oidn-webgpu": "freeview3d://app/three/addons/oidn-webgpu/dist/oidn.js"
   }
 }
 </script>

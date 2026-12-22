@@ -11,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EMBEDDED = {
     "Three.js 3D preview engine (MIT; addon decoder notices included)": "third_party/licenses/three-MIT.txt",
+    "3D GPU Path Tracing & OIDN WebGPU addons: three-gpu-pathtracer, three-mesh-bvh, oidn-webgpu (MIT)": "third_party/licenses/three-pathtracer-MIT.txt",
+    "Intel Open Image Denoise (OIDN) pre-trained neural weights (Apache-2.0)": "third_party/licenses/oidn-weights-Apache-2.0.txt",
     "Iris Image conversion components (MIT)": "third_party/iris-image/LICENSE",
     "Image conversion codecs: libwebp, jpegli, Highway, libimagequant, oxipng and Rust crates": "third_party/iris-image/THIRD-PARTY-NOTICES.md",
     "Bundled UI fonts: Google Sans, Google Sans Code, Noto Sans SC (SIL OFL 1.1)": "third_party/licenses/fonts-OFL-1.1.txt",

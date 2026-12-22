@@ -132,20 +132,29 @@ def verify_stage(stage_dir, name, additions):
         if required not in notices:
             sys.exit(f"generated notices have no {required}")
     embedded = (stage_dir / EMBEDDED_NAME).read_text(encoding="utf-8")
-    for required in ("Three.js", "The MIT License", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
+    for required in ("Three.js", "three-gpu-pathtracer", "oidn-webgpu", "Apache License", "The MIT License", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
         if required not in embedded:
             sys.exit(f"embedded notices have no {required}")
     for required in (
         "three/build/three.module.js",
         "three/build/three.core.js",
+        "three/build/three.nodes.js",
+        "three/build/three.tsl.js",
+        "three/build/three.webgpu.js",
         "three/examples/jsm/controls/OrbitControls.js",
         "three/examples/jsm/environments/RoomEnvironment.js",
+        "three/examples/jsm/tsl/display/GTAONode.js",
+        "three/examples/jsm/tsl/display/FXAANode.js",
         "three/examples/jsm/loaders/GLTFLoader.js",
         "three/examples/jsm/loaders/FBXLoader.js",
         "three/examples/jsm/loaders/OBJLoader.js",
         "three/examples/jsm/loaders/USDLoader.js",
         "three/examples/jsm/libs/draco/draco_decoder.wasm",
         "three/examples/jsm/libs/basis/basis_transcoder.wasm",
+        "three/addons/three-mesh-bvh/src/index.js",
+        "three/addons/three-gpu-pathtracer/src/webgpu/index.js",
+        "three/addons/oidn-webgpu/dist/oidn.js",
+        "three/addons/oidn-weights/rt_hdr_alb_nrm_small.tza",
         "three/LICENSE",
     ):
         if not (stage_dir / required).is_file():

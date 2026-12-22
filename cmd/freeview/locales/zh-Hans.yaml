@@ -388,6 +388,25 @@ threeLighting: 光照方案
 threeLightStudio: 棚拍
 threeLightContrast: 高对比
 threeLightSoft: 柔和
+threeLightOutdoor: 自然光
+threeRenderQuality: 渲染质量
+threeRayTracing: 光线追踪
+threeRayTracingShort: 光追
+threeRayTracingDenoise: AI 降噪
+threeRayTracingUnavailable: 当前显卡环境不支持 WebGPU 光线追踪
+threeRayBuilding: 正在构建光追场景…
+threeRayCompiling: 正在编译光追着色器…
+threeRaySampling: "采样 {samples} / {max}"
+threeRayDenoising: 正在进行 OIDN 降噪…
+threeRayComplete: "光追完成（{samples} 采样）"
+threeAmbientOcclusion: 环境光遮蔽
+threeToneMapping: 色调映射
+threeToneAgX: AgX
+threeToneNeutral: 中性
+threeToneACES: ACES
+threeToneNone: 关闭
+threeEnvBackdrop: 环境背景
+threeEnvRotation: 环境旋转
 threeViews: 快捷视角
 threeViewFront: 前
 threeViewBack: 后
@@ -400,4 +419,4 @@ threeHierarchy: 场景层级
 threeAnimations: 动画
 threePlay: 播放
 threePause: 暂停
-threeHint: 拖动旋转，右键或 Shift + 拖动平移，滚轮缩放，双击重置视角
+threeHint: 拖动旋转，右键平移，Shift + 右键旋转光照，滚轮缩放，双击重置视角

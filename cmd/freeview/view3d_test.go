@@ -309,7 +309,7 @@ func TestViewerThreeOpensMainstreamFormatsAndDisplayModes(t *testing.T) {
 
 	// Simulate WebView ready + loaded response from viewer.js.
 	app.Post(func() {
-		v.onThreeMessage(`{"type":"ready"}`)
+		v.onThreeMessage(`{"type":"ready","rayTracingAvailable":true,"renderer":"WebGPU"}`)
 		tok := v.view3d.threeToken
 		loaded, _ := json.Marshal(map[string]any{
 			"type":          "loaded",
@@ -318,7 +318,8 @@ func TestViewerThreeOpensMainstreamFormatsAndDisplayModes(t *testing.T) {
 			"vertexCount":   2048,
 			"triangleCount": 1024,
 			"materialCount": 2,
-			"renderer":      "ANGLE (Direct3D11)",
+			"renderer":      "WebGPU",
+			"rayTracingAvailable": true,
 			"nodes": []scene3d.ThreeNode{
 				{ID: 1, Label: "Body", Level: 0, Visible: true},
 				{ID: 2, Label: "Wheel", Level: 1, Visible: true},
@@ -361,21 +362,53 @@ func TestViewerThreeOpensMainstreamFormatsAndDisplayModes(t *testing.T) {
 	}
 
 	// Open Inspector and verify animation, viewport toggles, lighting, camera view, and hierarchy controls.
+	if !app.Exists("id:btn-three-raytracing") {
+		t.Fatal("expected top bar ray tracing button when WebGPU is available")
+	}
+	app.Press("id:btn-three-raytracing")
+	app.Settle()
+	if !v.view3d.threeOpts.Get().RayTracing {
+		t.Fatal("pressing btn-three-raytracing did not enable RayTracing")
+	}
+	app.Post(func() {
+		tok := v.view3d.threeToken
+		msg, _ := json.Marshal(map[string]any{
+			"type":       "rtStatus",
+			"token":      tok,
+			"stage":      "complete",
+			"samples":    48,
+			"maxSamples": 48,
+		})
+		v.onThreeMessage(string(msg))
+		v.onThreeMessage(`{"type":"envRotation","envRotation":120}`)
+	})
+	app.Settle()
+	if v.view3d.threeRayStatus.Get() == "" {
+		t.Fatal("expected non-empty ray tracing status after complete message")
+	}
+	if v.view3d.threeOpts.Get().EnvRotation != 120 {
+		t.Fatalf("EnvRotation = %v, want 120", v.view3d.threeOpts.Get().EnvRotation)
+	}
+
 	app.Press("id:btn-3d-inspector")
 	app.Settle()
 	if !app.Exists("id:inspector-3d") || !app.Exists("id:btn-three-play") {
 		t.Fatal("expected Three.js inspector and animation play button")
 	}
+	app.Press("id:toggle-three-rt-denoise")
+	app.Press("id:toggle-three-ao")
+	app.Press("id:btn-three-tone-neutral")
+	app.Press("id:toggle-three-env-backdrop")
 	app.Press("id:toggle-three-ortho")
 	app.Press("id:toggle-three-backface")
 	app.Press("id:toggle-three-autorotate")
-	app.Press("id:btn-three-light-contrast")
+	app.Press("id:btn-three-light-outdoor")
 	app.Press("id:btn-three-view-front")
 	app.Press("id:toggle-three-node-2")
 	app.Settle()
 
 	opts := v.view3d.threeOpts.Get()
-	if !opts.Orthographic || !opts.BackfaceCulling || !opts.AutoRotate || opts.Lighting != scene3d.ThreeLightingContrast {
+	if !opts.Orthographic || !opts.BackfaceCulling || !opts.AutoRotate || opts.Lighting != scene3d.ThreeLightingOutdoor || opts.ToneMapping != scene3d.ThreeToneMappingNeutral || opts.AmbientOcclusion || opts.RayTracingDenoise || !opts.EnvBackdrop {
 		t.Fatalf("inspector options did not apply: %+v", opts)
 	}
 	if v.activeScene3D().ThreeNodes[1].Visible {

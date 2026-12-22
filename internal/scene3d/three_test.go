@@ -17,6 +17,14 @@ func TestThreeManifestAndFormats(t *testing.T) {
 		t.Fatalf("unexpected manifest file counts: runtime=%d required=%d",
 			len(ThreeComponents.RuntimeFiles), len(ThreeComponents.RequiredFiles))
 	}
+	if len(ThreeComponents.Addons) < 4 {
+		t.Fatalf("expected pinned WebGPU path tracing & OIDN addons, got %d", len(ThreeComponents.Addons))
+	}
+	for _, addon := range ThreeComponents.Addons {
+		if addon.Name == "" || addon.Archive.URL == "" || addon.Archive.Size <= 0 || len(addon.Archive.SHA256) != 64 {
+			t.Errorf("invalid addon manifest entry: %+v", addon)
+		}
+	}
 	for _, name := range []string{
 		"hero.glb", "scene.gltf", "char.fbx", "prop.obj",
 		"asset.usd", "asset.usdz", "model.dae", "mesh.stl",
@@ -35,6 +43,9 @@ func TestThreeManifestAndFormats(t *testing.T) {
 	glbOpts := DefaultThreeOptions("hero.glb")
 	if glbOpts.DisplayMode != ThreeDisplayMaterial || glbOpts.UpDirection != "+Y" || !glbOpts.Grid || !glbOpts.Axis || !glbOpts.GroundShadow {
 		t.Fatalf("unexpected GLB default options: %+v", glbOpts)
+	}
+	if glbOpts.ToneMapping != ThreeToneMappingAgX || !glbOpts.AmbientOcclusion || glbOpts.RayTracing || !glbOpts.RayTracingDenoise || glbOpts.EnvBackdrop {
+		t.Fatalf("unexpected GLB F3D-inspired render defaults: %+v", glbOpts)
 	}
 	stlOpts := DefaultThreeOptions("bracket.stl")
 	if stlOpts.DisplayMode != ThreeDisplayMaterial || stlOpts.UpDirection != "+Z" {
@@ -82,9 +93,23 @@ func TestThreeAssetStoreServesViewerRuntimeAndModelSafely(t *testing.T) {
 	if idx.Status != 200 || !strings.Contains(string(idx.Body), "importmap") {
 		t.Fatalf("index.html response unexpected: status=%d", idx.Status)
 	}
+	for _, spec := range []string{"three/webgpu", "three/tsl", "three/examples/jsm/", "three-gpu-pathtracer/webgpu", "oidn-webgpu", "width: 100% !important"} {
+		if !strings.Contains(string(idx.Body), spec) {
+			t.Errorf("index.html missing expected entry %q", spec)
+		}
+	}
 	js := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: ThreeAppOrigin + "/viewer.js"})
 	if js.Status != 200 || !strings.Contains(js.Headers["Content-Type"], "javascript") {
 		t.Fatalf("viewer.js response unexpected: status=%d headers=%v", js.Status, js.Headers)
+	}
+	// Regression guard: renderer.setSize must never lock inline CSS dimensions (updateStyle=false).
+	for _, line := range strings.Split(string(js.Body), "\n") {
+		if strings.Contains(line, "renderer.setSize(") && !strings.Contains(line, ", false)") {
+			t.Errorf("viewer.js calls renderer.setSize without updateStyle=false: %s", strings.TrimSpace(line))
+		}
+	}
+	if got := mimeForPath("rt_hdr_alb_nrm_small.tza"); got != "application/octet-stream" {
+		t.Errorf("mimeForPath(.tza) = %q, want application/octet-stream", got)
 	}
 
 	// Three.js runtime file

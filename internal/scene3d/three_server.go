@@ -262,6 +262,12 @@ func mimeForPath(name string) string {
 		return "image/x-tga"
 	case ".tif", ".tiff":
 		return "image/tiff"
+	case ".hdr":
+		return "image/vnd.radiance"
+	case ".exr":
+		return "image/x-exr"
+	case ".tza":
+		return "application/octet-stream"
 	case ".xml", ".dae", ".amf":
 		return "application/xml; charset=utf-8"
 	case ".txt", ".obj", ".mtl", ".usda", ".wrl", ".vrml", ".xyz", ".pcd", ".vtk", ".md":

@@ -59,6 +59,12 @@ def download_archive(dest, record):
         raise RuntimeError(f"Three.js archive checksum mismatch: {dest.name}")
 
 
+def manifest_digest():
+    h = hashlib.sha256()
+    h.update(json.dumps(MANIFEST, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    return h.hexdigest()
+
+
 def runtime_ready():
     if not MARKER.is_file():
         return False
@@ -66,11 +72,67 @@ def runtime_ready():
         meta = json.loads(MARKER.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return False
-    if meta.get("version") != MANIFEST["version"] or meta.get("sha256") != MANIFEST["archive"]["sha256"]:
+    if meta.get("version") != MANIFEST["version"] or meta.get("manifestSha256") != manifest_digest():
         return False
-    if meta.get("files") != len(MANIFEST["runtimeFiles"]):
+    if not all((RUNTIME_DIR / rel).is_file() for rel in MANIFEST["runtimeFiles"]):
         return False
-    return all((RUNTIME_DIR / rel).is_file() for rel in MANIFEST["runtimeFiles"])
+    return all((RUNTIME_DIR / rel).is_file() for rel in MANIFEST["requiredFiles"])
+
+
+def addon_member_wanted(addon, rel):
+    explicit = addon.get("files")
+    if explicit:
+        return rel in explicit
+    prefixes = addon.get("includePrefixes", [])
+    if prefixes and not any(rel == p or rel.startswith(p) for p in prefixes):
+        return False
+    for pat in addon.get("excludePatterns", []):
+        if pat in rel or rel.endswith(pat):
+            return False
+    return True
+
+
+def extract_addon(addon):
+    record = addon["archive"]
+    archive = CACHE / "addons" / record["name"]
+    if not verify_archive(archive, record):
+        download_archive(archive, record)
+    kind = addon.get("kind", "tgz")
+    if kind == "file":
+        target = RUNTIME_DIR / addon["targetPath"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(archive, target)
+        return 1
+    if kind != "tgz":
+        raise RuntimeError(f"Unsupported addon kind {kind!r} for {addon['name']}")
+    root_prefix = addon.get("rootDir", "package").rstrip("/") + "/"
+    target_root = RUNTIME_DIR / addon["targetDir"]
+    count = 0
+    explicit = set(addon.get("files", []))
+    extracted = set()
+    with tarfile.open(archive, "r:gz") as tf:
+        for member in tf.getmembers():
+            if not member.isfile() or not member.name.startswith(root_prefix):
+                continue
+            rel = member.name[len(root_prefix):]
+            if not addon_member_wanted(addon, rel):
+                continue
+            target = target_root / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            src = tf.extractfile(member)
+            if src is None:
+                continue
+            with src, target.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+            extracted.add(rel)
+            count += 1
+    if explicit:
+        missing = sorted(explicit - extracted)
+        if missing:
+            raise RuntimeError(f"Addon {addon['name']} missing files: {missing}")
+    if count == 0:
+        raise RuntimeError(f"Addon {addon['name']} extracted no files")
+    return count
 
 
 def prepare():
@@ -103,6 +165,9 @@ def prepare():
         missing = sorted(wanted - extracted)
         if missing:
             raise RuntimeError(f"Three.js archive missing runtime files: {missing}")
+        addon_count = 0
+        for addon in MANIFEST.get("addons", []):
+            addon_count += extract_addon(addon)
         for rel in MANIFEST["requiredFiles"]:
             if not (RUNTIME_DIR / rel).is_file():
                 raise RuntimeError(f"Three.js runtime missing required file: {rel}")
@@ -111,7 +176,8 @@ def prepare():
                 {
                     "version": MANIFEST["version"],
                     "sha256": record["sha256"],
-                    "files": len(extracted),
+                    "manifestSha256": manifest_digest(),
+                    "files": len(extracted) + addon_count,
                 },
                 indent=2,
             )

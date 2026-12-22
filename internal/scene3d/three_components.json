@@ -14,6 +14,9 @@
     "LICENSE",
     "build/three.core.js",
     "build/three.module.js",
+    "build/three.nodes.js",
+    "build/three.tsl.js",
+    "build/three.webgpu.js",
     "examples/jsm/controls/OrbitControls.js",
     "examples/jsm/curves/NURBSCurve.js",
     "examples/jsm/curves/NURBSUtils.js",
@@ -35,8 +38,10 @@
     "examples/jsm/loaders/ColladaLoader.js",
     "examples/jsm/loaders/DDSLoader.js",
     "examples/jsm/loaders/DRACOLoader.js",
+    "examples/jsm/loaders/EXRLoader.js",
     "examples/jsm/loaders/FBXLoader.js",
     "examples/jsm/loaders/GLTFLoader.js",
+    "examples/jsm/loaders/HDRLoader.js",
     "examples/jsm/loaders/KMZLoader.js",
     "examples/jsm/loaders/KTX2Loader.js",
     "examples/jsm/loaders/LWOLoader.js",
@@ -63,21 +68,122 @@
     "examples/jsm/loaders/usd/USDCParser.js",
     "examples/jsm/loaders/usd/USDComposer.js",
     "examples/jsm/math/ColorSpaces.js",
+    "examples/jsm/postprocessing/Pass.js",
+    "examples/jsm/tsl/display/DenoiseNode.js",
+    "examples/jsm/tsl/display/FXAANode.js",
+    "examples/jsm/tsl/display/GTAONode.js",
     "examples/jsm/utils/BufferGeometryUtils.js",
     "examples/jsm/utils/SkeletonUtils.js",
     "examples/jsm/utils/WorkerPool.js"
+  ],
+  "addons": [
+    {
+      "name": "three-mesh-bvh",
+      "version": "0.10.1",
+      "repository": "https://github.com/gkjohnson/three-mesh-bvh",
+      "license": "MIT",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/three-mesh-bvh",
+      "archive": {
+        "name": "three-mesh-bvh-0.10.1.tgz",
+        "url": "https://registry.npmjs.org/three-mesh-bvh/-/three-mesh-bvh-0.10.1.tgz",
+        "size": 526799,
+        "sha256": "0bcfcc96c1cf613cc4f2094d83a7c7239b12b5a733b92ff04a1fcf1e95c2408b"
+      },
+      "includePrefixes": [
+        "LICENSE",
+        "src/"
+      ],
+      "excludePatterns": [
+        "src/workers/",
+        ".d.ts",
+        ".template.js",
+        ".map",
+        ".md"
+      ]
+    },
+    {
+      "name": "three-gpu-pathtracer",
+      "version": "0.0.31",
+      "repository": "https://github.com/gkjohnson/three-gpu-pathtracer",
+      "license": "MIT",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/three-gpu-pathtracer",
+      "archive": {
+        "name": "three-gpu-pathtracer-0.0.31.tgz",
+        "url": "https://registry.npmjs.org/three-gpu-pathtracer/-/three-gpu-pathtracer-0.0.31.tgz",
+        "size": 200363,
+        "sha256": "5cee5399eb3a2f30309c0ce596d7c8b670627b65c0624b66c02fbe4a635ac7bb"
+      },
+      "includePrefixes": [
+        "LICENSE",
+        "src/"
+      ],
+      "excludePatterns": [
+        "src/r3f/",
+        ".d.ts",
+        ".map",
+        ".md"
+      ]
+    },
+    {
+      "name": "oidn-webgpu",
+      "version": "0.7.1",
+      "repository": "https://github.com/pissang/oidn-webgpu",
+      "license": "MIT",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/oidn-webgpu",
+      "archive": {
+        "name": "oidn-webgpu-0.7.1.tgz",
+        "url": "https://registry.npmjs.org/oidn-webgpu/-/oidn-webgpu-0.7.1.tgz",
+        "size": 441589,
+        "sha256": "926d4eb74ffb51c73a419be8f55e58acea2797ecc28dba54b801b1777e9e210a"
+      },
+      "files": [
+        "LICENSE",
+        "dist/oidn.js"
+      ]
+    },
+    {
+      "name": "oidn-weights",
+      "version": "2.4-small",
+      "repository": "https://github.com/RenderKit/oidn-weights",
+      "license": "Apache-2.0",
+      "kind": "file",
+      "targetPath": "addons/oidn-weights/rt_hdr_alb_nrm_small.tza",
+      "archive": {
+        "name": "rt_hdr_alb_nrm_small.tza",
+        "url": "https://media.githubusercontent.com/media/RenderKit/oidn-weights/master/rt_hdr_alb_nrm_small.tza",
+        "size": 641480,
+        "sha256": "980ea307e7825cae23ed8b1addf8de62ece84b61094795a5631ebf1c91b2e1a7"
+      }
+    }
   ],
   "requiredFiles": [
     "LICENSE",
     "build/three.core.js",
     "build/three.module.js",
+    "build/three.nodes.js",
+    "build/three.tsl.js",
+    "build/three.webgpu.js",
     "examples/jsm/controls/OrbitControls.js",
     "examples/jsm/environments/RoomEnvironment.js",
+    "examples/jsm/postprocessing/Pass.js",
+    "examples/jsm/tsl/display/GTAONode.js",
+    "examples/jsm/tsl/display/FXAANode.js",
     "examples/jsm/loaders/GLTFLoader.js",
     "examples/jsm/loaders/FBXLoader.js",
     "examples/jsm/loaders/OBJLoader.js",
     "examples/jsm/loaders/USDLoader.js",
     "examples/jsm/libs/draco/draco_decoder.wasm",
-    "examples/jsm/libs/basis/basis_transcoder.wasm"
+    "examples/jsm/libs/basis/basis_transcoder.wasm",
+    "addons/three-mesh-bvh/src/index.js",
+    "addons/three-mesh-bvh/src/webgpu/index.js",
+    "addons/three-gpu-pathtracer/src/webgpu/index.js",
+    "addons/oidn-webgpu/dist/oidn.js",
+    "addons/oidn-weights/rt_hdr_alb_nrm_small.tza"
   ]
 }

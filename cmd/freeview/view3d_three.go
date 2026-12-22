@@ -20,26 +20,31 @@ import (
 var threeRuntimeAvailable = scene3d.ThreeAvailable
 
 type threeInboundMessage struct {
-	Type          string                   `json:"type"`
-	Token         uint64                   `json:"token"`
-	MeshCount     int                      `json:"meshCount"`
-	VertexCount   int                      `json:"vertexCount"`
-	TriangleCount int                      `json:"triangleCount"`
-	MaterialCount int                      `json:"materialCount"`
-	Renderer      string                   `json:"renderer"`
-	Nodes         []scene3d.ThreeNode      `json:"nodes"`
-	Animations    []scene3d.ThreeAnimation `json:"animations"`
-	Time          float64                  `json:"time"`
-	Message       string                   `json:"message"`
-	X             float64                  `json:"x"`
-	Y             float64                  `json:"y"`
-	Button        int                      `json:"button"`
-	Key           string                   `json:"key"`
-	Code          string                   `json:"code"`
-	Ctrl          bool                     `json:"ctrl"`
-	Shift         bool                     `json:"shift"`
-	Alt           bool                     `json:"alt"`
-	Repeat        bool                     `json:"repeat"`
+	Type                string                   `json:"type"`
+	Token               uint64                   `json:"token"`
+	MeshCount           int                      `json:"meshCount"`
+	VertexCount         int                      `json:"vertexCount"`
+	TriangleCount       int                      `json:"triangleCount"`
+	MaterialCount       int                      `json:"materialCount"`
+	Renderer            string                   `json:"renderer"`
+	RayTracingAvailable bool                     `json:"rayTracingAvailable"`
+	Stage               string                   `json:"stage"`
+	Samples             int                      `json:"samples"`
+	MaxSamples          int                      `json:"maxSamples"`
+	EnvRotation         float64                  `json:"envRotation"`
+	Nodes               []scene3d.ThreeNode      `json:"nodes"`
+	Animations          []scene3d.ThreeAnimation `json:"animations"`
+	Time                float64                  `json:"time"`
+	Message             string                   `json:"message"`
+	X                   float64                  `json:"x"`
+	Y                   float64                  `json:"y"`
+	Button              int                      `json:"button"`
+	Key                 string                   `json:"key"`
+	Code                string                   `json:"code"`
+	Ctrl                bool                     `json:"ctrl"`
+	Shift               bool                     `json:"shift"`
+	Alt                 bool                     `json:"alt"`
+	Repeat              bool                     `json:"repeat"`
 }
 
 type threePendingLoad struct {
@@ -58,6 +63,8 @@ func (v *viewer) init3DThree(cx *core.Scope) {
 	s.threeAnimIdx = core.NewSignal(cx, 0)
 	s.threeAnimTime = core.NewSignal(cx, 0.0)
 	s.threeMetaRev = core.NewSignal(cx, 0)
+	s.threeRayAvail = core.NewSignal(cx, false)
+	s.threeRayStatus = core.NewSignal(cx, "")
 	s.threeAssets = scene3d.NewThreeAssetStore("")
 	_ = cx.ServeSchemeRequest(scene3d.ThreeScheme, s.threeAssets.Serve)
 	cx.Cleanup(v.closeThreeNow)
@@ -71,6 +78,7 @@ func (v *viewer) enterThree(sc *scene3d.Scene) {
 	s.threePlaying.Set(false)
 	s.threeAnimIdx.Set(0)
 	s.threeAnimTime.Set(0)
+	s.threeRayStatus.Set("")
 	s.threePendingLoad = nil
 
 	if !threeRuntimeAvailable() {
@@ -107,6 +115,7 @@ func (v *viewer) leaveThree() {
 	s.threeLoading.Set(false)
 	s.threeErr.Set("")
 	s.threePlaying.Set(false)
+	s.threeRayStatus.Set("")
 	if s.threeAssets != nil {
 		s.threeAssets.Clear()
 	}
@@ -170,6 +179,18 @@ func (v *viewer) updateThreeOptions(mutate func(*scene3d.ThreeOptions)) {
 func (v *viewer) setThreeDisplayMode(mode scene3d.ThreeDisplayMode) {
 	v.updateThreeOptions(func(o *scene3d.ThreeOptions) {
 		o.DisplayMode = mode
+	})
+}
+
+func (v *viewer) toggleThreeRayTracing() {
+	if !v.view3d.threeRayAvail.GetUntracked() {
+		return
+	}
+	v.updateThreeOptions(func(o *scene3d.ThreeOptions) {
+		o.RayTracing = !o.RayTracing
+		if o.RayTracing && o.DisplayMode != scene3d.ThreeDisplayMaterial && o.DisplayMode != scene3d.ThreeDisplayClay {
+			o.DisplayMode = scene3d.ThreeDisplayMaterial
+		}
 	})
 }
 
@@ -294,6 +315,7 @@ func (v *viewer) onThreeMessage(raw string) {
 	switch msg.Type {
 	case "ready":
 		s.threeReady = true
+		s.threeRayAvail.Set(msg.RayTracingAvailable)
 		if pending := s.threePendingLoad; pending != nil && pending.token == s.threeToken {
 			s.threePendingLoad = nil
 			v.sendThreeLoad(pending)
@@ -312,12 +334,40 @@ func (v *viewer) onThreeMessage(raw string) {
 			sc.ThreeNodes = msg.Nodes
 			sc.ThreeAnimations = msg.Animations
 		}
+		if msg.RayTracingAvailable {
+			s.threeRayAvail.Set(true)
+		}
 		s.threeLoading.Set(false)
 		s.threeErr.Set("")
 		s.threeAnimIdx.Set(0)
 		s.threeAnimTime.Set(0)
 		s.threePlaying.Set(false)
+		s.threeRayStatus.Set("")
 		s.threeMetaRev.Update(func(n int) int { return n + 1 })
+	case "rtStatus":
+		if msg.Token != 0 && msg.Token != s.threeToken {
+			return
+		}
+		switch msg.Stage {
+		case "building":
+			s.threeRayStatus.Set(locales.ThreeRayBuilding(v.cx))
+		case "compiling":
+			s.threeRayStatus.Set(locales.ThreeRayCompiling(v.cx))
+		case "rendering":
+			s.threeRayStatus.Set(locales.ThreeRaySampling(v.cx, strconv.Itoa(msg.Samples), strconv.Itoa(msg.MaxSamples)))
+		case "denoising":
+			s.threeRayStatus.Set(locales.ThreeRayDenoising(v.cx))
+		case "complete":
+			s.threeRayStatus.Set(locales.ThreeRayComplete(v.cx, strconv.Itoa(msg.Samples)))
+		case "error":
+			s.threeRayStatus.Set(msg.Message)
+		default:
+			s.threeRayStatus.Set("")
+		}
+	case "envRotation":
+		opts := s.threeOpts.GetUntracked()
+		opts.EnvRotation = msg.EnvRotation
+		s.threeOpts.Set(opts)
 	case "error":
 		if msg.Token != 0 && msg.Token != s.threeToken {
 			return
@@ -542,12 +592,17 @@ func (v *viewer) renderThreeBarControls(cx *core.Scope, _ *scene3d.Scene, pillBt
 		{"btn-three-mode-matcap", locales.ThreeDisplayMatCap(cx), scene3d.ThreeDisplayMatCap},
 		{"btn-three-mode-uv", locales.ThreeDisplayUV(cx), scene3d.ThreeDisplayUV},
 	}
-	btns := make([]core.Node, 0, len(modes)+2)
+	btns := make([]core.Node, 0, len(modes)+3)
 	for _, item := range modes {
 		entry := item
 		btns = append(btns, pillBtn(entry.id, entry.label,
 			func() bool { return s.threeOpts.Get().DisplayMode == entry.mode },
 			func() { v.setThreeDisplayMode(entry.mode) }))
+	}
+	if s.threeRayAvail.Get() {
+		btns = append(btns, pillBtn("btn-three-raytracing", locales.ThreeRayTracingShort(cx),
+			func() bool { return s.threeOpts.Get().RayTracing },
+			v.toggleThreeRayTracing))
 	}
 	btns = append(btns,
 		pillBtn("btn-3d-reset", locales.Panel3DResetCamera(cx), func() bool { return false }, v.resetThreeCamera),
@@ -665,7 +720,7 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 		}
 	}
 
-	// 2. Display & Viewport toggles
+	// 2. Render Quality (F3D-inspired Ray Tracing, OIDN Denoise, GTAO, Tone Mapping)
 	toggleRow := func(id, label string, checked func() bool, onChange func(bool)) core.Node {
 		return core.View{
 			Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignCenter, MinHeight: core.Pt(32)},
@@ -681,6 +736,78 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 		}
 	}
 
+	sections = append(sections,
+		hairline(cx),
+		ui.Text(locales.ThreeRenderQuality(cx), textBody, ui.Semibold, colors.Text),
+	)
+	if s.threeRayAvail.Get() {
+		sections = append(sections,
+			toggleRow("toggle-three-raytracing", locales.ThreeRayTracing(cx),
+				func() bool { return s.threeOpts.Get().RayTracing },
+				func(on bool) {
+					v.updateThreeOptions(func(o *scene3d.ThreeOptions) {
+						o.RayTracing = on
+						if on && o.DisplayMode != scene3d.ThreeDisplayMaterial && o.DisplayMode != scene3d.ThreeDisplayClay {
+							o.DisplayMode = scene3d.ThreeDisplayMaterial
+						}
+					})
+				}),
+			core.Show{
+				When: func() bool { return s.threeOpts.Get().RayTracing },
+				Then: func(cx *core.Scope) core.Node {
+					return core.View{
+						Style: core.Style{Gap: 4},
+						Children: []core.Node{
+							toggleRow("toggle-three-rt-denoise", locales.ThreeRayTracingDenoise(cx),
+								func() bool { return s.threeOpts.Get().RayTracingDenoise },
+								func(on bool) { v.updateThreeOptions(func(o *scene3d.ThreeOptions) { o.RayTracingDenoise = on }) }),
+							core.Show{
+								When: func() bool { return s.threeRayStatus.Get() != "" },
+								Then: func(cx *core.Scope) core.Node {
+									return ui.Textf(s.threeRayStatus.Get, textSmall, ui.Regular, colors.Muted)
+								},
+							},
+						},
+					}
+				},
+			},
+		)
+	} else {
+		sections = append(sections, ui.Text(locales.ThreeRayTracingUnavailable(cx), textSmall, ui.Regular, colors.Muted))
+	}
+
+	sections = append(sections,
+		toggleRow("toggle-three-ao", locales.ThreeAmbientOcclusion(cx),
+			func() bool { return s.threeOpts.Get().AmbientOcclusion },
+			func(on bool) { v.updateThreeOptions(func(o *scene3d.ThreeOptions) { o.AmbientOcclusion = on }) }),
+	)
+
+	toneOpts := []struct {
+		id    string
+		label string
+		mode  scene3d.ThreeToneMapping
+	}{
+		{"btn-three-tone-agx", locales.ThreeToneAgX(cx), scene3d.ThreeToneMappingAgX},
+		{"btn-three-tone-neutral", locales.ThreeToneNeutral(cx), scene3d.ThreeToneMappingNeutral},
+		{"btn-three-tone-aces", locales.ThreeToneACES(cx), scene3d.ThreeToneMappingACES},
+		{"btn-three-tone-none", locales.ThreeToneNone(cx), scene3d.ThreeToneMappingNone},
+	}
+	var toneBtns []core.Node
+	for _, to := range toneOpts {
+		entry := to
+		toneBtns = append(toneBtns, chipBtn(entry.id, entry.label,
+			func() bool { return s.threeOpts.Get().ToneMapping == entry.mode },
+			func() { v.updateThreeOptions(func(o *scene3d.ThreeOptions) { o.ToneMapping = entry.mode }) }))
+	}
+	sections = append(sections, core.View{
+		Style: core.Style{Gap: 6},
+		Children: []core.Node{
+			core.Text{Content: locales.ThreeToneMapping(cx), Style: core.Style{Color: core.RGB(overlayTextColor), FontSize: textSmall}},
+			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 4}, Children: toneBtns},
+		},
+	})
+
+	// 2. Display & Viewport toggles
 	sections = append(sections,
 		hairline(cx),
 		ui.Text(locales.ThreeDisplay(cx), textBody, ui.Semibold, colors.Text),
@@ -713,6 +840,7 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 		{"btn-three-light-studio", locales.ThreeLightStudio(cx), scene3d.ThreeLightingStudio},
 		{"btn-three-light-contrast", locales.ThreeLightContrast(cx), scene3d.ThreeLightingContrast},
 		{"btn-three-light-soft", locales.ThreeLightSoft(cx), scene3d.ThreeLightingSoft},
+		{"btn-three-light-outdoor", locales.ThreeLightOutdoor(cx), scene3d.ThreeLightingOutdoor},
 	}
 	var lightBtns []core.Node
 	for _, lo := range lightOpts {
@@ -722,12 +850,42 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 			func() { v.updateThreeOptions(func(o *scene3d.ThreeOptions) { o.Lighting = entry.preset }) }))
 	}
 	sections = append(sections, core.View{
-		Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignCenter, MinHeight: core.Pt(32), Gap: 8},
+		Style: core.Style{Gap: 6},
 		Children: []core.Node{
 			core.Text{Content: locales.ThreeLighting(cx), Style: core.Style{Color: core.RGB(overlayTextColor), FontSize: textSmall}},
-			core.View{Style: core.Style{Direction: core.Row, Gap: 4}, Children: lightBtns},
+			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 4}, Children: lightBtns},
 		},
 	})
+	sections = append(sections,
+		toggleRow("toggle-three-env-backdrop", locales.ThreeEnvBackdrop(cx),
+			func() bool { return s.threeOpts.Get().EnvBackdrop },
+			func(on bool) { v.updateThreeOptions(func(o *scene3d.ThreeOptions) { o.EnvBackdrop = on }) }),
+		core.View{
+			Style: core.Style{Gap: 4},
+			Children: []core.Node{
+				core.View{
+					Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignCenter},
+					Children: []core.Node{
+						core.Text{Content: locales.ThreeEnvRotation(cx), Style: core.Style{Color: core.RGB(overlayTextColor), FontSize: textSmall}},
+						ui.Textf(func() string {
+							return fmt.Sprintf("%d°", int(s.threeOpts.Get().EnvRotation+0.5)%360)
+						}, textSmall, ui.Regular, colors.Muted),
+					},
+				},
+				ui.Slider{
+					TestID: "slider-three-env-rotation",
+					Label:  locales.ThreeEnvRotation(cx),
+					Min:    0,
+					Max:    360,
+					Step:   5,
+					Value:  func() float64 { return s.threeOpts.Get().EnvRotation },
+					OnChange: func(deg float64) {
+						v.updateThreeOptions(func(o *scene3d.ThreeOptions) { o.EnvRotation = deg })
+					},
+				},
+			},
+		},
+	)
 
 	// 4. Quick Camera Views (Front / Right / Top / Back / Left / Bottom)
 	viewOpts := []struct {

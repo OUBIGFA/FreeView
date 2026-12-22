@@ -22,6 +22,17 @@ const (
 	ThreeLightingStudio   ThreeLightingPreset = "studio"
 	ThreeLightingContrast ThreeLightingPreset = "contrast"
 	ThreeLightingSoft     ThreeLightingPreset = "soft"
+	ThreeLightingOutdoor  ThreeLightingPreset = "outdoor"
+)
+
+// ThreeToneMapping selects the HDR-to-display tone mapping curve.
+type ThreeToneMapping string
+
+const (
+	ThreeToneMappingAgX     ThreeToneMapping = "agx"
+	ThreeToneMappingNeutral ThreeToneMapping = "neutral"
+	ThreeToneMappingACES    ThreeToneMapping = "aces"
+	ThreeToneMappingNone    ThreeToneMapping = "none"
 )
 
 // ThreeCameraPreset names a standard camera framing command.
@@ -39,15 +50,21 @@ const (
 
 // ThreeOptions controls interactive Three.js viewport rendering state.
 type ThreeOptions struct {
-	DisplayMode     ThreeDisplayMode    `json:"displayMode"`
-	Lighting        ThreeLightingPreset `json:"lighting"`
-	Grid            bool                `json:"grid"`
-	Axis            bool                `json:"axis"`
-	GroundShadow    bool                `json:"groundShadow"`
-	Orthographic    bool                `json:"orthographic"`
-	BackfaceCulling bool                `json:"backfaceCulling"`
-	AutoRotate      bool                `json:"autoRotate"`
-	UpDirection     string              `json:"upDirection"` // "+Y", "+Z", "-Y", "-Z"
+	DisplayMode       ThreeDisplayMode    `json:"displayMode"`
+	Lighting          ThreeLightingPreset `json:"lighting"`
+	ToneMapping       ThreeToneMapping    `json:"toneMapping"`
+	AmbientOcclusion  bool                `json:"ambientOcclusion"`
+	EnvBackdrop       bool                `json:"envBackdrop"`
+	EnvRotation       float64             `json:"envRotation"`
+	RayTracing        bool                `json:"rayTracing"`
+	RayTracingDenoise bool                `json:"rayTracingDenoise"`
+	Grid              bool                `json:"grid"`
+	Axis              bool                `json:"axis"`
+	GroundShadow      bool                `json:"groundShadow"`
+	Orthographic      bool                `json:"orthographic"`
+	BackfaceCulling   bool                `json:"backfaceCulling"`
+	AutoRotate        bool                `json:"autoRotate"`
+	UpDirection       string              `json:"upDirection"` // "+Y", "+Z", "-Y", "-Z"
 }
 
 // ThreeNode describes one selectable object in the loaded Three.js scene graph.
