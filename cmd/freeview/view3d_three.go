@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -36,6 +37,8 @@ type threeInboundMessage struct {
 	Animations          []scene3d.ThreeAnimation `json:"animations"`
 	Time                float64                  `json:"time"`
 	Message             string                   `json:"message"`
+	Data                string                   `json:"data"`
+	Active              bool                     `json:"active"`
 	X                   float64                  `json:"x"`
 	Y                   float64                  `json:"y"`
 	Button              int                      `json:"button"`
@@ -109,6 +112,7 @@ func (v *viewer) enterThree(sc *scene3d.Scene) {
 
 func (v *viewer) leaveThree() {
 	s := &v.view3d
+	v.viewportDrag = false
 	s.threeToken = 0
 	s.threeReady = false
 	s.threePendingLoad = nil
@@ -214,6 +218,20 @@ func (v *viewer) zoomThree(in bool) {
 		preset = "zoomIn"
 	}
 	v.setThreeCameraPreset(preset)
+}
+
+func (v *viewer) copyThreeImage() {
+	s := &v.view3d
+	if s.threeToken == 0 {
+		return
+	}
+	v.postThreeCommand(struct {
+		Type  string `json:"type"`
+		Token uint64 `json:"token"`
+	}{
+		Type:  "captureImage",
+		Token: s.threeToken,
+	})
 }
 
 func (v *viewer) toggleThreeNode(nodeID int) {
@@ -379,6 +397,25 @@ func (v *viewer) onThreeMessage(raw string) {
 			return
 		}
 		s.threeAnimTime.Set(msg.Time)
+	case "interaction":
+		if msg.Active {
+			v.beginViewportDrag()
+		} else {
+			v.endViewportDrag()
+		}
+	case "capturedImage":
+		if msg.Token != 0 && msg.Token != s.threeToken {
+			return
+		}
+		if msg.Data == "" {
+			return
+		}
+		pngBytes, err := base64.StdEncoding.DecodeString(msg.Data)
+		if err != nil || len(pngBytes) == 0 {
+			return
+		}
+		v.cx.SetClipboardImage(pngBytes)
+		v.flash(locales.CopiedImage(v.cx))
 	case "contextMenu":
 		pos := core.Point{X: core.Points(msg.X), Y: core.Points(msg.Y)}
 		v.pointer = pos
@@ -408,6 +445,9 @@ func (v *viewer) handleThreeKeydown(msg threeInboundMessage) {
 	for action, keys := range v.cfg.GetUntracked().Keys {
 		if !slices.Contains(keys, shortcut) {
 			continue
+		}
+		if v.suppressShortcutCopy(shortcut, action) {
+			return
 		}
 		if msg.Repeat && !repeating[action] {
 			return

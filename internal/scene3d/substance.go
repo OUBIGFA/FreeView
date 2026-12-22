@@ -290,6 +290,9 @@ func ParseSubstance(data []byte, filePath string) (*Scene, error) {
 
 	// Add per-TextureSet swatches to the gallery.
 	for i := range scene.Materials {
+		if len(scene.Gallery) >= 48 {
+			break
+		}
 		mat := scene.Materials[i]
 		var swatch *image.RGBA
 		if len(mat.Tiles) > 0 && mat.Tiles[0].BaseColor != nil {
@@ -354,8 +357,8 @@ func readHDF5Bytes(ds *hdf5.Dataset) ([]byte, error) {
 		return nil, err
 	}
 	if len(shape) == 1 && shape[0] > batch {
-		if shape[0] > 512<<20 {
-			return nil, errors.New("Painter dataset exceeds 512 MiB")
+		if shape[0] > 2<<30 {
+			return nil, errors.New("Painter dataset exceeds 2 GiB")
 		}
 		var result []byte
 		for offset := uint64(0); offset < shape[0]; offset += batch {

@@ -5,6 +5,9 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"runtime"
+	"sync"
+	"sync/atomic"
 	"unicode/utf16"
 )
 
@@ -59,8 +62,7 @@ func c4dObjects(data []byte) []Mesh {
 			start = position
 		}
 	}
-	var meshes []Mesh
-	originals := make(map[string]int)
+	// Compute hierarchical world transforms sequentially (fast parent-first tree walk).
 	for index := range objects {
 		node := &objects[index]
 		if node.transform == nil {
@@ -70,6 +72,21 @@ func c4dObjects(data []byte) []Mesh {
 		if node.parent >= 0 && objects[node.parent].transform != nil {
 			node.world = mulMat4(objects[node.parent].world, node.world)
 		}
+	}
+
+	// Decode polygon/primitive geometry and transform vertices in parallel on large scenes.
+	type decodedObject struct {
+		mesh   Mesh
+		name   string
+		cached bool
+		ok     bool
+	}
+	decoded := make([]decodedObject, len(objects))
+	decodeOne := func(index int) {
+		node := &objects[index]
+		if node.transform == nil {
+			return
+		}
 		var mesh Mesh
 		if node.kind == 5100 {
 			mesh = c4dPolygonObject(node.geometry)
@@ -77,16 +94,55 @@ func c4dObjects(data []byte) []Mesh {
 			mesh = c4dPrimitive(node.kind, node.parameters)
 		}
 		if len(mesh.Indices) == 0 || !transformC4DVertices(mesh.Vertices, node.world) {
-			continue
+			return
 		}
 		name := c4dObjectName(node.parameters)
-		mesh.Name = nonEmpty(name, fmt.Sprintf("%s %d", mesh.Name, len(meshes)+1))
-		mesh.Group = mesh.Name
 		mesh.Visible = true
 		mesh.MaterialIndex = -1
+		decoded[index] = decodedObject{mesh: mesh, name: name, cached: node.cached, ok: true}
+	}
+
+	workers := runtime.GOMAXPROCS(0)
+	if len(objects) >= 8 && workers > 1 {
+		if workers > len(objects) {
+			workers = len(objects)
+		}
+		var next atomic.Int64
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for range workers {
+			go func() {
+				defer wg.Done()
+				for {
+					idx := int(next.Add(1) - 1)
+					if idx >= len(objects) {
+						return
+					}
+					decodeOne(idx)
+				}
+			}()
+		}
+		wg.Wait()
+	} else {
+		for index := range objects {
+			decodeOne(index)
+		}
+	}
+
+	meshes := make([]Mesh, 0, len(objects))
+	originals := make(map[string]int, len(objects))
+	for index := range decoded {
+		item := &decoded[index]
+		if !item.ok {
+			continue
+		}
+		mesh := item.mesh
+		name := item.name
+		mesh.Name = nonEmpty(name, fmt.Sprintf("%s %d", mesh.Name, len(meshes)+1))
+		mesh.Group = mesh.Name
 		if name != "" {
 			previous, exists := originals[name]
-			if node.cached && exists && previous >= 0 {
+			if item.cached && exists && previous >= 0 {
 				meshes[previous] = mesh
 				continue
 			}

@@ -4,6 +4,8 @@ import (
 	"image"
 	"image/color"
 	"testing"
+
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 func TestStudioShaderAndSoftwareRenderPBRMatCapChannels(t *testing.T) {
@@ -55,5 +57,59 @@ func TestStudioShaderAndSoftwareRenderPBRMatCapChannels(t *testing.T) {
 		if mode != ShadingEmissive && c.R == 0x18 && c.G == 0x18 && c.B == 0x18 {
 			t.Fatalf("mode %d rendered only background at center", mode)
 		}
+	}
+}
+
+func TestRendererBatchesMeshesAndBuildsInteractiveLOD(t *testing.T) {
+	// Build 20 static meshes sharing material 0 with > 600,000 total triangles.
+	var meshes []Mesh
+	for i := range 20 {
+		sp := MakePreviewSphere("Part", 90, 180, 0.8, 0)
+		sp.Group = "GroupA"
+		if i >= 10 {
+			sp.Group = "GroupB"
+		}
+		meshes = append(meshes, sp)
+	}
+	sc := &Scene{
+		Kind:      KindCinema4D,
+		Format:    "C4D",
+		Meshes:    meshes,
+		Materials: []Material{{Name: "Shared", BaseColor: [4]float32{0.85, 0.75, 0.65, 1}, Roughness: 0.4}},
+	}
+	sc.ComputeBoundsAndStats()
+	if sc.Stats.TriangleCount <= interactiveTriangleBudget {
+		t.Fatalf("expected > %d triangles, got %d", interactiveTriangleBudget, sc.Stats.TriangleCount)
+	}
+
+	sw := gpu.NewSoftwareRenderer(64, 64, gpu.FormatDepth24Plus)
+	defer sw.Close()
+	r, err := NewRenderer(nil, sw.Device(), sc)
+	if err != nil {
+		t.Fatalf("NewRenderer: %v", err)
+	}
+	if len(r.batches) != 1 {
+		t.Fatalf("batches = %d, want 1 merged material batch", len(r.batches))
+	}
+	if !r.HasInteractiveLOD() {
+		t.Fatal("expected interactive LOD index buffer on dense scene")
+	}
+	var cam OrbitCamera
+	cam.FrameBounds(sc.BoundsMin, sc.BoundsMax)
+	r.RenderWithQuality(cam, ShadingPBR, nil, true)
+	if err := sw.LastError(); err != nil {
+		t.Fatalf("interactive LOD render: %v", err)
+	}
+	c := sw.Image().RGBAAt(32, 32)
+	if c.R == 0x18 && c.G == 0x18 && c.B == 0x18 {
+		t.Fatal("interactive LOD rendered only background")
+	}
+	r.RenderWithQuality(cam, ShadingPBR, map[string]bool{"GroupA": true, "GroupB": true}, false)
+	if err := sw.LastError(); err != nil {
+		t.Fatalf("hidden-group render: %v", err)
+	}
+	bg := sw.Image().RGBAAt(32, 32)
+	if bg.R != 0x18 || bg.G != 0x18 || bg.B != 0x18 {
+		t.Fatalf("expected background when all groups hidden, got %+v", bg)
 	}
 }

@@ -9,8 +9,11 @@ import (
 	"image"
 	"math"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 var ErrNoPreview = errors.New("no readable model, material or preview image")
@@ -348,9 +351,85 @@ func (s *Scene) ComputeBoundsAndStats() {
 
 	udims := map[int]bool{}
 	texSets := map[string]bool{}
-	for mi := range s.Meshes {
+	for _, ts := range s.TextureSets {
+		texSets[ts] = true
+	}
+
+	type meshBounds struct {
+		minV [3]float32
+		maxV [3]float32
+		any  bool
+	}
+	bounds := make([]meshBounds, len(s.Meshes))
+	processMesh := func(mi int) {
 		m := &s.Meshes[mi]
 		ensureNormals(m)
+		b := meshBounds{
+			minV: [3]float32{math.MaxFloat32, math.MaxFloat32, math.MaxFloat32},
+			maxV: [3]float32{-math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32},
+		}
+		verts := m.Vertices
+		if len(verts) > 0 {
+			b.any = true
+			minX, minY, minZ := verts[0].Pos[0], verts[0].Pos[1], verts[0].Pos[2]
+			maxX, maxY, maxZ := minX, minY, minZ
+			for i := 1; i < len(verts); i++ {
+				p := verts[i].Pos
+				if p[0] < minX {
+					minX = p[0]
+				} else if p[0] > maxX {
+					maxX = p[0]
+				}
+				if p[1] < minY {
+					minY = p[1]
+				} else if p[1] > maxY {
+					maxY = p[1]
+				}
+				if p[2] < minZ {
+					minZ = p[2]
+				} else if p[2] > maxZ {
+					maxZ = p[2]
+				}
+			}
+			b.minV = [3]float32{minX, minY, minZ}
+			b.maxV = [3]float32{maxX, maxY, maxZ}
+		}
+		bounds[mi] = b
+	}
+
+	totalTris := 0
+	for mi := range s.Meshes {
+		totalTris += len(s.Meshes[mi].Indices) / 3
+	}
+	workers := runtime.GOMAXPROCS(0)
+	if workers > 1 && len(s.Meshes) > 1 && (len(s.Meshes) >= 16 || totalTris >= 32_000) {
+		if workers > len(s.Meshes) {
+			workers = len(s.Meshes)
+		}
+		var next atomic.Int64
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for range workers {
+			go func() {
+				defer wg.Done()
+				for {
+					mi := int(next.Add(1) - 1)
+					if mi >= len(s.Meshes) {
+						return
+					}
+					processMesh(mi)
+				}
+			}()
+		}
+		wg.Wait()
+	} else {
+		for mi := range s.Meshes {
+			processMesh(mi)
+		}
+	}
+
+	for mi := range s.Meshes {
+		m := &s.Meshes[mi]
 		s.Stats.MeshCount++
 		s.Stats.VertexCount += len(m.Vertices)
 		s.Stats.TriangleCount += len(m.Indices) / 3
@@ -360,18 +439,17 @@ func (s *Scene) ComputeBoundsAndStats() {
 		}
 		if m.Group != "" && !texSets[m.Group] {
 			texSets[m.Group] = true
-			if !slices.Contains(s.TextureSets, m.Group) {
-				s.TextureSets = append(s.TextureSets, m.Group)
-			}
+			s.TextureSets = append(s.TextureSets, m.Group)
 		}
-		for _, v := range m.Vertices {
+		b := bounds[mi]
+		if b.any {
 			anyVert = true
 			for k := range 3 {
-				if v.Pos[k] < minV[k] {
-					minV[k] = v.Pos[k]
+				if b.minV[k] < minV[k] {
+					minV[k] = b.minV[k]
 				}
-				if v.Pos[k] > maxV[k] {
-					maxV[k] = v.Pos[k]
+				if b.maxV[k] > maxV[k] {
+					maxV[k] = b.maxV[k]
 				}
 			}
 		}
@@ -480,15 +558,38 @@ func recomputeSmoothNormals(m *Mesh) {
 			m.Vertices[idx].Normal[2] += nz
 		}
 	}
-	for i := range m.Vertices {
-		n := m.Vertices[i].Normal
-		l := float32(math.Sqrt(float64(n[0]*n[0] + n[1]*n[1] + n[2]*n[2])))
-		if l > 1e-6 {
-			m.Vertices[i].Normal = [3]float32{n[0] / l, n[1] / l, n[2] / l}
-		} else {
-			m.Vertices[i].Normal = [3]float32{0, 1, 0}
+	normalizeRange := func(start, end int) {
+		for i := start; i < end; i++ {
+			n := m.Vertices[i].Normal
+			l := float32(math.Sqrt(float64(n[0]*n[0] + n[1]*n[1] + n[2]*n[2])))
+			if l > 1e-6 {
+				inv := 1.0 / l
+				m.Vertices[i].Normal = [3]float32{n[0] * inv, n[1] * inv, n[2] * inv}
+			} else {
+				m.Vertices[i].Normal = [3]float32{0, 1, 0}
+			}
 		}
 	}
+	workers := runtime.GOMAXPROCS(0)
+	if workers > 1 && len(m.Vertices) >= 131_072 {
+		chunk := (len(m.Vertices) + workers - 1) / workers
+		var wg sync.WaitGroup
+		for w := range workers {
+			start := w * chunk
+			if start >= len(m.Vertices) {
+				break
+			}
+			end := min(len(m.Vertices), start+chunk)
+			wg.Add(1)
+			go func(s, e int) {
+				defer wg.Done()
+				normalizeRange(s, e)
+			}(start, end)
+		}
+		wg.Wait()
+		return
+	}
+	normalizeRange(0, len(m.Vertices))
 }
 
 // PolyGroupColor returns a deterministic, perceptually distinct sRGB color for

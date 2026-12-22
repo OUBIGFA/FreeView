@@ -28,11 +28,14 @@ import { TGALoader } from 'three/addons/loaders/TGALoader.js';
 import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
 import { TIFFLoader } from 'three/addons/loaders/TIFFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const APP_BASE = 'freeview3d://app/three/';
 const BG_COLOR = 0x181818;
 const OIDN_WEIGHTS_URL = APP_BASE + 'addons/oidn-weights/rt_hdr_alb_nrm_small.tza';
 const RT_MAX_SAMPLES = 48;
+const DRAG_COPY_GUARD_MS = 650;
+const MAX_MERGED_VERTICES = 2500000;
 
 function post(payload) {
   try {
@@ -73,7 +76,13 @@ renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 container.appendChild(renderer.domElement);
+
+function markShadowDirty() {
+  renderer.shadowMap.needsUpdate = true;
+}
 
 let rendererReady = false;
 let isWebGPU = false;
@@ -359,6 +368,11 @@ let loadSeq = 0;
 let modelRadius = 1.0;
 let modelCenter = new THREE.Vector3(0, 0.5, 0);
 let modelSize = new THREE.Vector3(1, 1, 1);
+let loadedStats = { meshCount: 0, vertexCount: 0, triangleCount: 0, materialCount: 0 };
+let emaFrameMs = 8.0;
+let activeRenderDPR = lastPixelRatio;
+let wheelInteracting = false;
+let wheelSettleTimer = 0;
 
 let mixer = null;
 let animClips = [];
@@ -447,6 +461,24 @@ let needsRender = true;
 let controlsMoving = false;
 const clock = new THREE.Clock();
 
+function isCameraInteracting() {
+  return controlsMoving || envDragging || wheelInteracting;
+}
+
+function syncInteractivePixelRatio() {
+  const baseDPR = Math.min(window.devicePixelRatio || 1, 2);
+  lastPixelRatio = baseDPR;
+  const heavyScene = loadedStats.triangleCount >= 1200000 || loadedStats.meshCount >= 1200 || emaFrameMs > 24;
+  const wantDPR = (isCameraInteracting() && heavyScene && baseDPR > 1) ? 1 : baseDPR;
+  if (Math.abs(wantDPR - activeRenderDPR) > 0.01) {
+    activeRenderDPR = wantDPR;
+    renderer.setPixelRatio(wantDPR);
+    renderer.setSize(lastViewportW, lastViewportH, false);
+    renderer.domElement.style.width = '';
+    renderer.domElement.style.height = '';
+  }
+}
+
 controls.addEventListener('change', () => {
   needsRender = true;
   if (ptReady) {
@@ -456,6 +488,7 @@ controls.addEventListener('change', () => {
 });
 controls.addEventListener('start', () => {
   controlsMoving = true;
+  syncInteractivePixelRatio();
   needsRender = true;
   if (ptReady) {
     ptNeedsCameraSync = true;
@@ -464,6 +497,7 @@ controls.addEventListener('start', () => {
 });
 controls.addEventListener('end', () => {
   controlsMoving = false;
+  syncInteractivePixelRatio();
   needsRender = true;
   if (ptReady) {
     ptNeedsCameraSync = true;
@@ -665,12 +699,15 @@ function clearModel() {
   animIndex = 0;
   animPlaying = false;
   animDuration = 0;
+  loadedStats = { meshCount: 0, vertexCount: 0, triangleCount: 0, materialCount: 0 };
+  emaFrameMs = 8.0;
   nodeById.clear();
   if (modelRoot) {
     upRoot.remove(modelRoot);
     disposeObject(modelRoot);
     modelRoot = null;
   }
+  markShadowDirty();
 }
 
 function ensureGeometryNormals(geo) {
@@ -705,7 +742,8 @@ async function loadOBJWithOptionalMTL(url, manager) {
   const objText = await resp.text();
 
   let mtlName = '';
-  const match = objText.match(/^\s*mtllib\s+(.+?)\s*$/m);
+  const headerSlice = objText.length > 65536 ? objText.slice(0, 65536) : objText;
+  const match = headerSlice.match(/^\s*mtllib\s+(.+?)\s*$/m);
   if (match && match[1]) {
     mtlName = match[1].trim();
   } else {
@@ -954,6 +992,142 @@ function prepareModelMeshes(root) {
   return { meshCount, vertexCount, triangleCount, materialCount: matsSeen.size };
 }
 
+// mergeStaticModelMeshes coalesces multi-hundred/multi-thousand static leaf
+// meshes sharing identical material and vertex-attribute layout into chunked
+// BufferGeometries, cutting GPU draw calls on large CAD/BIM/kitbash/voxel
+// scenes across all formats while preserving display modes and path tracing.
+function mergeStaticModelMeshes(root, clips, rawStats) {
+  if (!root || (clips && clips.length > 0) || !rawStats || rawStats.meshCount <= 256) {
+    return;
+  }
+  try {
+    root.updateMatrixWorld(true);
+    const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const matIds = new Map();
+    let nextMatId = 1;
+    const buckets = new Map();
+
+    const isChainVisible = (obj) => {
+      let cur = obj;
+      while (cur && cur !== root) {
+        if (cur.visible === false) return false;
+        cur = cur.parent;
+      }
+      return true;
+    };
+
+    root.traverse((obj) => {
+      if (!obj.isMesh || obj.isSkinnedMesh || obj.isInstancedMesh || obj.isBatchedMesh) return;
+      if (obj.userData && obj.userData.__isWireOverlay) return;
+      if (obj.children.length > 0 || Array.isArray(obj.material) || !isChainVisible(obj)) return;
+      const geo = obj.geometry;
+      if (!geo || !geo.isBufferGeometry || !geo.attributes || !geo.attributes.position) return;
+      if (geo.morphAttributes && Object.keys(geo.morphAttributes).length > 0) return;
+      if (geo.groups && geo.groups.length > 1) return;
+      const vCount = geo.attributes.position.count;
+      if (vCount <= 0 || vCount > MAX_MERGED_VERTICES) return;
+
+      let matId = matIds.get(obj.material);
+      if (!matId) {
+        matId = nextMatId++;
+        matIds.set(obj.material, matId);
+      }
+      const attrNames = Object.keys(geo.attributes).sort();
+      const attrSig = attrNames.map((k) => {
+        const a = geo.attributes[k];
+        return k + ':' + a.itemSize + ':' + (a.normalized ? 1 : 0);
+      }).join(',');
+      const flat = Boolean(geo.userData && geo.userData.__computedNormals);
+      const key = matId + '|' + (geo.index ? 'I' : 'N') + '|' + (flat ? 'F' : 'S') + '|' + attrSig;
+      let list = buckets.get(key);
+      if (!list) {
+        list = [];
+        buckets.set(key, list);
+      }
+      list.push(obj);
+    });
+
+    const mergedGroup = new THREE.Group();
+    mergedGroup.name = 'Merged Geometry';
+    const removedGeos = [];
+    let mergedAny = false;
+    const relMat = new THREE.Matrix4();
+
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      let start = 0;
+      while (start < list.length) {
+        let verts = 0;
+        let end = start;
+        while (end < list.length) {
+          const vc = list[end].geometry.attributes.position.count;
+          if (end > start && verts + vc > MAX_MERGED_VERTICES) break;
+          verts += vc;
+          end++;
+        }
+        if (end - start < 2) {
+          start = end;
+          continue;
+        }
+        const slice = list.slice(start, end);
+        start = end;
+        const clones = [];
+        for (const m of slice) {
+          const g = m.geometry.clone();
+          relMat.multiplyMatrices(invRoot, m.matrixWorld);
+          g.applyMatrix4(relMat);
+          clones.push(g);
+        }
+        const mergedGeo = mergeGeometries(clones, false);
+        for (const c of clones) c.dispose();
+        if (!mergedGeo) continue;
+
+        const first = slice[0];
+        mergedGeo.userData.__computedNormals = Boolean(first.geometry && first.geometry.userData.__computedNormals);
+        const mat = first.userData.__origMaterial || first.material;
+        const mergedMesh = new THREE.Mesh(mergedGeo, mat);
+        mergedMesh.name = (mat && mat.name ? mat.name : (first.name || 'Part')) + ' (' + slice.length + ')';
+        mergedMesh.castShadow = true;
+        mergedMesh.receiveShadow = true;
+        mergedMesh.userData.__origMaterial = mat;
+        mergedGroup.add(mergedMesh);
+        mergedAny = true;
+
+        for (const m of slice) {
+          if (m.parent) m.parent.remove(m);
+          removedGeos.push(m.geometry);
+        }
+      }
+    }
+
+    if (!mergedAny) return;
+
+    const stillUsedGeos = new Set();
+    root.traverse((obj) => {
+      if (obj.geometry) stillUsedGeos.add(obj.geometry);
+    });
+    for (const g of removedGeos) {
+      if (g && !stillUsedGeos.has(g)) {
+        g.dispose();
+      }
+    }
+
+    const pruneEmpty = (node) => {
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        const ch = node.children[i];
+        pruneEmpty(ch);
+        if (!ch.isMesh && !ch.isPoints && !ch.isLine && !ch.isLight && !ch.isCamera && ch.children.length === 0) {
+          node.remove(ch);
+        }
+      }
+    };
+    pruneEmpty(root);
+    root.add(mergedGroup);
+  } catch (_) {
+    // Keep original scene graph untouched if an exotic loader layout refuses merging.
+  }
+}
+
 function buildUnlitForMaterial(origMat) {
   if (!origMat) return new THREE.MeshBasicMaterial({ color: 0xc8ccd0 });
   return new THREE.MeshBasicMaterial({
@@ -1174,6 +1348,9 @@ function applyDisplayMode() {
   );
   shadowPlane.visible = allowShadow;
   keyLight.castShadow = allowShadow;
+  if (allowShadow) {
+    markShadowDirty();
+  }
 
   applyToneMapping();
   needsRender = true;
@@ -1371,6 +1548,7 @@ function updateShadowBounds() {
   cam.near = Math.max(d * 0.05, 0.01);
   cam.far = d * 8.0;
   cam.updateProjectionMatrix();
+  markShadowDirty();
 }
 
 function syncProjection() {
@@ -1598,6 +1776,9 @@ function shouldUsePathTracer() {
 
 function shouldUseGTAO() {
   if (!isWebGPU || !options.ambientOcclusion || pipelineFailed || !modelRoot) return false;
+  if (isCameraInteracting() && (loadedStats.triangleCount >= 400000 || loadedStats.meshCount >= 600 || emaFrameMs > 20)) {
+    return false;
+  }
   const mode = options.displayMode || 'material';
   return mode === 'material' || mode === 'material-wire' || mode === 'clay' || mode === 'clay-wire' || mode === 'uv';
 }
@@ -1616,7 +1797,7 @@ function ensureRenderPipeline() {
     const scenePass = pass(scene, activeCamera);
     aoPassNode = ao(prePassDepth, prePassNormal, activeCamera);
     aoPassNode.samples.value = 12;
-    aoPassNode.scale.value = 1.05;
+    aoPassNode.scale.value = 0.5;
     aoPassNode.distanceExponent.value = 1.6;
     aoPassNode.thickness.value = 1.0;
     aoPassNode.radius.value = THREE.MathUtils.clamp(modelRadius * 0.22, 0.02, 2.5);
@@ -1798,6 +1979,7 @@ async function schedulePathTracerBuild() {
 }
 
 function renderRasterFrame() {
+  const t0 = performance.now();
   const restorePT = ptUsingPTMaterials;
   if (restorePT) {
     exitPathTracingVisualState();
@@ -1807,6 +1989,8 @@ function renderRasterFrame() {
     if (pipeline) {
       try {
         pipeline.render();
+        const dt = performance.now() - t0;
+        emaFrameMs = emaFrameMs * 0.8 + dt * 0.2;
         return;
       } catch (_) {
         pipelineFailed = true;
@@ -1816,6 +2000,36 @@ function renderRasterFrame() {
     }
   }
   renderer.render(scene, activeCamera);
+  const dt = performance.now() - t0;
+  emaFrameMs = emaFrameMs * 0.8 + dt * 0.2;
+}
+
+function captureViewportPNG(token) {
+  try {
+    if (activeRenderDPR !== lastPixelRatio) {
+      activeRenderDPR = lastPixelRatio;
+      renderer.setPixelRatio(lastPixelRatio);
+      renderer.setSize(lastViewportW, lastViewportH, false);
+      renderer.domElement.style.width = '';
+      renderer.domElement.style.height = '';
+    }
+    if (shouldUsePathTracer() && ptReady && pathTracer && !ptBuilding) {
+      if (!ptUsingPTMaterials) {
+        enterPathTracingVisualState();
+      }
+      pathTracer.renderSample();
+    } else {
+      renderRasterFrame();
+    }
+    const dataUrl = renderer.domElement.toDataURL('image/png');
+    const prefix = 'data:image/png;base64,';
+    const data = dataUrl.startsWith(prefix) ? dataUrl.slice(prefix.length) : '';
+    if (data) {
+      post({ type: 'capturedImage', token: token || currentToken, data });
+    }
+  } catch (_) {
+    // ignore capture failure on disposed context
+  }
 }
 
 async function handleLoad(msg) {
@@ -1839,12 +2053,15 @@ async function handleLoad(msg) {
     upRoot.add(modelRoot);
 
     const stats = prepareModelMeshes(modelRoot);
+    loadedStats = stats;
+    mergeStaticModelMeshes(modelRoot, clips, stats);
     const nodes = collectHierarchy(modelRoot);
     const animations = setupAnimations(modelRoot, clips);
 
     applyUpAxisAndLayout(true);
     applyDisplayMode();
     applyCameraProjection(Boolean(options.orthographic));
+    syncInteractivePixelRatio();
 
     post({
       type: 'loaded',
@@ -1935,6 +2152,7 @@ function handleNodeVisibility(id, visible) {
       }
     }
   }
+  markShadowDirty();
   if (shouldUsePathTracer()) {
     schedulePathTracerBuild();
   }
@@ -1957,6 +2175,9 @@ function dispatchMessage(msg) {
       break;
     case 'nodeVisibility':
       handleNodeVisibility(msg.id, msg.visible);
+      break;
+    case 'captureImage':
+      captureViewportPNG(msg.token);
       break;
     case 'animation':
       if (typeof msg.index === 'number') {
@@ -1993,6 +2214,77 @@ window.addEventListener('message', (event) => {
 let rightDownAt = null;
 let envDragging = false;
 let envDragLastX = 0;
+const trackedPointers = new Map();
+let pointerDragActive = false;
+let suppressCopyUntil = 0;
+
+function setPointerDragActive(active) {
+  if (pointerDragActive === active) return;
+  pointerDragActive = active;
+  post({ type: 'interaction', active });
+}
+
+window.addEventListener('pointerdown', (event) => {
+  trackedPointers.set(event.pointerId, { x: event.clientX, y: event.clientY, dragged: false });
+}, { capture: true });
+
+window.addEventListener('pointermove', (event) => {
+  const entry = trackedPointers.get(event.pointerId);
+  if (!entry) return;
+  if (!entry.dragged && Math.hypot(event.clientX - entry.x, event.clientY - entry.y) >= 3) {
+    entry.dragged = true;
+    suppressCopyUntil = performance.now() + DRAG_COPY_GUARD_MS;
+    setPointerDragActive(true);
+  } else if (entry.dragged) {
+    suppressCopyUntil = performance.now() + DRAG_COPY_GUARD_MS;
+  }
+}, { capture: true });
+
+function finishTrackedPointer(pointerId) {
+  const entry = trackedPointers.get(pointerId);
+  trackedPointers.delete(pointerId);
+  if (entry && entry.dragged) {
+    suppressCopyUntil = performance.now() + DRAG_COPY_GUARD_MS;
+  }
+  let stillDragging = false;
+  for (const item of trackedPointers.values()) {
+    if (item.dragged) {
+      stillDragging = true;
+      break;
+    }
+  }
+  if (!stillDragging && !envDragging) {
+    setPointerDragActive(false);
+  }
+}
+
+window.addEventListener('pointerup', (event) => {
+  finishTrackedPointer(event.pointerId);
+}, { capture: true });
+
+window.addEventListener('pointercancel', (event) => {
+  finishTrackedPointer(event.pointerId);
+}, { capture: true });
+
+window.addEventListener('blur', () => {
+  if (pointerDragActive) {
+    suppressCopyUntil = performance.now() + DRAG_COPY_GUARD_MS;
+    trackedPointers.clear();
+    setPointerDragActive(false);
+  }
+});
+
+renderer.domElement.addEventListener('wheel', () => {
+  wheelInteracting = true;
+  syncInteractivePixelRatio();
+  if (wheelSettleTimer) clearTimeout(wheelSettleTimer);
+  wheelSettleTimer = setTimeout(() => {
+    wheelSettleTimer = 0;
+    wheelInteracting = false;
+    syncInteractivePixelRatio();
+    needsRender = true;
+  }, 140);
+}, { passive: true });
 
 renderer.domElement.addEventListener('pointerdown', (event) => {
   if (event.button === 2 && event.shiftKey) {
@@ -2001,6 +2293,9 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
     envDragging = true;
     envDragLastX = event.clientX;
     controls.enabled = false;
+    suppressCopyUntil = performance.now() + DRAG_COPY_GUARD_MS;
+    setPointerDragActive(true);
+    syncInteractivePixelRatio();
   } else if (event.button === 2) {
     rightDownAt = { x: event.clientX, y: event.clientY };
   } else if (event.button === 3 || event.button === 4) {
@@ -2021,6 +2316,10 @@ window.addEventListener('pointerup', (event) => {
   if (envDragging && event.button === 2) {
     envDragging = false;
     controls.enabled = true;
+    suppressCopyUntil = performance.now() + DRAG_COPY_GUARD_MS;
+    setPointerDragActive(false);
+    syncInteractivePixelRatio();
+    needsRender = true;
     post({ type: 'envRotation', envRotation: Math.round(options.envRotation) });
   }
 });
@@ -2040,6 +2339,8 @@ renderer.domElement.addEventListener('contextmenu', (event) => {
 
 renderer.domElement.addEventListener('dblclick', (event) => {
   event.preventDefault();
+  suppressCopyUntil = performance.now() + DRAG_COPY_GUARD_MS;
+  post({ type: 'interaction', active: false });
   frameCamera('reset');
 });
 
@@ -2049,6 +2350,17 @@ window.addEventListener('drop', (event) => event.preventDefault());
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Control' || event.key === 'Shift' || event.key === 'Alt' || event.key === 'Meta') {
     return;
+  }
+  // Desktop selection utilities (WinOne.Selection, Pot, Quicker, DeepL, etc.)
+  // synthesize Ctrl+C right after a mouse drag or double-click on non-text
+  // surfaces; swallow that synthetic probe so rotating a 3D model never
+  // triggers CopyImage or overwrites the user's clipboard.
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && String(event.key).toLowerCase() === 'c') {
+    if (pointerDragActive || envDragging || controlsMoving || performance.now() < suppressCopyUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
   }
   event.preventDefault();
   post({
@@ -2072,6 +2384,7 @@ function handleResize(force) {
   lastViewportW = w;
   lastViewportH = h;
   lastPixelRatio = dpr;
+  activeRenderDPR = dpr;
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
   renderer.domElement.style.width = '';
@@ -2099,6 +2412,7 @@ function animate() {
 
   if (mixer && animPlaying && animDuration > 0) {
     mixer.update(dt);
+    markShadowDirty();
     needsRender = true;
     const now = performance.now();
     if (now - lastAnimReport > 90) {

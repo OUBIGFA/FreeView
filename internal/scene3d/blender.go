@@ -14,7 +14,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/klauspost/compress/zstd"
 )
@@ -24,7 +27,8 @@ import (
 // and SDNA reflection). Supports uncompressed, gzip, and zstd streams, legacy 12-byte
 // headers (BHead4 / SmallBHead8) and Blender 5.0 17-byte headers (LargeBHead8).
 
-const maxBlendDecompressedBytes = 512 << 20 // 512 MiB safety cap
+const maxBlendDecompressedBytes = 2 << 30 // 2 GiB safety cap for large studio .blend scenes
+const maxBlendGalleryItems = 48
 
 type blendHeader struct {
 	ptrSize     int
@@ -260,25 +264,30 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 		matIndexByPtr[b.oldPtr] = matIdx
 
 		// Embedded PreviewImage on Material (for Asset Gallery).
-		var previewImg *image.RGBA
-		if pvPtr := readPtrField(st, b.data, "preview", hdr.endian, hdr.ptrSize); pvPtr != 0 {
-			previewImg = decodeBlendPreviewImage(pvPtr, byPtr, dna, hdr)
+		if len(scene.Gallery) < maxBlendGalleryItems {
+			var previewImg *image.RGBA
+			if pvPtr := readPtrField(st, b.data, "preview", hdr.endian, hdr.ptrSize); pvPtr != 0 {
+				previewImg = decodeBlendPreviewImage(pvPtr, byPtr, dna, hdr)
+			}
+			if previewImg == nil {
+				previewImg = renderMaterialSwatch(mat, 160)
+			}
+			matCopy := mat
+			scene.Gallery = append(scene.Gallery, GalleryItem{
+				Title:    name,
+				Subtitle: fmt.Sprintf("M %.2f · R %.2f", mat.Metallic, mat.Roughness),
+				Category: "material",
+				Image:    previewImg,
+				Material: &matCopy,
+			})
 		}
-		if previewImg == nil {
-			previewImg = renderMaterialSwatch(mat, 160)
-		}
-		matCopy := mat
-		scene.Gallery = append(scene.Gallery, GalleryItem{
-			Title:    name,
-			Subtitle: fmt.Sprintf("M %.2f · R %.2f", mat.Metallic, mat.Roughness),
-			Category: "material",
-			Image:    previewImg,
-			Material: &matCopy,
-		})
 	}
 
 	// Also collect embedded PreviewImage thumbnails on Objects/Collections/Meshes for Asset Gallery.
 	for i := range blocks {
+		if len(scene.Gallery) >= maxBlendGalleryItems {
+			break
+		}
 		b := &blocks[i]
 		if b.code != "OB" && b.code != "ME" && b.code != "GR" {
 			continue
@@ -303,6 +312,12 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 	}
 
 	// 3. Parse Mesh data-blocks (ME) indexed by oldPtr so multiple Objects can instance them.
+	type meJob struct {
+		blockIdx int
+		meshData map[uint64]*blendBlock
+		parsed   *parsedBlendMesh
+	}
+	var meJobs []meJob
 	meshCache := map[uint64]*parsedBlendMesh{}
 	for i := range blocks {
 		b := &blocks[i]
@@ -318,9 +333,40 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 		if len(meshData) == 0 {
 			meshData = byPtr
 		}
-		pm := parseBlendMeshBlock(b, meshData, dna, hdr, matIndexByPtr)
+		meJobs = append(meJobs, meJob{blockIdx: i, meshData: meshData})
+	}
+	workers := runtime.GOMAXPROCS(0)
+	if len(meJobs) >= 8 && workers > 1 {
+		if workers > len(meJobs) {
+			workers = len(meJobs)
+		}
+		var next atomic.Int64
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for range workers {
+			go func() {
+				defer wg.Done()
+				for {
+					idx := int(next.Add(1) - 1)
+					if idx >= len(meJobs) {
+						return
+					}
+					job := &meJobs[idx]
+					job.parsed = parseBlendMeshBlock(&blocks[job.blockIdx], job.meshData, dna, hdr, matIndexByPtr)
+				}
+			}()
+		}
+		wg.Wait()
+	} else {
+		for idx := range meJobs {
+			job := &meJobs[idx]
+			job.parsed = parseBlendMeshBlock(&blocks[job.blockIdx], job.meshData, dna, hdr, matIndexByPtr)
+		}
+	}
+	for idx := range meJobs {
+		pm := meJobs[idx].parsed
 		if pm != nil && len(pm.verts) > 0 && len(pm.indices) >= 3 {
-			meshCache[b.oldPtr] = pm
+			meshCache[blocks[meJobs[idx].blockIdx].oldPtr] = pm
 		}
 	}
 
@@ -382,7 +428,7 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 			Visible:       true,
 			MaterialIndex: matIdx,
 			Vertices:      verts,
-			Indices:       append([]uint32(nil), pm.indices...),
+			Indices:       pm.indices,
 			HasPolypaint:  pm.hasColor,
 		})
 	}
@@ -405,7 +451,7 @@ func ParseBlender(data []byte, filePath string) (*Scene, error) {
 				Visible:       true,
 				MaterialIndex: pm.matIndex,
 				Vertices:      verts,
-				Indices:       append([]uint32(nil), pm.indices...),
+				Indices:       pm.indices,
 				HasPolypaint:  pm.hasColor,
 			})
 		}
@@ -1021,6 +1067,7 @@ func parseBlendMeshBlock(b *blendBlock, byPtr map[uint64]*blendBlock, dna *sdnaC
 	if foPtr != 0 && len(loopVerts) > 0 {
 		if foBlock := byPtr[foPtr]; foBlock != nil {
 			offsets := readInt32AsUint32Array(foBlock.data, hdr.endian, totPoly+1)
+			indices = make([]uint32, 0, max(len(loopVerts), totPoly*3))
 			for p := 0; p+1 < len(offsets); p++ {
 				start, end := int(offsets[p]), int(offsets[p+1])
 				if end > len(loopVerts) || end-start < 3 {

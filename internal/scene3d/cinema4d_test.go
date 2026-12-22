@@ -193,3 +193,28 @@ func TestCinema4DCachedPolygonReplacesSourcePrimitive(t *testing.T) {
 		t.Fatalf("cached geometry: %+v, bounds %v - %v", scene.Stats, scene.BoundsMin, scene.BoundsMax)
 	}
 }
+
+func TestScanC4DTextureRefsASCIIAndUTF16(t *testing.T) {
+	var buf bytes.Buffer
+	buf.Write([]byte{0, 0, 0})
+	buf.WriteString("tex/body_albedo.png")
+	buf.WriteByte(0)
+	for _, r := range utf16.Encode([]rune("tex/coat_roughness.jpeg")) {
+		_ = binary.Write(&buf, binary.LittleEndian, r)
+	}
+	buf.Write([]byte{0, 0})
+	for _, r := range utf16.Encode([]rune("tex/studio_light.hdr")) {
+		_ = binary.Write(&buf, binary.BigEndian, r)
+	}
+	buf.Write([]byte{0, 0})
+
+	got := scanC4DTextureRefs(buf.Bytes(), nil)
+	want := []string{
+		"tex/body_albedo.png",
+		"tex/coat_roughness.jpeg",
+		"tex/studio_light.hdr",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("scanC4DTextureRefs = %v, want %v", got, want)
+	}
+}

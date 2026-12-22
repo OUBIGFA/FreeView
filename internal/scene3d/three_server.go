@@ -35,19 +35,21 @@ type registeredModel struct {
 // .bin, and .mtl files inside the model's directory) on the same custom-scheme
 // origin (freeview3d://app/...).
 type ThreeAssetStore struct {
-	mu       sync.RWMutex
-	nextID   atomic.Uint64
-	activeID uint64
-	models   map[uint64]registeredModel
-	threeDir string
+	mu           sync.RWMutex
+	nextID       atomic.Uint64
+	activeID     uint64
+	models       map[uint64]registeredModel
+	runtimeCache map[string][]byte
+	threeDir     string
 }
 
 // NewThreeAssetStore creates a store backed by runtimeDir (or ThreeDirectory()
 // when empty).
 func NewThreeAssetStore(runtimeDir string) *ThreeAssetStore {
 	return &ThreeAssetStore{
-		models:   make(map[uint64]registeredModel),
-		threeDir: runtimeDir,
+		models:       make(map[uint64]registeredModel),
+		runtimeCache: make(map[string][]byte),
+		threeDir:     runtimeDir,
 	}
 }
 
@@ -111,7 +113,7 @@ func (s *ThreeAssetStore) Serve(req *core.WebSchemeRequest) *core.WebSchemeRespo
 	case strings.HasPrefix(clean, "/three/"):
 		return s.serveThreeRuntime(strings.TrimPrefix(clean, "/three/"))
 	case strings.HasPrefix(clean, "/model/"):
-		return s.serveModelFile(strings.TrimPrefix(clean, "/model/"))
+		return s.serveModelFile(strings.TrimPrefix(clean, "/model/"), req.Method == "HEAD")
 	default:
 		return &core.WebSchemeResponse{Status: 404}
 	}
@@ -144,9 +146,23 @@ func (s *ThreeAssetStore) serveThreeRuntime(rel string) *core.WebSchemeResponse 
 	if !ok {
 		return &core.WebSchemeResponse{Status: 403}
 	}
-	data, err := os.ReadFile(target)
-	if err != nil {
-		return &core.WebSchemeResponse{Status: 404}
+	s.mu.RLock()
+	data, cached := s.runtimeCache[target]
+	s.mu.RUnlock()
+	if !cached {
+		var err error
+		data, err = os.ReadFile(target)
+		if err != nil {
+			return &core.WebSchemeResponse{Status: 404}
+		}
+		if len(data) <= 8<<20 {
+			s.mu.Lock()
+			if s.runtimeCache == nil {
+				s.runtimeCache = make(map[string][]byte)
+			}
+			s.runtimeCache[target] = data
+			s.mu.Unlock()
+		}
 	}
 	return &core.WebSchemeResponse{
 		Status: 200,
@@ -158,7 +174,7 @@ func (s *ThreeAssetStore) serveThreeRuntime(rel string) *core.WebSchemeResponse 
 	}
 }
 
-func (s *ThreeAssetStore) serveModelFile(rest string) *core.WebSchemeResponse {
+func (s *ThreeAssetStore) serveModelFile(rest string, headOnly bool) *core.WebSchemeResponse {
 	tokStr, rel, ok := strings.Cut(rest, "/")
 	if !ok || rel == "" {
 		return &core.WebSchemeResponse{Status: 404}
@@ -175,13 +191,18 @@ func (s *ThreeAssetStore) serveModelFile(rest string) *core.WebSchemeResponse {
 	}
 	if len(entry.archiveData) > 0 {
 		if rel == entry.fileName || strings.EqualFold(path.Base(rel), entry.fileName) {
+			body := entry.archiveData
+			if headOnly {
+				body = nil
+			}
 			return &core.WebSchemeResponse{
 				Status: 200,
 				Headers: map[string]string{
-					"Content-Type":  mimeForPath(entry.fileName),
-					"Cache-Control": "no-store",
+					"Content-Type":   mimeForPath(entry.fileName),
+					"Content-Length": strconv.Itoa(len(entry.archiveData)),
+					"Cache-Control":  "no-store",
 				},
-				Body: entry.archiveData,
+				Body: body,
 			}
 		}
 		return &core.WebSchemeResponse{Status: 404}
@@ -193,6 +214,20 @@ func (s *ThreeAssetStore) serveModelFile(rest string) *core.WebSchemeResponse {
 	if !ok {
 		return &core.WebSchemeResponse{Status: 403}
 	}
+	if headOnly {
+		fi, err := os.Stat(target)
+		if err != nil || !fi.Mode().IsRegular() {
+			return &core.WebSchemeResponse{Status: 404}
+		}
+		return &core.WebSchemeResponse{
+			Status: 200,
+			Headers: map[string]string{
+				"Content-Type":   mimeForPath(target),
+				"Content-Length": strconv.FormatInt(fi.Size(), 10),
+				"Cache-Control":  "no-store",
+			},
+		}
+	}
 	data, err := os.ReadFile(target)
 	if err != nil {
 		return &core.WebSchemeResponse{Status: 404}
@@ -200,8 +235,9 @@ func (s *ThreeAssetStore) serveModelFile(rest string) *core.WebSchemeResponse {
 	return &core.WebSchemeResponse{
 		Status: 200,
 		Headers: map[string]string{
-			"Content-Type":  mimeForPath(target),
-			"Cache-Control": "no-store",
+			"Content-Type":   mimeForPath(target),
+			"Content-Length": strconv.Itoa(len(data)),
+			"Cache-Control":  "no-store",
 		},
 		Body: data,
 	}

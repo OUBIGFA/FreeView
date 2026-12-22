@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gpu"
@@ -11,6 +12,12 @@ import (
 
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
 	"github.com/OUBIGFA/FreeView/internal/scene3d"
+)
+
+const (
+	inspectorPageSize   = 64
+	autoInspectMaxSets  = 32
+	orbitSettleInterval = 140 * time.Millisecond
 )
 
 // state3D holds interactive 3D viewport state owned by the viewer on the
@@ -23,6 +30,8 @@ type state3D struct {
 	inspectorOn  *core.Signal[bool]
 	barHeight    *core.Signal[core.Points]
 	hiddenGroups *core.Signal[map[string]bool]
+	groupLimit   *core.Signal[int]
+	refLimit     *core.Signal[int]
 	layerRev     *core.Signal[int]
 	camRev       *core.Signal[int]
 
@@ -32,6 +41,8 @@ type state3D struct {
 	lastPan      core.Point
 	panActive    bool
 	panShift     bool
+	interacting  bool
+	settleSeq    uint64
 	dirty        bool
 	gpuUnsupported *core.Signal[bool]
 
@@ -61,6 +72,8 @@ func (v *viewer) init3D(cx *core.Scope) {
 	s.inspectorOn = core.NewSignal(cx, false)
 	s.barHeight = core.NewSignal(cx, core.Points(46))
 	s.hiddenGroups = core.NewSignalFunc(cx, map[string]bool{}, never[map[string]bool])
+	s.groupLimit = core.NewSignal(cx, inspectorPageSize)
+	s.refLimit = core.NewSignal(cx, inspectorPageSize)
 	s.layerRev = core.NewSignal(cx, 0)
 	s.camRev = core.NewSignal(cx, 0)
 	s.gpuUnsupported = core.NewSignal(cx, false)
@@ -84,6 +97,11 @@ func (v *viewer) commit3D(sc *scene3d.Scene) {
 	s.renderer = nil
 	s.renderScene = nil
 	s.panActive = false
+	s.interacting = false
+	s.settleSeq++
+	v.viewportDrag = false
+	s.groupLimit.Set(inspectorPageSize)
+	s.refLimit.Set(inspectorPageSize)
 	if sc == nil {
 		v.leaveThree()
 		s.scene.Set(nil)
@@ -109,12 +127,45 @@ func (v *viewer) commit3D(sc *scene3d.Scene) {
 	s.mode.Set(mode)
 	s.shading.Set(sc.DefaultShading)
 	// Open the inspector automatically only when the file carries Sculpt Layers,
-	// multiple Texture Sets, or missing external tex/ references worth surfacing.
-	autoInspect := sc.Stats.LayerCount > 0 || sc.Stats.TextureSetCount > 1 || sc.Stats.MissingRefCount > 0
+	// manageable multi-part Texture Sets, or missing external tex/ references.
+	// Assemblies with hundreds/thousands of object groups keep the viewport clear.
+	hasCompactSets := sc.Stats.TextureSetCount > 1 && sc.Stats.TextureSetCount <= autoInspectMaxSets
+	autoInspect := sc.Stats.LayerCount > 0 || hasCompactSets || sc.Stats.MissingRefCount > 0
 	s.inspectorOn.Set(autoInspect && !v.compactPanels())
 	s.dirty = true
 	s.scene.Set(sc)
 	s.camRev.Update(func(n int) int { return n + 1 })
+}
+
+func (v *viewer) mark3DInteracting(scheduleSettle bool) {
+	s := &v.view3d
+	s.settleSeq++
+	s.interacting = true
+	s.dirty = true
+	if !scheduleSettle {
+		return
+	}
+	seq := s.settleSeq
+	v.cx.AfterFunc(orbitSettleInterval, func() {
+		if seq != s.settleSeq || !s.interacting {
+			return
+		}
+		s.interacting = false
+		if s.renderer != nil && s.renderer.HasInteractiveLOD() {
+			s.dirty = true
+		}
+	})
+}
+
+func (v *viewer) finish3DInteracting() {
+	s := &v.view3d
+	s.settleSeq++
+	if s.interacting {
+		s.interacting = false
+		if s.renderer != nil && s.renderer.HasInteractiveLOD() {
+			s.dirty = true
+		}
+	}
 }
 
 func (v *viewer) reset3DCamera() {
@@ -144,7 +195,7 @@ func (v *viewer) zoom3D(in bool) {
 	} else {
 		v.view3d.camera.Zoom(1.19)
 	}
-	v.view3d.dirty = true
+	v.mark3DInteracting(true)
 	v.view3d.camRev.Update(func(n int) int { return n + 1 })
 }
 
@@ -317,7 +368,7 @@ func (v *viewer) render3DGPUViewport(cx *core.Scope) core.Node {
 					return
 				}
 				s.dirty = false
-				renderer.Render(s.camera, s.shading.GetUntracked(), s.hiddenGroups.GetUntracked())
+				renderer.RenderWithQuality(s.camera, s.shading.GetUntracked(), s.hiddenGroups.GetUntracked(), s.interacting)
 			},
 		})
 
@@ -344,10 +395,12 @@ func (v *viewer) render3DGPUViewport(cx *core.Scope) core.Node {
 				case core.GestureBegan:
 					s.lastPan = e.Translation
 					s.panActive = true
+					v.beginViewportDrag()
 				case core.GestureChanged:
 					if !s.panActive {
 						return
 					}
+					v.extendViewportCopyGuard()
 					dx := float32(e.Translation.X - s.lastPan.X)
 					dy := float32(e.Translation.Y - s.lastPan.Y)
 					s.lastPan = e.Translation
@@ -356,9 +409,11 @@ func (v *viewer) render3DGPUViewport(cx *core.Scope) core.Node {
 					} else {
 						s.camera.Orbit(dx, dy)
 					}
-					s.dirty = true
+					v.mark3DInteracting(true)
 				case core.GestureEnded, core.GestureCancelled:
 					s.panActive = false
+					v.endViewportDrag()
+					v.finish3DInteracting()
 				}
 			},
 			OnWheel: func(e core.WheelEvent) {
@@ -370,6 +425,7 @@ func (v *viewer) render3DGPUViewport(cx *core.Scope) core.Node {
 			},
 			OnPress: func(e core.PressEvent) {
 				if e.Clicks == 2 {
+					v.extendViewportCopyGuard()
 					v.reset3DCamera()
 				}
 			},
@@ -709,7 +765,9 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 						// 2. Texture Sets / SubTool visibility switches
 						if len(sc.TextureSets) > 0 {
 							sections = append(sections, hairline(cx), ui.Text(locales.Panel3DTextureSets(cx), textBody, ui.Semibold, colors.Text))
-							for i, ts := range sc.TextureSets {
+							limit := min(len(sc.TextureSets), v.view3d.groupLimit.Get())
+							for i := range limit {
+								ts := sc.TextureSets[i]
 								groupName := ts
 								sections = append(sections, core.View{
 									Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignCenter, MinHeight: core.Pt(32)},
@@ -724,12 +782,26 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 									},
 								})
 							}
+							if rem := len(sc.TextureSets) - limit; rem > 0 {
+								sections = append(sections, ui.Button{
+									TestID:    "btn-3d-more-groups",
+									Text:      fmt.Sprintf("+ %d …", rem),
+									Variant:   ui.ButtonOutline,
+									Style:     core.Style{Height: core.Pt(30), CornerRadius: radiusControl},
+									TextStyle: core.Style{FontSize: textSmall},
+									OnPress: func() {
+										v.view3d.groupLimit.Update(func(n int) int { return n + inspectorPageSize })
+									},
+								})
+							}
 						}
 
 						// 3. Blender Scene Cameras
 						if len(sc.Cameras) > 0 {
 							sections = append(sections, hairline(cx), ui.Text(locales.Panel3DCameras(cx), textBody, ui.Semibold, colors.Text))
-							for i, camPreset := range sc.Cameras {
+							camLimit := min(len(sc.Cameras), inspectorPageSize)
+							for i := range camLimit {
+								camPreset := sc.Cameras[i]
 								preset := camPreset
 								sections = append(sections, ui.Button{
 									TestID:    fmt.Sprintf("camera-3d-%d", i),
@@ -739,6 +811,7 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 									TextStyle: core.Style{FontSize: textSmall},
 									OnPress: func() {
 										v.view3d.camera.ApplyPreset(preset)
+										v.finish3DInteracting()
 										v.view3d.dirty = true
 									},
 								})
@@ -748,7 +821,9 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 						// 4. External Texture / Library Reference Audit (C4D tex/ & Blender)
 						if len(sc.ExternalRefs) > 0 {
 							sections = append(sections, hairline(cx), ui.Text(locales.Panel3DExternalRefs(cx), textBody, ui.Semibold, colors.Text))
-							for _, ref := range sc.ExternalRefs {
+							refLim := min(len(sc.ExternalRefs), v.view3d.refLimit.Get())
+							for i := range refLim {
+								ref := sc.ExternalRefs[i]
 								status := locales.Panel3DRefMissing(cx)
 								if ref.Packed {
 									status = locales.Panel3DRefPacked(cx)
@@ -760,6 +835,18 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 									Children: []core.Node{
 										core.Text{Content: strings.TrimSpace(ref.Path), MaxLines: 1, Style: core.Style{Color: core.RGB(overlayTextColor), FontSize: textSmall, FlexShrink: core.Shrink(1)}},
 										core.Text{Content: status, Style: core.Style{Color: core.RGB(overlayMutedColor), FontSize: textSmall, FlexShrink: core.NoShrink}},
+									},
+								})
+							}
+							if rem := len(sc.ExternalRefs) - refLim; rem > 0 {
+								sections = append(sections, ui.Button{
+									TestID:    "btn-3d-more-refs",
+									Text:      fmt.Sprintf("+ %d …", rem),
+									Variant:   ui.ButtonOutline,
+									Style:     core.Style{Height: core.Pt(30), CornerRadius: radiusControl},
+									TextStyle: core.Style{FontSize: textSmall},
+									OnPress: func() {
+										v.view3d.refLimit.Update(func(n int) int { return n + inspectorPageSize })
 									},
 								})
 							}

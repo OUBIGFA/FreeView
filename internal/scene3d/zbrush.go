@@ -353,25 +353,88 @@ func extractZBrushMatCap(data []byte, blocks []zbrushBlock, thumb *image.RGBA, i
 }
 
 func probeZlibStreams(data []byte, limit int) [][]byte {
+	const maxZlibAttempts = 2048
 	var out [][]byte
-	for pos := 0; pos+8 < len(data) && len(out) < limit; pos++ {
-		if data[pos] != 0x78 {
-			continue
+	var br bytes.Reader
+	var zr io.ReadCloser
+	var probe [256]byte
+	attempts := 0
+	for pos := 0; pos+8 < len(data) && len(out) < limit && attempts < maxZlibAttempts; {
+		idx := bytes.IndexByte(data[pos:len(data)-8], 0x78)
+		if idx < 0 {
+			break
 		}
+		pos += idx
 		b1 := data[pos+1]
 		if b1 != 0x9c && b1 != 0xda && b1 != 0x01 && b1 != 0x5e {
+			pos++
 			continue
 		}
-		zr, err := zlib.NewReader(bytes.NewReader(data[pos:]))
+		// Reject impossible RFC 1951 deflate block headers before invoking inflate.
+		btype := (data[pos+2] >> 1) & 0x03
+		if btype == 3 {
+			pos++
+			continue
+		}
+		if btype == 0 {
+			storedLen := binary.LittleEndian.Uint16(data[pos+3 : pos+5])
+			storedNLen := binary.LittleEndian.Uint16(data[pos+5 : pos+7])
+			if storedLen != ^storedNLen {
+				pos++
+				continue
+			}
+		}
+		attempts++
+		br.Reset(data[pos:])
+		var err error
+		if zr == nil {
+			zr, err = zlib.NewReader(&br)
+		} else {
+			err = zr.(zlib.Resetter).Reset(&br, nil)
+		}
 		if err != nil {
+			pos++
 			continue
 		}
-		dec, err := io.ReadAll(io.LimitReader(zr, 32<<20))
-		_ = zr.Close()
-		if err == nil && len(dec) >= 64 {
-			out = append(out, dec)
-			pos += 16
+		n := 0
+		for n < len(probe) {
+			m, rerr := zr.Read(probe[n:])
+			n += m
+			if rerr != nil {
+				err = rerr
+				break
+			}
 		}
+		if err != nil && err != io.EOF {
+			pos++
+			continue
+		}
+		if err == io.EOF {
+			if n >= 64 {
+				dec := make([]byte, n)
+				copy(dec, probe[:n])
+				out = append(out, dec)
+				consumed := int(br.Size() - int64(br.Len()))
+				pos += max(consumed, 16)
+				continue
+			}
+			pos++
+			continue
+		}
+		rest, err := io.ReadAll(io.LimitReader(zr, (32<<20)-int64(n)))
+		if err == nil {
+			dec := make([]byte, n+len(rest))
+			copy(dec, probe[:n])
+			copy(dec[n:], rest)
+			out = append(out, dec)
+			consumed := int(br.Size() - int64(br.Len()))
+			pos += max(consumed, 16)
+			continue
+		}
+		pos++
+	}
+	if zr != nil {
+		_ = zr.Close()
 	}
 	return out
 }

@@ -6,10 +6,25 @@ import (
 	"image/color"
 	"math"
 	"sync"
+	"unsafe"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
+
+const (
+	// maxBatchVertices caps a single merged GPU vertex buffer (~224 MiB) so
+	// large scenes never exceed D3D11 single-resource limits or uint32 indices.
+	maxBatchVertices = 3_500_000
+	// interactiveTriangleBudget caps triangles drawn during active camera drag
+	// or zoom across all native 3D formats; full geometry renders on settle.
+	interactiveTriangleBudget = 600_000
+)
+
+var hostLittleEndian = func() bool {
+	var probe uint16 = 1
+	return *(*byte)(unsafe.Pointer(&probe)) == 1
+}()
 
 // Studio 3D WGSL shader supporting:
 // - Cook-Torrance PBR with studio 3-point + hemisphere IBL lighting
@@ -263,25 +278,35 @@ type Renderer struct {
 	defaultORM   *gpu.Texture
 	defaultHE    *gpu.Texture
 	matCapTex    *gpu.Texture
-	meshes       []gpuMesh
+	batches      []gpuBatch
 	uniformBuf   *gpu.Buffer
 	scene        *Scene
 }
 
-type gpuMesh struct {
-	meshIndex int
-	vbuf      *gpu.Buffer
-	ibuf      *gpu.Buffer
-	wibuf     *gpu.Buffer // wireframe line-list indices (built lazily or alongside)
-	idxCount  uint32
-	wireCount uint32
-	baseColor [4]float32
-	metallic  float32
-	roughness float32
-	emissive  [3]float32
-	hasPaint  bool
-	bindGroup *gpu.BindGroup
-	ubuf      *gpu.Buffer
+type batchPart struct {
+	meshIndex  int
+	group      string
+	firstIndex uint32
+	indexCount uint32
+	lodFirst   uint32
+	lodCount   uint32
+}
+
+type gpuBatch struct {
+	deformableMesh int // >= 0 when dedicated to one Sculpt-Layer mesh
+	vbuf           *gpu.Buffer
+	ibuf           *gpu.Buffer
+	lodIbuf        *gpu.Buffer // optional decimated index buffer for smooth orbit/zoom
+	ubuf           *gpu.Buffer
+	bindGroup      *gpu.BindGroup
+	parts          []batchPart
+	totalIndices   uint32
+	totalLod       uint32
+	baseColor      [4]float32
+	metallic       float32
+	roughness      float32
+	emissive       [3]float32
+	hasPaint       bool
 	gpuTextures
 }
 
@@ -403,13 +428,171 @@ func NewRenderer(cx *core.Scope, dev *gpu.Device, scene *Scene) (*Renderer, erro
 
 func (r *Renderer) uploadScene(scene *Scene) error {
 	textures := make(map[*TextureTile]gpuTextures)
+
+	totalSceneTris := 0
 	for i := range scene.Meshes {
 		m := &scene.Meshes[i]
 		if len(m.Vertices) == 0 || len(m.Indices) < 3 {
 			continue
 		}
-		vbBytes := packVertices(m.Vertices)
-		ibBytes := packUint32s(m.Indices)
+		totalSceneTris += len(m.Indices) / 3
+	}
+	buildLOD := totalSceneTris > interactiveTriangleBudget
+	lodRatio := 1.0
+	if buildLOD {
+		lodRatio = float64(interactiveTriangleBudget) / float64(totalSceneTris)
+	}
+
+	type batchKey struct {
+		matIdx   int
+		udim     int
+		hasPaint bool
+	}
+	type batchGroup struct {
+		key           batchKey
+		meshIndices   []int
+		deformableIdx int // >= 0 for a single deformable mesh
+	}
+	groupIndex := make(map[batchKey]int)
+	var groups []batchGroup
+	for i := range scene.Meshes {
+		m := &scene.Meshes[i]
+		if len(m.Vertices) == 0 || len(m.Indices) < 3 {
+			continue
+		}
+		key := batchKey{matIdx: m.MaterialIndex, udim: m.UDIM, hasPaint: m.HasPolypaint}
+		if len(m.Layers) > 0 {
+			groups = append(groups, batchGroup{key: key, meshIndices: []int{i}, deformableIdx: i})
+			continue
+		}
+		if gi, ok := groupIndex[key]; ok {
+			groups[gi].meshIndices = append(groups[gi].meshIndices, i)
+		} else {
+			groupIndex[key] = len(groups)
+			groups = append(groups, batchGroup{key: key, meshIndices: []int{i}, deformableIdx: -1})
+		}
+	}
+
+	resolveMaterial := func(key batchKey) (baseColor [4]float32, metallic, roughness float32, emissive [3]float32, gpuTex gpuTextures) {
+		baseColor = [4]float32{0.76, 0.76, 0.76, 1}
+		metallic = 0.05
+		roughness = 0.48
+		gpuTex = gpuTextures{
+			texBase: r.defaultWhite,
+			texNorm: r.defaultNorm,
+			texORM:  r.defaultORM,
+			texHE:   r.defaultHE,
+		}
+		if key.matIdx < 0 || key.matIdx >= len(scene.Materials) {
+			return
+		}
+		mat := scene.Materials[key.matIdx]
+		if mat.BaseColor[3] > 0 {
+			baseColor = mat.BaseColor
+		}
+		metallic = mat.Metallic
+		roughness = mat.Roughness
+		emissive = mat.Emissive
+		tile := pickTile(mat.Tiles, key.udim)
+		if uploaded, ok := textures[tile]; ok {
+			gpuTex = uploaded
+			return
+		}
+		if tile == nil {
+			return
+		}
+		if tile.BaseColor != nil {
+			if tex, err := uploadImageTex(r.scope, r.dev, tile.BaseColor); err == nil {
+				gpuTex.texBase, gpuTex.hasBase = tex, true
+			}
+		}
+		if tile.Normal != nil {
+			if tex, err := uploadImageTex(r.scope, r.dev, tile.Normal); err == nil {
+				gpuTex.texNorm, gpuTex.hasNorm = tex, true
+			}
+		}
+		if tile.AO != nil || tile.Roughness != nil || tile.Metallic != nil {
+			orm := packORMImage(tile.AO, tile.Roughness, tile.Metallic)
+			if tex, err := uploadImageTex(r.scope, r.dev, orm); err == nil {
+				gpuTex.texORM = tex
+				gpuTex.hasAO = tile.AO != nil
+				gpuTex.hasRough = tile.Roughness != nil
+				gpuTex.hasMetal = tile.Metallic != nil
+			}
+		}
+		if tile.Height != nil || tile.Emissive != nil {
+			he := packHeightEmissiveImage(tile.Emissive, tile.Height)
+			if tex, err := uploadImageTex(r.scope, r.dev, he); err == nil {
+				gpuTex.texHE = tex
+				gpuTex.hasHeight = tile.Height != nil
+				gpuTex.hasEmiss = tile.Emissive != nil
+			}
+		}
+		textures[tile] = gpuTex
+		return
+	}
+
+	uploadChunk := func(key batchKey, deformableIdx int, indices []int) error {
+		totalVerts := 0
+		totalIdx := 0
+		for _, mi := range indices {
+			m := &scene.Meshes[mi]
+			totalVerts += len(m.Vertices)
+			totalIdx += (len(m.Indices) / 3) * 3
+		}
+		if totalVerts == 0 || totalIdx < 3 {
+			return nil
+		}
+
+		var vbBytes []byte
+		var ibBytes []byte
+		var batchIndices []uint32
+		parts := make([]batchPart, 0, len(indices))
+
+		if len(indices) == 1 {
+			m := &scene.Meshes[indices[0]]
+			usableIdx := (len(m.Indices) / 3) * 3
+			vbBytes = verticesAsBytes(m.Vertices)
+			batchIndices = m.Indices[:usableIdx]
+			ibBytes = uint32sAsBytes(batchIndices)
+			parts = append(parts, batchPart{
+				meshIndex:  indices[0],
+				group:      m.Group,
+				firstIndex: 0,
+				indexCount: uint32(usableIdx),
+			})
+		} else {
+			mergedVerts := make([]Vertex, totalVerts)
+			batchIndices = make([]uint32, totalIdx)
+			vOff := 0
+			iOff := 0
+			for _, mi := range indices {
+				m := &scene.Meshes[mi]
+				usableIdx := (len(m.Indices) / 3) * 3
+				if usableIdx < 3 {
+					continue
+				}
+				copy(mergedVerts[vOff:], m.Vertices)
+				baseV := uint32(vOff)
+				dst := batchIndices[iOff : iOff+usableIdx]
+				src := m.Indices[:usableIdx]
+				for k, idx := range src {
+					dst[k] = idx + baseV
+				}
+				parts = append(parts, batchPart{
+					meshIndex:  mi,
+					group:      m.Group,
+					firstIndex: uint32(iOff),
+					indexCount: uint32(usableIdx),
+				})
+				vOff += len(m.Vertices)
+				iOff += usableIdx
+			}
+			vbBytes = verticesAsBytes(mergedVerts[:vOff])
+			batchIndices = batchIndices[:iOff]
+			ibBytes = uint32sAsBytes(batchIndices)
+		}
+
 		vbuf, err := r.dev.CreateBuffer(r.scope, gpu.BufferDesc{
 			Label: "mesh-vb",
 			Size:  uint64(len(vbBytes)),
@@ -428,6 +611,26 @@ func (r *Renderer) uploadScene(scene *Scene) error {
 		if err != nil {
 			return err
 		}
+
+		var lodIbuf *gpu.Buffer
+		var totalLod uint32
+		if buildLOD {
+			lodIndices := buildBatchLODIndices(batchIndices, parts, lodRatio)
+			if len(lodIndices) >= 3 && len(lodIndices) < len(batchIndices) {
+				lodBytes := uint32sAsBytes(lodIndices)
+				lodIbuf, err = r.dev.CreateBuffer(r.scope, gpu.BufferDesc{
+					Label: "mesh-lod-ib",
+					Size:  uint64(len(lodBytes)),
+					Usage: gpu.UsageIndex | gpu.UsageCopyDst,
+					Data:  lodBytes,
+				})
+				if err != nil {
+					return err
+				}
+				totalLod = uint32(len(lodIndices))
+			}
+		}
+
 		ubuf, err := r.dev.CreateBuffer(r.scope, gpu.BufferDesc{
 			Label: "mesh-ub",
 			Size:  256,
@@ -437,81 +640,115 @@ func (r *Renderer) uploadScene(scene *Scene) error {
 			return err
 		}
 
-		gm := gpuMesh{
-			meshIndex: i,
-			vbuf:      vbuf,
-			ibuf:      ibuf,
-			ubuf:      ubuf,
-			idxCount:  uint32(len(m.Indices)),
-			baseColor: [4]float32{0.76, 0.76, 0.76, 1},
-			metallic:  0.05,
-			roughness: 0.48,
-			hasPaint:  m.HasPolypaint,
-			gpuTextures: gpuTextures{
-				texBase: r.defaultWhite,
-				texNorm: r.defaultNorm,
-				texORM:  r.defaultORM,
-				texHE:   r.defaultHE,
-			},
-		}
-		if m.MaterialIndex >= 0 && m.MaterialIndex < len(scene.Materials) {
-			mat := scene.Materials[m.MaterialIndex]
-			if mat.BaseColor[3] > 0 {
-				gm.baseColor = mat.BaseColor
-			}
-			gm.metallic = mat.Metallic
-			gm.roughness = mat.Roughness
-			gm.emissive = mat.Emissive
-			tile := pickTile(mat.Tiles, m.UDIM)
-			if uploaded, ok := textures[tile]; ok {
-				gm.gpuTextures = uploaded
-			} else if tile != nil {
-				if tile.BaseColor != nil {
-					if tex, err := uploadImageTex(r.scope, r.dev, tile.BaseColor); err == nil {
-						gm.texBase, gm.hasBase = tex, true
-					}
-				}
-				if tile.Normal != nil {
-					if tex, err := uploadImageTex(r.scope, r.dev, tile.Normal); err == nil {
-						gm.texNorm, gm.hasNorm = tex, true
-					}
-				}
-				if tile.AO != nil || tile.Roughness != nil || tile.Metallic != nil {
-					orm := packORMImage(tile.AO, tile.Roughness, tile.Metallic)
-					if tex, err := uploadImageTex(r.scope, r.dev, orm); err == nil {
-						gm.texORM = tex
-						gm.hasAO = tile.AO != nil
-						gm.hasRough = tile.Roughness != nil
-						gm.hasMetal = tile.Metallic != nil
-					}
-				}
-				if tile.Height != nil || tile.Emissive != nil {
-					he := packHeightEmissiveImage(tile.Emissive, tile.Height)
-					if tex, err := uploadImageTex(r.scope, r.dev, he); err == nil {
-						gm.texHE = tex
-						gm.hasHeight = tile.Height != nil
-						gm.hasEmiss = tile.Emissive != nil
-					}
-				}
-				textures[tile] = gm.gpuTextures
-			}
+		baseColor, metallic, roughness, emissive, gpuTex := resolveMaterial(key)
+		batch := gpuBatch{
+			deformableMesh: deformableIdx,
+			vbuf:           vbuf,
+			ibuf:           ibuf,
+			lodIbuf:        lodIbuf,
+			ubuf:           ubuf,
+			parts:          parts,
+			totalIndices:   uint32(len(batchIndices)),
+			totalLod:       totalLod,
+			baseColor:      baseColor,
+			metallic:       metallic,
+			roughness:      roughness,
+			emissive:       emissive,
+			hasPaint:       key.hasPaint,
+			gpuTextures:    gpuTex,
 		}
 		bg, err := r.dev.CreateBindGroup(r.scope, r.layout, []gpu.BindGroupEntry{
-			{Binding: 0, Buffer: gm.ubuf, Size: 256},
+			{Binding: 0, Buffer: batch.ubuf, Size: 256},
 			{Binding: 1, Sampler: r.sampler},
-			{Binding: 2, Texture: gm.texBase},
-			{Binding: 3, Texture: gm.texNorm},
-			{Binding: 4, Texture: gm.texORM},
+			{Binding: 2, Texture: batch.texBase},
+			{Binding: 3, Texture: batch.texNorm},
+			{Binding: 4, Texture: batch.texORM},
 			{Binding: 5, Texture: r.matCapTex},
-			{Binding: 6, Texture: gm.texHE},
+			{Binding: 6, Texture: batch.texHE},
 		})
 		if err != nil {
 			return err
 		}
-		gm.bindGroup = bg
-		r.meshes = append(r.meshes, gm)
+		batch.bindGroup = bg
+		r.batches = append(r.batches, batch)
+		return nil
+	}
+
+	for _, grp := range groups {
+		if grp.deformableIdx >= 0 {
+			if err := uploadChunk(grp.key, grp.deformableIdx, grp.meshIndices); err != nil {
+				return err
+			}
+			continue
+		}
+		chunkStart := 0
+		chunkVerts := 0
+		for idx, mi := range grp.meshIndices {
+			vc := len(scene.Meshes[mi].Vertices)
+			if idx > chunkStart && chunkVerts+vc > maxBatchVertices {
+				if err := uploadChunk(grp.key, -1, grp.meshIndices[chunkStart:idx]); err != nil {
+					return err
+				}
+				chunkStart = idx
+				chunkVerts = 0
+			}
+			chunkVerts += vc
+		}
+		if chunkStart < len(grp.meshIndices) {
+			if err := uploadChunk(grp.key, -1, grp.meshIndices[chunkStart:]); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+// buildBatchLODIndices builds a proportional, uniformly-sampled triangle index
+// buffer for interactive camera orbit/zoom without duplicating vertex buffers.
+func buildBatchLODIndices(src []uint32, parts []batchPart, ratio float64) []uint32 {
+	est := int(float64(len(src))*ratio) + len(parts)*3
+	if est < 3 {
+		est = 3
+	}
+	out := make([]uint32, 0, min(est, len(src)))
+	for pi := range parts {
+		part := &parts[pi]
+		tris := int(part.indexCount / 3)
+		if tris <= 0 {
+			continue
+		}
+		target := max(1, int(math.Round(float64(tris)*ratio)))
+		if target > tris {
+			target = tris
+		}
+		part.lodFirst = uint32(len(out))
+		part.lodCount = uint32(target * 3)
+		base := int(part.firstIndex)
+		if target == tris {
+			out = append(out, src[base:base+tris*3]...)
+			continue
+		}
+		for k := range target {
+			tri := (k * tris) / target
+			off := base + tri*3
+			out = append(out, src[off], src[off+1], src[off+2])
+		}
+	}
+	return out
+}
+
+// HasInteractiveLOD reports whether this renderer built decimated LOD index
+// buffers for smooth interactive camera movement.
+func (r *Renderer) HasInteractiveLOD() bool {
+	if r == nil {
+		return false
+	}
+	for i := range r.batches {
+		if r.batches[i].lodIbuf != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // UpdateMeshVertices re-uploads deformed vertex positions/normals (e.g. after a
@@ -520,10 +757,10 @@ func (r *Renderer) UpdateMeshVertices(meshIdx int) {
 	if r == nil || r.scene == nil {
 		return
 	}
-	for i := range r.meshes {
-		if r.meshes[i].meshIndex == meshIdx {
-			data := packVertices(r.scene.Meshes[meshIdx].Vertices)
-			r.dev.WriteBuffer(r.meshes[i].vbuf, 0, data)
+	for i := range r.batches {
+		if r.batches[i].deformableMesh == meshIdx {
+			data := verticesAsBytes(r.scene.Meshes[meshIdx].Vertices)
+			r.dev.WriteBuffer(r.batches[i].vbuf, 0, data)
 		}
 	}
 }
@@ -531,6 +768,13 @@ func (r *Renderer) UpdateMeshVertices(meshIdx int) {
 // Render submits one 3D frame onto the device's swapchain using camera, shading
 // mode, and optional texture-set visibility filter.
 func (r *Renderer) Render(cam OrbitCamera, shading ShadingMode, hiddenGroups map[string]bool) {
+	r.RenderWithQuality(cam, shading, hiddenGroups, false)
+}
+
+// RenderWithQuality renders a frame; when interactive is true and the scene
+// exceeded interactiveTriangleBudget, decimated LOD index buffers are drawn to
+// keep orbit/zoom responsive before snapping back to full resolution on settle.
+func (r *Renderer) RenderWithQuality(cam OrbitCamera, shading ShadingMode, hiddenGroups map[string]bool, interactive bool) {
 	if r == nil || r.dev == nil {
 		return
 	}
@@ -541,15 +785,12 @@ func (r *Renderer) Render(cam OrbitCamera, shading ShadingMode, hiddenGroups map
 	view, _, vp := cam.Matrices(float32(w) / float32(h))
 	eye := cam.Eye()
 
-	// Write per-mesh uniforms before opening the render pass.
-	for i := range r.meshes {
-		gm := &r.meshes[i]
-		m := &r.scene.Meshes[gm.meshIndex]
-		if !m.Visible || (m.Group != "" && hiddenGroups[m.Group]) {
-			continue
-		}
-		ub := packUniforms(vp, view, eye, gm, shading)
-		r.dev.WriteBuffer(gm.ubuf, 0, ub)
+	// Write per-batch uniforms into a zero-allocation stack buffer before the pass.
+	var ub [256]byte
+	for i := range r.batches {
+		batch := &r.batches[i]
+		writeUniforms(&ub, vp, view, eye, batch, shading)
+		r.dev.WriteBuffer(batch.ubuf, 0, ub[:])
 	}
 
 	enc := r.dev.BeginEncoder()
@@ -567,24 +808,95 @@ func (r *Renderer) Render(cam OrbitCamera, shading ShadingMode, hiddenGroups map
 		},
 	})
 	pass.SetPipeline(r.pipe)
-	for i := range r.meshes {
-		gm := &r.meshes[i]
-		m := &r.scene.Meshes[gm.meshIndex]
-		if !m.Visible || (m.Group != "" && hiddenGroups[m.Group]) {
+	hasHidden := len(hiddenGroups) > 0
+	for i := range r.batches {
+		batch := &r.batches[i]
+		useLOD := interactive && batch.lodIbuf != nil
+		ibuf := batch.ibuf
+		totalCount := batch.totalIndices
+		if useLOD {
+			ibuf = batch.lodIbuf
+			totalCount = batch.totalLod
+		}
+		if totalCount < 3 {
 			continue
 		}
-		pass.SetBindGroup(0, gm.bindGroup)
-		pass.SetVertexBuffer(0, gm.vbuf, 0)
-		pass.SetIndexBuffer(gm.ibuf, gpu.IndexUint32, 0)
-		pass.DrawIndexed(gm.idxCount, 0, 0)
+		if !hasHidden && r.allPartsVisible(batch) {
+			pass.SetBindGroup(0, batch.bindGroup)
+			pass.SetVertexBuffer(0, batch.vbuf, 0)
+			pass.SetIndexBuffer(ibuf, gpu.IndexUint32, 0)
+			pass.DrawIndexed(totalCount, 0, 0)
+			continue
+		}
+		bound := false
+		var runStart, runCount uint32
+		flush := func() {
+			if runCount == 0 {
+				return
+			}
+			if !bound {
+				pass.SetBindGroup(0, batch.bindGroup)
+				pass.SetVertexBuffer(0, batch.vbuf, 0)
+				pass.SetIndexBuffer(ibuf, gpu.IndexUint32, 0)
+				bound = true
+			}
+			pass.DrawIndexed(runCount, runStart, 0)
+			runCount = 0
+		}
+		for pi := range batch.parts {
+			part := &batch.parts[pi]
+			m := &r.scene.Meshes[part.meshIndex]
+			if !m.Visible || (part.group != "" && hiddenGroups[part.group]) {
+				flush()
+				continue
+			}
+			first, count := part.firstIndex, part.indexCount
+			if useLOD {
+				first, count = part.lodFirst, part.lodCount
+			}
+			if count == 0 {
+				continue
+			}
+			if runCount == 0 {
+				runStart = first
+				runCount = count
+			} else if runStart+runCount == first {
+				runCount += count
+			} else {
+				flush()
+				runStart = first
+				runCount = count
+			}
+		}
+		flush()
 	}
 	pass.End()
 	r.dev.Submit(enc.Finish())
 }
 
+func (r *Renderer) allPartsVisible(batch *gpuBatch) bool {
+	for pi := range batch.parts {
+		if !r.scene.Meshes[batch.parts[pi].meshIndex].Visible {
+			return false
+		}
+	}
+	return true
+}
+
 // RenderOffscreen renders a Scene into an RGBA image via nsgo/gpu's software
 // renderer (used for thumbnails, material sphere gallery cards, and tests).
 func RenderOffscreen(scene *Scene, width, height int, shading ShadingMode) (*image.RGBA, error) {
+	var cam OrbitCamera
+	if scene != nil {
+		cam.FrameBounds(scene.BoundsMin, scene.BoundsMax)
+	}
+	return RenderSceneOffscreen(scene, width, height, cam, shading, nil)
+}
+
+// RenderSceneOffscreen renders a Scene from an explicit camera, shading mode,
+// and optional group visibility map into an RGBA image via nsgo/gpu's software
+// renderer.
+func RenderSceneOffscreen(scene *Scene, width, height int, cam OrbitCamera, shading ShadingMode, hiddenGroups map[string]bool) (*image.RGBA, error) {
 	if width <= 0 {
 		width = 256
 	}
@@ -597,9 +909,7 @@ func RenderOffscreen(scene *Scene, width, height int, shading ShadingMode) (*ima
 	if err != nil {
 		return nil, err
 	}
-	var cam OrbitCamera
-	cam.FrameBounds(scene.BoundsMin, scene.BoundsMax)
-	r.Render(cam, shading, nil)
+	r.RenderWithQuality(cam, shading, hiddenGroups, true)
 	if err := sw.LastError(); err != nil {
 		return nil, err
 	}
@@ -805,6 +1115,26 @@ func packHeightEmissiveImage(emissive, height *image.RGBA) *image.RGBA {
 	return out
 }
 
+func verticesAsBytes(verts []Vertex) []byte {
+	if len(verts) == 0 {
+		return nil
+	}
+	if hostLittleEndian && unsafe.Sizeof(Vertex{}) == 64 {
+		return unsafe.Slice((*byte)(unsafe.Pointer(&verts[0])), len(verts)*64)
+	}
+	return packVertices(verts)
+}
+
+func uint32sAsBytes(vals []uint32) []byte {
+	if len(vals) == 0 {
+		return nil
+	}
+	if hostLittleEndian && unsafe.Sizeof(uint32(0)) == 4 {
+		return unsafe.Slice((*byte)(unsafe.Pointer(&vals[0])), len(vals)*4)
+	}
+	return packUint32s(vals)
+}
+
 func packVertices(verts []Vertex) []byte {
 	out := make([]byte, len(verts)*64)
 	for i, v := range verts {
@@ -837,8 +1167,7 @@ func packUint32s(vals []uint32) []byte {
 	return out
 }
 
-func packUniforms(vp, view [16]float32, eye [3]float32, gm *gpuMesh, shading ShadingMode) []byte {
-	out := make([]byte, 256)
+func writeUniforms(out *[256]byte, vp, view [16]float32, eye [3]float32, gm *gpuBatch, shading ShadingMode) {
 	off := 0
 	for _, f := range vp {
 		putF32(out[off:], f)
@@ -882,7 +1211,6 @@ func packUniforms(vp, view [16]float32, eye [3]float32, gm *gpuMesh, shading Sha
 	putF32(out[off+4:], gm.emissive[1])
 	putF32(out[off+8:], gm.emissive[2])
 	putF32(out[off+12:], 1.0)
-	return out
 }
 
 func putF32(dst []byte, v float32) {

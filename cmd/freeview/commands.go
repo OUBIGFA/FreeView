@@ -32,6 +32,9 @@ func (v *viewer) keyBindings() core.Node {
 					continue
 				}
 				cx.OnKeyWith(key, core.KeyOptions{Repeat: repeating[action]}, func() {
+					if v.suppressShortcutCopy(key, action) {
+						return
+					}
 					v.run(action, nil)
 					if key == "tab" && action == settings.Info {
 						v.enterDock()

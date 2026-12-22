@@ -42,6 +42,10 @@ const (
 	// hoverHide delays hiding the top title pill briefly so crossing the
 	// drag strip edge does not make it flicker.
 	hoverHide = 300 * time.Millisecond
+	// dragCopyGuardWindow suppresses synthetic Ctrl+C probes injected by
+	// desktop selection helpers (WinOne.Selection, Pot, Quicker, DeepL, etc.)
+	// right after non-text mouse drags or double-clicks in the viewport.
+	dragCopyGuardWindow = 650 * time.Millisecond
 )
 
 // cacheBytes bounds the bytes the read-ahead cache holds: an eighth of
@@ -137,6 +141,8 @@ type viewer struct {
 	panStart      core.Point
 	movingWin     bool // the current drag moves the window, not the image
 	panning       bool // the current drag moves the image
+	viewportDrag  bool // active client-space pan/orbit drag inside 2D or 3D viewport
+	copyGuardEnd  time.Time
 	touchpad      core.Points
 	loadSeq       uint64
 	openSeq       uint64
@@ -657,6 +663,7 @@ func (v *viewer) pan(e core.PanEvent) {
 			return
 		}
 		v.panning = v.pannable()
+		v.beginViewportDrag()
 		v.updateHand()
 		v.panStart = v.clampOffset(v.offset.Get(), v.currentScale())
 		fallthrough
@@ -664,12 +671,40 @@ func (v *viewer) pan(e core.PanEvent) {
 		if v.movingWin {
 			return
 		}
+		v.extendViewportCopyGuard()
 		next := core.Point{X: v.panStart.X + e.Translation.X, Y: v.panStart.Y + e.Translation.Y}
 		v.offset.Set(v.clampOffset(next, v.currentScale()))
 	case core.GestureEnded, core.GestureCancelled:
+		if !v.movingWin {
+			v.endViewportDrag()
+		}
 		v.panning = false
 		v.updateHand()
 	}
+}
+
+func (v *viewer) beginViewportDrag() {
+	v.viewportDrag = true
+	v.copyGuardEnd = v.cx.Now().Add(dragCopyGuardWindow)
+}
+
+func (v *viewer) extendViewportCopyGuard() {
+	v.copyGuardEnd = v.cx.Now().Add(dragCopyGuardWindow)
+}
+
+func (v *viewer) endViewportDrag() {
+	v.viewportDrag = false
+	v.copyGuardEnd = v.cx.Now().Add(dragCopyGuardWindow)
+}
+
+// suppressShortcutCopy reports whether a keyboard-triggered copy shortcut
+// arrived during or immediately after a client-space mouse drag/double-click,
+// matching synthetic Ctrl+C probes sent by desktop selection utilities.
+func (v *viewer) suppressShortcutCopy(shortcut string, action settings.Action) bool {
+	if action != settings.CopyImage && shortcut != "ctrl+c" {
+		return false
+	}
+	return v.viewportDrag || v.panning || v.view3d.panActive || v.cx.Now().Before(v.copyGuardEnd)
 }
 
 // pannable reports whether the image overflows the viewport, so a drag
@@ -721,6 +756,7 @@ func (v *viewer) press(e core.PressEvent) {
 		}
 	}
 	if e.Clicks == 2 {
+		v.extendViewportCopyGuard()
 		v.gesture(settings.LeftDoubleClick, &e.Position)
 	}
 }

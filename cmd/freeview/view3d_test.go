@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -17,7 +19,9 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
+	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
 	"github.com/OUBIGFA/FreeView/internal/scene3d"
+	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
 func makeTestPNG(t *testing.T, w, h int, c color.RGBA) []byte {
@@ -454,5 +458,157 @@ func TestViewerThreeOpensMainstreamFormatsAndDisplayModes(t *testing.T) {
 	app.Settle()
 	if !v.menuOpen.Get() {
 		t.Fatal("expected contextMenu bridge message to open viewer context menu")
+	}
+}
+
+func TestRotating3DSuppressesSyntheticCtrlCWhileExplicitCopyCapturesView(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+
+	prevAvail := threeRuntimeAvailable
+	threeRuntimeAvailable = func() bool { return true }
+	t.Cleanup(func() { threeRuntimeAvailable = prevAvail })
+
+	dir := t.TempDir()
+	ztlPath := filepath.Join(dir, "01_sculpt.ztl")
+	writeTestZTLWithLayer(t, ztlPath)
+	glbPath := filepath.Join(dir, "02_model.glb")
+	if err := os.WriteFile(glbPath, []byte("glTF"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var v *viewer
+	var posted []string
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		v = newViewer(cx)
+		v.view3d.threePostHook = func(msg string) {
+			posted = append(posted, msg)
+		}
+		return v.render(cx)
+	}, nsgotest.Size(960, 640))
+
+	// 1. Native 3D: synthetic Ctrl+C right after camera orbit drag must NOT copy or toast.
+	app.Post(func() { v.open(ztlPath) })
+	app.WaitUntil(3*time.Second, func() bool {
+		return v.activeScene3D() != nil && v.img.Get().item.Name == "01_sculpt.ztl"
+	})
+	app.Pan("id:viewport-3d-input", core.Point{X: 36, Y: -18})
+	app.Settle()
+	app.Key("ctrl+c")
+	app.Settle()
+	if got := v.message.Get(); got != "" {
+		t.Fatalf("synthetic Ctrl+C after native 3D orbit showed toast %q, want empty", got)
+	}
+	if len(app.ClipboardImage) != 0 {
+		t.Fatal("synthetic Ctrl+C after native 3D orbit unexpectedly wrote ClipboardImage")
+	}
+
+	// After the post-drag guard window expires, intentional Ctrl+C copies the 3D view.
+	app.Advance(700 * time.Millisecond)
+	app.Key("ctrl+c")
+	app.WaitUntil(3*time.Second, func() bool {
+		return v.message.Get() == locales.CopiedImage(v.cx)
+	})
+	if len(app.ClipboardImage) == 0 {
+		t.Fatal("intentional Ctrl+C after guard window did not write ClipboardImage")
+	}
+	app.ClipboardImage = nil
+	app.Post(func() { v.message.Set("") })
+
+	// 2. Three.js 3D: synthetic Ctrl+C after WebView drag must be suppressed on both bridges.
+	app.Post(func() { v.step(1) })
+	app.WaitUntil(3*time.Second, func() bool {
+		return v.activeScene3D().IsThree() && v.img.Get().item.Name == "02_model.glb"
+	})
+	app.Post(func() {
+		v.onThreeMessage(`{"type":"ready","rayTracingAvailable":false,"renderer":"WebGL2"}`)
+		tok := v.view3d.threeToken
+		loaded, _ := json.Marshal(map[string]any{
+			"type":          "loaded",
+			"token":         tok,
+			"meshCount":     4,
+			"vertexCount":   512,
+			"triangleCount": 256,
+		})
+		v.onThreeMessage(string(loaded))
+		posted = nil
+		v.onThreeMessage(`{"type":"interaction","active":true}`)
+		v.onThreeMessage(`{"type":"interaction","active":false}`)
+		v.onThreeMessage(`{"type":"keydown","key":"c","code":"KeyC","ctrl":true}`)
+	})
+	app.Settle()
+	app.Key("ctrl+c")
+	app.Settle()
+	if got := v.message.Get(); got != "" {
+		t.Fatalf("synthetic Ctrl+C after Three.js orbit showed toast %q, want empty", got)
+	}
+	if strings.Contains(strings.Join(posted, "\n"), `"captureImage"`) {
+		t.Fatalf("synthetic Ctrl+C unexpectedly requested captureImage: %v", posted)
+	}
+	if len(app.ClipboardImage) != 0 {
+		t.Fatal("synthetic Ctrl+C after Three.js orbit unexpectedly wrote ClipboardImage")
+	}
+
+	// Explicit CopyImage on Three.js 3D requests a real viewport PNG capture and toasts on reply.
+	pngSample := base64.StdEncoding.EncodeToString(makeTestPNG(t, 16, 16, color.RGBA{90, 140, 210, 255}))
+	app.Post(func() { v.run(settings.CopyImage, nil) })
+	app.Settle()
+	if !strings.Contains(strings.Join(posted, "\n"), `"captureImage"`) {
+		t.Fatalf("explicit CopyImage did not request captureImage: %v", posted)
+	}
+	app.Post(func() {
+		reply, _ := json.Marshal(map[string]any{
+			"type":  "capturedImage",
+			"token": v.view3d.threeToken,
+			"data":  pngSample,
+		})
+		v.onThreeMessage(string(reply))
+	})
+	app.WaitUntil(3*time.Second, func() bool {
+		return v.message.Get() == locales.CopiedImage(v.cx)
+	})
+}
+
+func TestLargeMultiObject3DSceneCapsInspectorSwitches(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+
+	var v *viewer
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		v = newViewer(cx)
+		return v.render(cx)
+	}, nsgotest.Size(1100, 760))
+
+	sc := &scene3d.Scene{
+		Kind:           scene3d.KindCinema4D,
+		Format:         "C4D",
+		Title:          "assembly.c4d",
+		AvailableModes: []scene3d.ViewMode{scene3d.ViewModeScene},
+		DefaultMode:    scene3d.ViewModeScene,
+		DefaultShading: scene3d.ShadingPBR,
+	}
+	for i := range 200 {
+		m := scene3d.MakePreviewSphere(fmt.Sprintf("Part_%03d", i), 8, 12, 1.0, -1)
+		sc.Meshes = append(sc.Meshes, m)
+	}
+	sc.ComputeBoundsAndStats()
+
+	app.Post(func() { v.commit3D(sc) })
+	app.Settle()
+	if v.view3d.inspectorOn.Get() {
+		t.Fatal("200-part assembly should not auto-open the 3D inspector on load")
+	}
+	app.Press("id:btn-3d-inspector")
+	app.Settle()
+	if !app.Exists("id:toggle-3d-group-63") || app.Exists("id:toggle-3d-group-64") {
+		t.Fatal("inspector did not cap initial group switches to inspectorPageSize")
+	}
+	if !app.Exists("id:btn-3d-more-groups") {
+		t.Fatal("expected load-more button for remaining groups")
+	}
+	app.Press("id:btn-3d-more-groups")
+	app.Settle()
+	if !app.Exists("id:toggle-3d-group-127") || app.Exists("id:toggle-3d-group-128") {
+		t.Fatal("clicking load-more did not expand next page of group switches")
 	}
 }

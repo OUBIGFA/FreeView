@@ -6,6 +6,7 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"os"
 	"path/filepath"
 	"runtime/debug"
 	"slices"
@@ -351,6 +352,13 @@ func (v *viewer) prefetch(i int) {
 		item := cat.Items[j]
 		if _, ok := v.cache[item.Path]; ok {
 			continue
+		}
+		// Avoid speculative background parsing of huge 3D scenes (> 32 MiB) so
+		// opening or orbiting one large 3D file never saturates RAM/CPU with neighbors.
+		if cat.Archive == "" && catalog.IsModel3D(item.Name) {
+			if fi, err := os.Stat(item.Path); err == nil && fi.Size() > 32<<20 {
+				continue
+			}
 		}
 		v.read(item, 0)
 	}

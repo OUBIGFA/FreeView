@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"image/png"
+	"maps"
 	"path/filepath"
 	"strings"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/fileops"
 	"github.com/OUBIGFA/FreeView/internal/livephoto"
 	"github.com/OUBIGFA/FreeView/internal/picture"
+	"github.com/OUBIGFA/FreeView/internal/scene3d"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
@@ -374,6 +376,39 @@ func (v *viewer) delete() {
 }
 
 func (v *viewer) copyImage() {
+	if sc := v.activeScene3D(); sc != nil && v.in3DSceneMode() {
+		if sc.IsThree() {
+			v.copyThreeImage()
+			return
+		}
+		if len(sc.Meshes) > 0 {
+			cam := v.view3d.camera
+			shading := v.view3d.shading.GetUntracked()
+			hidden := maps.Clone(v.view3d.hiddenGroups.GetUntracked())
+			vp := v.viewport.GetUntracked()
+			w, h := int(vp.Width), int(vp.Height)
+			if w <= 0 || h <= 0 {
+				w, h = 1024, 768
+			}
+			if maxSide := max(w, h); maxSide > 1280 {
+				w = max(1, w*1280/maxSide)
+				h = max(1, h*1280/maxSide)
+			}
+			background(context.Background(), func() {
+				pixels, err := scene3d.RenderSceneOffscreen(sc, w, h, cam, shading, hidden)
+				if err != nil {
+					v.cx.Post(func() { v.flash(locales.LoadDecodeFailed(v.cx, err.Error())) })
+					return
+				}
+				var buf bytes.Buffer
+				if err := png.Encode(&buf, pixels); err != nil {
+					return
+				}
+				v.cx.Post(func() { v.cx.SetClipboardImage(buf.Bytes()); v.flash(locales.CopiedImage(v.cx)) })
+			})
+			return
+		}
+	}
 	p := v.img.Get().pic
 	if p.Pixels != nil || p.Format != "jpeg" && p.Format != "png" && p.Format != "gif" && p.Format != "webp" && p.Format != "svg" {
 		// Encoding a large decoded image can take hundreds of milliseconds.
