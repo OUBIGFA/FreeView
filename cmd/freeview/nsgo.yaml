@@ -30,7 +30,7 @@ file_types:
     extensions: [ai, eps, pdf]
     role: viewer
   - name: 3D scene
-    extensions: [glb, gltf, fbx, obj, usd, usda, usdc, usdz, dae, kmz, 3ds, wrl, vrml, lwo, md2, stl, ply, 3mf, amf, drc, vox, vtk, pcd, xyz, blend, blend1, ztl, zpr, zmt, zbp, zgr, zsl, zrp, znm, zfp, zam, zli, spp, spt, spsm, spmsk, sppr, spexp, c4d]
+    extensions: [glb, gltf, fbx, obj, usd, usda, usdc, usdz, dae, kmz, 3ds, wrl, vrml, lwo, md2, stl, ply, 3mf, amf, off, drc, vox, step, stp, stpnc, p21, 210, iges, igs, dxf, fcstd, brep, ifc, gml, splat, spz, ksplat, pcd, xyz, pts, ptx, las, laz, vdb, vtk, vtp, vtu, vti, vtr, vts, vtm, nc, cdf, ncdf, dcm, nrrd, nhdr, mhd, mha, blend, blend1, ztl, zpr, zmt, zbp, zgr, zsl, zrp, znm, zfp, zam, zli, spp, spt, spsm, spmsk, sppr, spexp, c4d]
     role: viewer
 
 release:

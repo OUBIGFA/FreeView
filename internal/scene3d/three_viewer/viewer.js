@@ -4,6 +4,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFGaussianSplatLoaderExtension } from 'three/addons/loaders/GLTFGaussianSplatLoaderExtension.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
@@ -15,6 +16,11 @@ import { KMZLoader } from 'three/addons/loaders/KMZLoader.js';
 import { TDSLoader } from 'three/addons/loaders/TDSLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+import { GaussianSplatPLYLoader } from 'three/addons/loaders/GaussianSplatPLYLoader.js';
+import { SPLATLoader } from 'three/addons/loaders/SPLATLoader.js';
+import { SPZLoader } from 'three/addons/loaders/SPZLoader.js';
+import { KSPLATLoader } from 'three/addons/loaders/KSPLATLoader.js';
+import { GaussianSplat } from 'three/addons/objects/GaussianSplat.js';
 import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js';
 import { AMFLoader } from 'three/addons/loaders/AMFLoader.js';
 import { VRMLLoader } from 'three/addons/loaders/VRMLLoader.js';
@@ -29,6 +35,8 @@ import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
 import { TIFFLoader } from 'three/addons/loaders/TIFFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { loadOCCTCAD, loadIFC, loadDXF, loadCityGML, loadOFF } from './loaders_cad.js';
+import { loadOpenVDB, loadNRRD, loadMetaIO, loadDICOM, loadVTKXML, loadNetCDF, loadLASorLAZ, loadPTSorPTX } from './loaders_sci.js';
 
 const APP_BASE = 'freeview3d://app/three/';
 const BG_COLOR = 0x181818;
@@ -654,6 +662,21 @@ function disposeObject(root) {
   };
 
   root.traverse((obj) => {
+    if (obj.isGaussianSplat && typeof obj.dispose === 'function') {
+      obj.dispose();
+      if (obj.splatGeometry && !disposedGeos.has(obj.splatGeometry)) {
+        disposedGeos.add(obj.splatGeometry);
+        obj.splatGeometry.dispose();
+      }
+      return;
+    }
+    if (obj.userData && obj.userData.__volumeTexture) {
+      const vt = obj.userData.__volumeTexture;
+      if (!disposedTex.has(vt)) {
+        disposedTex.add(vt);
+        vt.dispose();
+      }
+    }
     if (obj.userData && obj.userData.__origMaterial) {
       const orig = obj.userData.__origMaterial;
       if (Array.isArray(orig)) orig.forEach(disposeMaterial);
@@ -784,6 +807,7 @@ async function loadModelByExtension(url, fileName) {
       loader.setDRACOLoader(dracoLoader);
       loader.setKTX2Loader(ktx2Loader);
       loader.setMeshoptDecoder(MeshoptDecoder);
+      loader.register((parser) => new GLTFGaussianSplatLoaderExtension(parser));
       const gltf = await loader.loadAsync(url);
       root = gltf.scene || (gltf.scenes && gltf.scenes[0]) || new THREE.Group();
       clips = gltf.animations || [];
@@ -857,19 +881,127 @@ async function loadModelByExtension(url, fileName) {
       break;
     }
     case 'ply': {
-      const loader = new PLYLoader(manager);
-      const geo = await loader.loadAsync(url);
-      if (!geo.index && !geo.attributes.normal && geo.attributes.position && geo.attributes.position.count > 0) {
-        const ptsMat = new THREE.PointsMaterial({
-          size: 0.03,
-          sizeAttenuation: true,
-          color: geo.attributes.color ? 0xffffff : 0xd4d4d4,
-          vertexColors: Boolean(geo.attributes.color),
-        });
-        root = new THREE.Points(geo, ptsMat);
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ' loading PLY');
+      const buf = await resp.arrayBuffer();
+      const head = new TextDecoder('latin1').decode(new Uint8Array(buf, 0, Math.min(buf.byteLength, 8192)));
+      const is3DGS = head.includes('f_dc_0') && head.includes('scale_0') && head.includes('rot_0') && head.includes('opacity');
+      if (is3DGS) {
+        const gsLoader = new GaussianSplatPLYLoader(manager);
+        const gsGeo = gsLoader.parse(buf);
+        const splat = new GaussianSplat(gsGeo);
+        splat.name = fileName;
+        root = splat;
       } else {
-        root = buildDefaultGeometryMesh(geo, fileName);
+        const loader = new PLYLoader(manager);
+        const geo = loader.parse(buf);
+        if (!geo.index && !geo.attributes.normal && geo.attributes.position && geo.attributes.position.count > 0) {
+          const ptsMat = new THREE.PointsMaterial({
+            size: 0.03,
+            sizeAttenuation: true,
+            color: geo.attributes.color ? 0xffffff : 0xd4d4d4,
+            vertexColors: Boolean(geo.attributes.color),
+          });
+          root = new THREE.Points(geo, ptsMat);
+        } else {
+          root = buildDefaultGeometryMesh(geo, fileName);
+        }
       }
+      break;
+    }
+    case 'splat': {
+      const loader = new SPLATLoader(manager);
+      const geo = await loader.loadAsync(url);
+      const splat = new GaussianSplat(geo);
+      splat.name = fileName;
+      root = splat;
+      break;
+    }
+    case 'spz': {
+      const loader = new SPZLoader(manager);
+      const geo = await loader.loadAsync(url);
+      const splat = new GaussianSplat(geo);
+      splat.name = fileName;
+      root = splat;
+      break;
+    }
+    case 'ksplat': {
+      const loader = new KSPLATLoader(manager);
+      const geo = await loader.loadAsync(url);
+      const splat = new GaussianSplat(geo);
+      splat.name = fileName;
+      root = splat;
+      break;
+    }
+    case 'off': {
+      root = await loadOFF(url, fileName);
+      break;
+    }
+    case 'step':
+    case 'stp':
+    case 'stpnc':
+    case 'p21':
+    case '210':
+    case 'iges':
+    case 'igs':
+    case 'brep':
+    case 'fcstd': {
+      root = await loadOCCTCAD(url, ext, fileName);
+      break;
+    }
+    case 'ifc': {
+      root = await loadIFC(url, fileName);
+      break;
+    }
+    case 'dxf': {
+      root = await loadDXF(url, fileName);
+      break;
+    }
+    case 'gml': {
+      root = await loadCityGML(url, fileName);
+      break;
+    }
+    case 'vdb': {
+      root = await loadOpenVDB(url, fileName);
+      break;
+    }
+    case 'nrrd':
+    case 'nhdr': {
+      root = await loadNRRD(url, fileName, manager);
+      break;
+    }
+    case 'mhd':
+    case 'mha': {
+      root = await loadMetaIO(url, fileName);
+      break;
+    }
+    case 'dcm': {
+      root = await loadDICOM(url, fileName);
+      break;
+    }
+    case 'vtp':
+    case 'vtu':
+    case 'vti':
+    case 'vtr':
+    case 'vts':
+    case 'vtm': {
+      root = await loadVTKXML(url, ext, fileName);
+      break;
+    }
+    case 'nc':
+    case 'cdf':
+    case 'ncdf': {
+      root = await loadNetCDF(url, fileName);
+      break;
+    }
+    case 'las':
+    case 'laz': {
+      root = await loadLASorLAZ(url, fileName);
+      break;
+    }
+    case 'pts':
+    case 'ptx': {
+      root = await loadPTSorPTX(url, ext, fileName);
       break;
     }
     case '3mf': {
@@ -944,6 +1076,25 @@ function prepareModelMeshes(root) {
 
   root.traverse((obj) => {
     if (obj.userData && obj.userData.__isWireOverlay) return;
+    if (obj.isGaussianSplat) {
+      meshCount++;
+      if (obj.splatGeometry && obj.splatGeometry.attributes && obj.splatGeometry.attributes.position) {
+        vertexCount += obj.splatGeometry.attributes.position.count;
+      }
+      obj.castShadow = false;
+      obj.receiveShadow = false;
+      return;
+    }
+    if (obj.userData && obj.userData.__isVolume) {
+      meshCount++;
+      obj.castShadow = false;
+      obj.receiveShadow = false;
+      if (obj.material) {
+        obj.userData.__origMaterial = obj.material;
+        matsSeen.add(obj.material);
+      }
+      return;
+    }
     if (obj.isMesh) {
       meshCount++;
       ensureGeometryNormals(obj.geometry);
@@ -986,6 +1137,15 @@ function prepareModelMeshes(root) {
         obj.userData.__origMaterial = obj.material;
         matsSeen.add(obj.material);
       }
+    } else if (obj.isLine) {
+      meshCount++;
+      if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+        vertexCount += obj.geometry.attributes.position.count;
+      }
+      if (obj.material) {
+        obj.userData.__origMaterial = obj.material;
+        matsSeen.add(obj.material);
+      }
     }
   });
 
@@ -1017,8 +1177,8 @@ function mergeStaticModelMeshes(root, clips, rawStats) {
     };
 
     root.traverse((obj) => {
-      if (!obj.isMesh || obj.isSkinnedMesh || obj.isInstancedMesh || obj.isBatchedMesh) return;
-      if (obj.userData && obj.userData.__isWireOverlay) return;
+      if (!obj.isMesh || obj.isSkinnedMesh || obj.isInstancedMesh || obj.isBatchedMesh || obj.isGaussianSplat) return;
+      if (obj.userData && (obj.userData.__isWireOverlay || obj.userData.__isVolume)) return;
       if (obj.children.length > 0 || Array.isArray(obj.material) || !isChainVisible(obj)) return;
       const geo = obj.geometry;
       if (!geo || !geo.isBufferGeometry || !geo.attributes || !geo.attributes.position) return;
@@ -1273,7 +1433,8 @@ function applyDisplayMode() {
 
   const meshes = [];
   modelRoot.traverse((obj) => {
-    if (obj.userData && obj.userData.__isWireOverlay) return;
+    if (obj.userData && (obj.userData.__isWireOverlay || obj.userData.__isVolume)) return;
+    if (obj.isGaussianSplat) return;
     if (obj.isMesh) meshes.push(obj);
   });
 
@@ -1341,7 +1502,7 @@ function applyDisplayMode() {
     }
   }
 
-  const allowShadow = options.groundShadow && (
+  const allowShadow = options.groundShadow && !modelHasSpecialShaderObjects() && (
     mode === 'material' || mode === 'material-wire' ||
     mode === 'clay' || mode === 'clay-wire' ||
     mode === 'matcap' || mode === 'uv'
@@ -1463,7 +1624,19 @@ function applyUpAxisAndLayout(resetCam) {
   }
 
   upRoot.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(upRoot);
+  const box = new THREE.Box3();
+  upRoot.traverse((obj) => {
+    if (obj.isGaussianSplat) {
+      if (obj.boundingBox === null) obj.computeBoundingBox();
+      if (obj.boundingBox && !obj.boundingBox.isEmpty()) {
+        const b = obj.boundingBox.clone().applyMatrix4(obj.matrixWorld);
+        box.union(b);
+      }
+    }
+  });
+  if (box.isEmpty()) {
+    box.setFromObject(upRoot);
+  }
   if (box.isEmpty()) {
     box.setFromCenterAndSize(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(1, 1, 1));
   }
@@ -1472,7 +1645,19 @@ function applyUpAxisAndLayout(resetCam) {
   upRoot.position.set(-center.x, -box.min.y, -center.z);
   upRoot.updateMatrixWorld(true);
 
-  const groundedBox = new THREE.Box3().setFromObject(upRoot);
+  const groundedBox = new THREE.Box3();
+  upRoot.traverse((obj) => {
+    if (obj.isGaussianSplat && obj.boundingBox && !obj.boundingBox.isEmpty()) {
+      const b = obj.boundingBox.clone().applyMatrix4(obj.matrixWorld);
+      groundedBox.union(b);
+    }
+  });
+  if (groundedBox.isEmpty()) {
+    groundedBox.setFromObject(upRoot);
+  }
+  if (groundedBox.isEmpty()) {
+    groundedBox.setFromCenterAndSize(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(1, 1, 1));
+  }
   const sphere = groundedBox.getBoundingSphere(new THREE.Sphere());
   modelRadius = Math.max(sphere.radius, 0.001);
   modelCenter = groundedBox.getCenter(new THREE.Vector3());
@@ -1682,7 +1867,7 @@ function collectHierarchy(root) {
   function walk(obj, level) {
     if (nodes.length >= limit) return;
     if (obj.userData && obj.userData.__isWireOverlay) return;
-    const isLeaf = obj.isMesh || obj.isPoints || obj.isLine;
+    const isLeaf = obj.isMesh || obj.isPoints || obj.isLine || obj.isGaussianSplat;
     const hasName = Boolean(obj.name && obj.name.trim());
     const include = level > 0 && (isLeaf || (hasName && obj.children.length > 0));
     if (include) {
@@ -1756,11 +1941,22 @@ function setAnimationPlaying(play) {
   needsRender = true;
 }
 
+function modelHasSpecialShaderObjects() {
+  if (!modelRoot) return false;
+  let found = false;
+  modelRoot.traverse((obj) => {
+    if (!found && (obj.isGaussianSplat || (obj.userData && obj.userData.__isVolume))) {
+      found = true;
+    }
+  });
+  return found;
+}
+
 function modelHasTraceableMeshes() {
   if (!modelRoot) return false;
   let found = false;
   modelRoot.traverse((obj) => {
-    if (!found && obj.isMesh && obj.visible && !(obj.userData && obj.userData.__isWireOverlay)) {
+    if (!found && obj.isMesh && obj.visible && !obj.isGaussianSplat && !(obj.userData && (obj.userData.__isWireOverlay || obj.userData.__isVolume))) {
       found = true;
     }
   });
@@ -1776,6 +1972,7 @@ function shouldUsePathTracer() {
 
 function shouldUseGTAO() {
   if (!isWebGPU || !options.ambientOcclusion || pipelineFailed || !modelRoot) return false;
+  if (modelHasSpecialShaderObjects()) return false;
   if (isCameraInteracting() && (loadedStats.triangleCount >= 400000 || loadedStats.meshCount >= 600 || emaFrameMs > 20)) {
     return false;
   }
@@ -1824,8 +2021,8 @@ function enterPathTracingVisualState() {
   const mode = options.displayMode || 'material';
   const side = options.backfaceCulling ? THREE.FrontSide : THREE.DoubleSide;
   modelRoot.traverse((obj) => {
-    if (obj.userData && obj.userData.__isWireOverlay) return;
-    if (!obj.isMesh) return;
+    if (obj.userData && (obj.userData.__isWireOverlay || obj.userData.__isVolume)) return;
+    if (!obj.isMesh || obj.isGaussianSplat) return;
     if (mode === 'clay') {
       sharedClayMat.side = side;
       obj.material = sharedClayMat;
@@ -2057,6 +2254,17 @@ async function handleLoad(msg) {
     mergeStaticModelMeshes(modelRoot, clips, stats);
     const nodes = collectHierarchy(modelRoot);
     const animations = setupAnimations(modelRoot, clips);
+
+    // Gaussian Splat PLY shares the .ply extension with ordinary meshes: switch
+    // to crisp splat presentation defaults once we confirm it is a 3DGS scene.
+    if (modelRoot.isGaussianSplat && msg.fileName && /\.ply$/i.test(msg.fileName)) {
+      options.upDirection = '-Y';
+      options.grid = false;
+      options.groundShadow = false;
+      options.ambientOcclusion = false;
+      options.toneMapping = 'none';
+      applyToneMapping();
+    }
 
     applyUpAxisAndLayout(true);
     applyDisplayMode();

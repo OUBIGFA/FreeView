@@ -17,8 +17,8 @@ func TestThreeManifestAndFormats(t *testing.T) {
 		t.Fatalf("unexpected manifest file counts: runtime=%d required=%d",
 			len(ThreeComponents.RuntimeFiles), len(ThreeComponents.RequiredFiles))
 	}
-	if len(ThreeComponents.Addons) < 4 {
-		t.Fatalf("expected pinned WebGPU path tracing & OIDN addons, got %d", len(ThreeComponents.Addons))
+	if len(ThreeComponents.Addons) < 12 {
+		t.Fatalf("expected pinned WebGPU path tracing, OIDN, CAD/BIM, and scientific addons, got %d", len(ThreeComponents.Addons))
 	}
 	for _, addon := range ThreeComponents.Addons {
 		if addon.Name == "" || addon.Archive.URL == "" || addon.Archive.Size <= 0 || len(addon.Archive.SHA256) != 64 {
@@ -28,13 +28,19 @@ func TestThreeManifestAndFormats(t *testing.T) {
 	for _, name := range []string{
 		"hero.glb", "scene.gltf", "char.fbx", "prop.obj",
 		"asset.usd", "asset.usdz", "model.dae", "mesh.stl",
-		"scan.ply", "part.3mf", "voxel.vox", "cloud.pcd",
+		"scan.ply", "part.3mf", "mesh.off", "voxel.vox",
+		"part.step", "part.stp", "bracket.iges", "shape.brep", "doc.fcstd", "plan.dxf",
+		"building.ifc", "city.gml",
+		"scene.splat", "garden.spz", "room.ksplat",
+		"cloud.pcd", "scan.xyz", "lidar.las", "lidar.laz", "points.pts", "scan.ptx",
+		"cloud.vdb", "mesh.vtk", "surf.vtp", "vol.vti", "grid.vtu",
+		"climate.nc", "scan.dcm", "brain.nrrd", "head.nhdr", "ct.mhd", "ct.mha",
 	} {
 		if !IsThree(name) || KindOf(name) != KindThree || !IsSupported(name) {
 			t.Errorf("expected %s to be recognized as Three.js 3D asset", name)
 		}
 	}
-	for _, name := range []string{"photo.png", "image.jpg", "clip.gif", "doc.pdf", "part.step", "model.blend"} {
+	for _, name := range []string{"photo.png", "image.jpg", "clip.gif", "doc.pdf", "model.blend", "sculpt.ztl", "scene.c4d"} {
 		if IsThree(name) {
 			t.Errorf("expected %s not to be claimed by Three.js", name)
 		}
@@ -51,8 +57,37 @@ func TestThreeManifestAndFormats(t *testing.T) {
 	if stlOpts.DisplayMode != ThreeDisplayMaterial || stlOpts.UpDirection != "+Z" {
 		t.Fatalf("unexpected STL default options: %+v", stlOpts)
 	}
-	if got := ThreeFormatLabel("scene.usdz"); got != "OpenUSD" {
-		t.Fatalf("ThreeFormatLabel(.usdz) = %q, want OpenUSD", got)
+	stepOpts := DefaultThreeOptions("valve.step")
+	if stepOpts.DisplayMode != ThreeDisplayMaterial || stepOpts.UpDirection != "+Z" {
+		t.Fatalf("unexpected STEP default options: %+v", stepOpts)
+	}
+	splatOpts := DefaultThreeOptions("garden.splat")
+	if splatOpts.UpDirection != "-Y" || splatOpts.Grid || splatOpts.GroundShadow || splatOpts.AmbientOcclusion || splatOpts.ToneMapping != ThreeToneMappingNone {
+		t.Fatalf("unexpected SPLAT default options: %+v", splatOpts)
+	}
+	spzOpts := DefaultThreeOptions("garden.spz")
+	if spzOpts.UpDirection != "+Y" || spzOpts.Grid || spzOpts.GroundShadow || spzOpts.ToneMapping != ThreeToneMappingNone {
+		t.Fatalf("unexpected SPZ default options: %+v", spzOpts)
+	}
+	volOpts := DefaultThreeOptions("brain.nrrd")
+	if volOpts.GroundShadow || volOpts.AmbientOcclusion {
+		t.Fatalf("unexpected NRRD default options: %+v", volOpts)
+	}
+	for ext, want := range map[string]string{
+		"scene.usdz": "OpenUSD",
+		"part.step":  "STEP CAD",
+		"house.ifc":  "IFC BIM",
+		"plan.dxf":   "AutoCAD DXF",
+		"room.spz":   "3D Gaussian Splatting",
+		"scan.laz":   "LiDAR Point Cloud",
+		"smoke.vdb":  "OpenVDB",
+		"ct.dcm":     "DICOM",
+		"mri.nrrd":   "NRRD",
+		"ct.mha":     "MetaIO",
+	} {
+		if got := ThreeFormatLabel(ext); got != want {
+			t.Fatalf("ThreeFormatLabel(%q) = %q, want %q", ext, got, want)
+		}
 	}
 }
 
@@ -93,7 +128,7 @@ func TestThreeAssetStoreServesViewerRuntimeAndModelSafely(t *testing.T) {
 	if idx.Status != 200 || !strings.Contains(string(idx.Body), "importmap") {
 		t.Fatalf("index.html response unexpected: status=%d", idx.Status)
 	}
-	for _, spec := range []string{"three/webgpu", "three/tsl", "three/examples/jsm/", "three-gpu-pathtracer/webgpu", "oidn-webgpu", "width: 100% !important"} {
+	for _, spec := range []string{"three/webgpu", "three/tsl", "three/examples/jsm/", "three-gpu-pathtracer/webgpu", "oidn-webgpu", "web-ifc", "openvdb", "netcdfjs", "iobuffer", "width: 100% !important"} {
 		if !strings.Contains(string(idx.Body), spec) {
 			t.Errorf("index.html missing expected entry %q", spec)
 		}
@@ -101,6 +136,12 @@ func TestThreeAssetStoreServesViewerRuntimeAndModelSafely(t *testing.T) {
 	js := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: ThreeAppOrigin + "/viewer.js"})
 	if js.Status != 200 || !strings.Contains(js.Headers["Content-Type"], "javascript") {
 		t.Fatalf("viewer.js response unexpected: status=%d headers=%v", js.Status, js.Headers)
+	}
+	for _, mod := range []string{"/loaders_cad.js", "/loaders_sci.js"} {
+		m := store.Serve(&core.WebSchemeRequest{Method: "GET", URL: ThreeAppOrigin + mod})
+		if m.Status != 200 || !strings.Contains(m.Headers["Content-Type"], "javascript") {
+			t.Fatalf("%s response unexpected: status=%d headers=%v", mod, m.Status, m.Headers)
+		}
 	}
 	// Regression guard: renderer.setSize must never lock inline CSS dimensions (updateStyle=false).
 	for _, line := range strings.Split(string(js.Body), "\n") {

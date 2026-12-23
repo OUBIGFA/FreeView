@@ -21,6 +21,8 @@
     "examples/jsm/curves/NURBSCurve.js",
     "examples/jsm/curves/NURBSUtils.js",
     "examples/jsm/environments/RoomEnvironment.js",
+    "examples/jsm/gpgpu/CountingSort.js",
+    "examples/jsm/gpgpu/PrefixSum.js",
     "examples/jsm/libs/basis/README.md",
     "examples/jsm/libs/basis/basis_transcoder.js",
     "examples/jsm/libs/basis/basis_transcoder.wasm",
@@ -40,16 +42,22 @@
     "examples/jsm/loaders/DRACOLoader.js",
     "examples/jsm/loaders/EXRLoader.js",
     "examples/jsm/loaders/FBXLoader.js",
+    "examples/jsm/loaders/GLTFGaussianSplatLoaderExtension.js",
     "examples/jsm/loaders/GLTFLoader.js",
+    "examples/jsm/loaders/GaussianSplatPLYLoader.js",
     "examples/jsm/loaders/HDRLoader.js",
     "examples/jsm/loaders/KMZLoader.js",
+    "examples/jsm/loaders/KSPLATLoader.js",
     "examples/jsm/loaders/KTX2Loader.js",
     "examples/jsm/loaders/LWOLoader.js",
     "examples/jsm/loaders/MD2Loader.js",
     "examples/jsm/loaders/MTLLoader.js",
+    "examples/jsm/loaders/NRRDLoader.js",
     "examples/jsm/loaders/OBJLoader.js",
     "examples/jsm/loaders/PCDLoader.js",
     "examples/jsm/loaders/PLYLoader.js",
+    "examples/jsm/loaders/SPLATLoader.js",
+    "examples/jsm/loaders/SPZLoader.js",
     "examples/jsm/loaders/STLLoader.js",
     "examples/jsm/loaders/TDSLoader.js",
     "examples/jsm/loaders/TGALoader.js",
@@ -68,11 +76,17 @@
     "examples/jsm/loaders/usd/USDCParser.js",
     "examples/jsm/loaders/usd/USDComposer.js",
     "examples/jsm/math/ColorSpaces.js",
+    "examples/jsm/misc/Volume.js",
+    "examples/jsm/misc/VolumeSlice.js",
+    "examples/jsm/objects/GaussianSplat.js",
+    "examples/jsm/objects/MarchingCubes.js",
     "examples/jsm/postprocessing/Pass.js",
     "examples/jsm/tsl/display/DenoiseNode.js",
     "examples/jsm/tsl/display/FXAANode.js",
     "examples/jsm/tsl/display/GTAONode.js",
+    "examples/jsm/tsl/utils/Raymarching.js",
     "examples/jsm/utils/BufferGeometryUtils.js",
+    "examples/jsm/utils/GaussianSplatUtils.js",
     "examples/jsm/utils/SkeletonUtils.js",
     "examples/jsm/utils/WorkerPool.js"
   ],
@@ -160,6 +174,169 @@
         "size": 641480,
         "sha256": "980ea307e7825cae23ed8b1addf8de62ece84b61094795a5631ebf1c91b2e1a7"
       }
+    },
+    {
+      "name": "occt-import-js",
+      "version": "0.0.23",
+      "repository": "https://github.com/kovacsv/occt-import-js",
+      "license": "LGPL-2.1",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/occt-import-js",
+      "archive": {
+        "name": "occt-import-js-0.0.23.tgz",
+        "url": "https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz",
+        "size": 4382337,
+        "sha256": "eaab9ca7bf02799360d8fc70468dc8bf78eb2073c3fafb1ff982006e558fc1f3"
+      },
+      "files": [
+        "dist/occt-import-js.js",
+        "dist/occt-import-js.wasm",
+        "dist/license.occt-import-js.txt",
+        "dist/license.occt.txt"
+      ]
+    },
+    {
+      "name": "web-ifc",
+      "version": "0.0.81",
+      "repository": "https://github.com/ThatOpen/engine_web-ifc",
+      "license": "MPL-2.0",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/web-ifc",
+      "archive": {
+        "name": "web-ifc-0.0.81.tgz",
+        "url": "https://registry.npmjs.org/web-ifc/-/web-ifc-0.0.81.tgz",
+        "size": 3660141,
+        "sha256": "c16e089790de608d34bbe07c4a85ce115ee8877612e4ebb34632777e289a7c96"
+      },
+      "files": [
+        "LICENSE.md",
+        "web-ifc-api.js",
+        "web-ifc.wasm"
+      ]
+    },
+    {
+      "name": "dxf-parser",
+      "version": "1.1.2",
+      "repository": "https://github.com/gdsestimating/dxf-parser",
+      "license": "MIT",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/dxf-parser",
+      "archive": {
+        "name": "dxf-parser-1.1.2.tgz",
+        "url": "https://registry.npmjs.org/dxf-parser/-/dxf-parser-1.1.2.tgz",
+        "size": 38841,
+        "sha256": "7d0dd662abab9a3e9a0335a5ff9c112f637c6c994be4961d04fc44ddbcb7c489"
+      },
+      "files": [
+        "LICENSE",
+        "dist/dxf-parser.js"
+      ]
+    },
+    {
+      "name": "openvdb",
+      "version": "0.32.0",
+      "repository": "https://github.com/mjurczyk/openvdb",
+      "license": "MIT",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/openvdb",
+      "archive": {
+        "name": "openvdb-0.32.0.tgz",
+        "url": "https://registry.npmjs.org/openvdb/-/openvdb-0.32.0.tgz",
+        "size": 390132,
+        "sha256": "a1658047747958ff31be4b30d3e44fad649ba15735558c86f00a4c45fd9bf56a"
+      },
+      "files": [
+        "LICENSE",
+        "THIRD_PARTY_NOTICES",
+        "index.js"
+      ]
+    },
+    {
+      "name": "dicom-parser",
+      "version": "1.8.21",
+      "repository": "https://github.com/cornerstonejs/dicomParser",
+      "license": "MIT",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/dicom-parser",
+      "archive": {
+        "name": "dicom-parser-1.8.21.tgz",
+        "url": "https://registry.npmjs.org/dicom-parser/-/dicom-parser-1.8.21.tgz",
+        "size": 107915,
+        "sha256": "8d4656b35d15174bc549b69a42d78cde60c0b73fcc72bf80c47ffcacd9bd4ca9"
+      },
+      "files": [
+        "LICENSE",
+        "dist/dicomParser.min.js"
+      ]
+    },
+    {
+      "name": "netcdfjs",
+      "version": "4.0.0",
+      "repository": "https://github.com/cheminfo/netcdfjs",
+      "license": "MIT",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/netcdfjs",
+      "archive": {
+        "name": "netcdfjs-4.0.0.tgz",
+        "url": "https://registry.npmjs.org/netcdfjs/-/netcdfjs-4.0.0.tgz",
+        "size": 15874,
+        "sha256": "f957e01f6444509b129f1d6dd92e53068340d44d96c29926358b5124caff40c2"
+      },
+      "files": [
+        "LICENSE",
+        "lib/data.js",
+        "lib/header.js",
+        "lib/index.js",
+        "lib/parser.js",
+        "lib/toString.js",
+        "lib/types.js",
+        "lib/utils.js"
+      ]
+    },
+    {
+      "name": "iobuffer",
+      "version": "6.0.2",
+      "repository": "https://github.com/image-js/iobuffer",
+      "license": "MIT",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/iobuffer",
+      "archive": {
+        "name": "iobuffer-6.0.2.tgz",
+        "url": "https://registry.npmjs.org/iobuffer/-/iobuffer-6.0.2.tgz",
+        "size": 12938,
+        "sha256": "088e31e5872316947a813f909e1c7faa6c519d3f5b424fbdc9df35cf037865b3"
+      },
+      "files": [
+        "LICENSE",
+        "lib/iobuffer.js",
+        "lib/text.js"
+      ]
+    },
+    {
+      "name": "laz-perf",
+      "version": "0.0.7",
+      "repository": "https://github.com/hobuinc/laz-perf",
+      "license": "Apache-2.0",
+      "kind": "tgz",
+      "rootDir": "package",
+      "targetDir": "addons/laz-perf",
+      "archive": {
+        "name": "laz-perf-0.0.7.tgz",
+        "url": "https://registry.npmjs.org/laz-perf/-/laz-perf-0.0.7.tgz",
+        "size": 390806,
+        "sha256": "7585aa5e425443c639a2580548ebb8c3eed3124bacd7eebbf3ab0fbde2d8e0c4"
+      },
+      "files": [
+        "lib/web/laz-perf.js",
+        "lib/web/laz-perf.wasm"
+      ]
     }
   ],
   "requiredFiles": [
@@ -171,19 +348,39 @@
     "build/three.webgpu.js",
     "examples/jsm/controls/OrbitControls.js",
     "examples/jsm/environments/RoomEnvironment.js",
+    "examples/jsm/gpgpu/CountingSort.js",
+    "examples/jsm/gpgpu/PrefixSum.js",
+    "examples/jsm/objects/GaussianSplat.js",
+    "examples/jsm/objects/MarchingCubes.js",
     "examples/jsm/postprocessing/Pass.js",
     "examples/jsm/tsl/display/GTAONode.js",
     "examples/jsm/tsl/display/FXAANode.js",
+    "examples/jsm/tsl/utils/Raymarching.js",
     "examples/jsm/loaders/GLTFLoader.js",
     "examples/jsm/loaders/FBXLoader.js",
     "examples/jsm/loaders/OBJLoader.js",
     "examples/jsm/loaders/USDLoader.js",
+    "examples/jsm/loaders/SPLATLoader.js",
+    "examples/jsm/loaders/SPZLoader.js",
+    "examples/jsm/loaders/GaussianSplatPLYLoader.js",
+    "examples/jsm/loaders/NRRDLoader.js",
     "examples/jsm/libs/draco/draco_decoder.wasm",
     "examples/jsm/libs/basis/basis_transcoder.wasm",
     "addons/three-mesh-bvh/src/index.js",
     "addons/three-mesh-bvh/src/webgpu/index.js",
     "addons/three-gpu-pathtracer/src/webgpu/index.js",
     "addons/oidn-webgpu/dist/oidn.js",
-    "addons/oidn-weights/rt_hdr_alb_nrm_small.tza"
+    "addons/oidn-weights/rt_hdr_alb_nrm_small.tza",
+    "addons/occt-import-js/dist/occt-import-js.js",
+    "addons/occt-import-js/dist/occt-import-js.wasm",
+    "addons/web-ifc/web-ifc-api.js",
+    "addons/web-ifc/web-ifc.wasm",
+    "addons/dxf-parser/dist/dxf-parser.js",
+    "addons/openvdb/index.js",
+    "addons/dicom-parser/dist/dicomParser.min.js",
+    "addons/netcdfjs/lib/index.js",
+    "addons/iobuffer/lib/iobuffer.js",
+    "addons/laz-perf/lib/web/laz-perf.js",
+    "addons/laz-perf/lib/web/laz-perf.wasm"
   ]
 }

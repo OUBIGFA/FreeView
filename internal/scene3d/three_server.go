@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-//go:embed three_viewer/index.html three_viewer/viewer.js
+//go:embed three_viewer/index.html three_viewer/viewer.js three_viewer/loaders_cad.js three_viewer/loaders_sci.js
 var threeViewerFS embed.FS
 
 const (
@@ -110,6 +110,10 @@ func (s *ThreeAssetStore) Serve(req *core.WebSchemeRequest) *core.WebSchemeRespo
 		return s.serveEmbedded("three_viewer/index.html", "text/html; charset=utf-8")
 	case clean == "/viewer.js":
 		return s.serveEmbedded("three_viewer/viewer.js", "text/javascript; charset=utf-8")
+	case clean == "/loaders_cad.js":
+		return s.serveEmbedded("three_viewer/loaders_cad.js", "text/javascript; charset=utf-8")
+	case clean == "/loaders_sci.js":
+		return s.serveEmbedded("three_viewer/loaders_sci.js", "text/javascript; charset=utf-8")
 	case strings.HasPrefix(clean, "/three/"):
 		return s.serveThreeRuntime(strings.TrimPrefix(clean, "/three/"))
 	case strings.HasPrefix(clean, "/model/"):
@@ -304,9 +308,9 @@ func mimeForPath(name string) string {
 		return "image/x-exr"
 	case ".tza":
 		return "application/octet-stream"
-	case ".xml", ".dae", ".amf":
+	case ".xml", ".dae", ".amf", ".gml", ".vtp", ".vtu", ".vti", ".vtr", ".vts", ".vtm":
 		return "application/xml; charset=utf-8"
-	case ".txt", ".obj", ".mtl", ".usda", ".wrl", ".vrml", ".xyz", ".pcd", ".vtk", ".md":
+	case ".txt", ".obj", ".mtl", ".usda", ".wrl", ".vrml", ".xyz", ".pcd", ".vtk", ".off", ".pts", ".ptx", ".dxf", ".ifc", ".step", ".stp", ".stpnc", ".p21", ".210", ".iges", ".igs", ".brep", ".nhdr", ".mhd", ".md":
 		return "text/plain; charset=utf-8"
 	default:
 		return "application/octet-stream"

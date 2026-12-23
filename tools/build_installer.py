@@ -132,7 +132,7 @@ def verify_stage(stage_dir, name, additions):
         if required not in notices:
             sys.exit(f"generated notices have no {required}")
     embedded = (stage_dir / EMBEDDED_NAME).read_text(encoding="utf-8")
-    for required in ("Three.js", "three-gpu-pathtracer", "oidn-webgpu", "Apache License", "The MIT License", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
+    for required in ("Three.js", "three-gpu-pathtracer", "oidn-webgpu", "occt-import-js", "web-ifc", "openvdb", "dicom-parser", "Apache License", "The MIT License", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
         if required not in embedded:
             sys.exit(f"embedded notices have no {required}")
     for required in (
@@ -143,18 +143,33 @@ def verify_stage(stage_dir, name, additions):
         "three/build/three.webgpu.js",
         "three/examples/jsm/controls/OrbitControls.js",
         "three/examples/jsm/environments/RoomEnvironment.js",
+        "three/examples/jsm/objects/GaussianSplat.js",
+        "three/examples/jsm/objects/MarchingCubes.js",
         "three/examples/jsm/tsl/display/GTAONode.js",
         "three/examples/jsm/tsl/display/FXAANode.js",
+        "three/examples/jsm/tsl/utils/Raymarching.js",
         "three/examples/jsm/loaders/GLTFLoader.js",
         "three/examples/jsm/loaders/FBXLoader.js",
         "three/examples/jsm/loaders/OBJLoader.js",
         "three/examples/jsm/loaders/USDLoader.js",
+        "three/examples/jsm/loaders/SPLATLoader.js",
+        "three/examples/jsm/loaders/SPZLoader.js",
+        "three/examples/jsm/loaders/GaussianSplatPLYLoader.js",
+        "three/examples/jsm/loaders/NRRDLoader.js",
         "three/examples/jsm/libs/draco/draco_decoder.wasm",
         "three/examples/jsm/libs/basis/basis_transcoder.wasm",
         "three/addons/three-mesh-bvh/src/index.js",
         "three/addons/three-gpu-pathtracer/src/webgpu/index.js",
         "three/addons/oidn-webgpu/dist/oidn.js",
         "three/addons/oidn-weights/rt_hdr_alb_nrm_small.tza",
+        "three/addons/occt-import-js/dist/occt-import-js.wasm",
+        "three/addons/web-ifc/web-ifc.wasm",
+        "three/addons/dxf-parser/dist/dxf-parser.js",
+        "three/addons/openvdb/index.js",
+        "three/addons/dicom-parser/dist/dicomParser.min.js",
+        "three/addons/netcdfjs/lib/index.js",
+        "three/addons/iobuffer/lib/iobuffer.js",
+        "three/addons/laz-perf/lib/web/laz-perf.wasm",
         "three/LICENSE",
     ):
         if not (stage_dir / required).is_file():

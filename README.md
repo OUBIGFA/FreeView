@@ -88,9 +88,11 @@ PSD、PSB 和 SVG 可以直接打开。要在文件夹或压缩包中浏览 AI�
 
 | 类别与扩展名 | 可以查看什么 |
 | --- | --- |
-| **通用 3D 场景与模型**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.kmz` `.3ds` `.wrl` `.vrml` `.lwo` `.md2` | 查看完整场景、PBR 材质与贴图；支持材质、材质（线条）、白模、白模（线条）、纯线框、无光照、法线、MatCap 与 UV 网格；可播放和拖动动画进度，并在“3D 检查”中切换光照、快捷视角与场景层级 |
-| **网格、体素与 3D 打印**<br>`.stl` `.ply` `.3mf` `.amf` `.drc` `.vox` `.vtk` | 实时旋转检查几何体与拓扑布线，切换网格地面、坐标轴、地面阴影、正交视图、隐藏背面与自动旋转 |
-| **点云**<br>`.pcd` `.xyz` | 预览三维扫描与点云数据 |
+| **通用 3D 场景与模型**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.kmz` `.3ds` `.wrl` `.vrml` `.lwo` `.md2` | 查看完整场景、PBR 材质与贴图；支持材质、材质（线条）、白模、白模（线条）、纯线框、无光照、法线、MatCap 与 UV 网格；支持 WebGPU 光线追踪、AI 降噪、环境光遮蔽与色调映射，可播放动画并在“3D 检查”中切换光照、快捷视角与场景层级 |
+| **网格、体素与 3D 打印**<br>`.stl` `.ply` `.3mf` `.amf` `.off` `.drc` `.vox` | 实时旋转检查几何体与拓扑布线，切换网格地面、坐标轴、地面阴影、正交视图、隐藏背面与自动旋转 |
+| **CAD 与建筑 BIM**<br>`.step` `.stp` `.stpnc` `.p21` `.210` `.iges` `.igs` `.dxf` `.fcstd` `.brep` `.ifc` `.gml` | 预览 SolidWorks、Fusion 360、Rhino、AutoCAD、FreeCAD、Revit 等导出的工业零件与建筑模型 |
+| **3D 高斯泼溅与点云**<br>`.splat` `.spz` `.ksplat` `.ply` `.pcd` `.xyz` `.pts` `.ptx` `.las` `.laz` | 实时预览 3DGS 重建场景和激光雷达点云 |
+| **体数据与科学 / 医学 3D**<br>`.vdb` `.vtk` `.vtp` `.vtu` `.vti` `.vtr` `.vts` `.vtm` `.nc` `.cdf` `.ncdf` `.dcm` `.nrrd` `.nhdr` `.mhd` `.mha` | 预览 OpenVDB 体积与等值面、VTK 网格、NetCDF 科学场以及 DICOM / NRRD / MetaIO 医学三维体数据 |
 | **Blender / ZBrush / Substance / Cinema 4D 工程**<br>`.blend` `.blend1` `.ztl` `.zpr` `.zmt` `.zbp` 等 11 种 ZBrush 格式、`.spp` `.spt` `.spsm` 等 6 种 Substance 格式、`.c4d` | 打开工程时，优先显示可读取的模型。可以切换部件、调整雕刻层强度、单独查看贴图通道或检查外部贴图 |
 
 按住左键拖动可旋转视角。按住右键或 <kbd>Shift</kbd> + 左键拖动可平移。滚动滚轮可缩放。双击或点“重置视角”可回到初始位置。

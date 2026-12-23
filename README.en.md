@@ -88,9 +88,11 @@ If an EPS or older AI file lacks an embedded preview, select **Install Ghostscri
 
 | Category and extensions | What you can see |
 | --- | --- |
-| **3D scenes and interchange**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.kmz` `.3ds` `.wrl` `.vrml` `.lwo` `.md2` | Inspect full scenes, PBR materials, and textures. Switch between Material, Material + Wire, Clay, Clay + Wire, Wireframe, Unlit, Normals, MatCap, and UV Grid. Play or scrub animations, change lighting or camera views, and toggle scene hierarchy nodes in **3D Inspector** |
-| **Meshes, voxels, and 3D printing**<br>`.stl` `.ply` `.3mf` `.amf` `.drc` `.vox` `.vtk` | Orbit models and inspect topology. Toggle grid, axes, ground shadow, orthographic projection, backface culling, and auto rotate |
-| **Point clouds**<br>`.pcd` `.xyz` | Inspect 3D scans and point cloud datasets |
+| **3D scenes and interchange**<br>`.glb` `.gltf` `.fbx` `.obj` `.usd` `.usda` `.usdc` `.usdz` `.dae` `.kmz` `.3ds` `.wrl` `.vrml` `.lwo` `.md2` | Inspect full scenes, PBR materials, and textures. Switch between Material, Material + Wire, Clay, Clay + Wire, Wireframe, Unlit, Normals, MatCap, and UV Grid. Enable WebGPU ray tracing, AI denoising, ambient occlusion, and tone mapping, play or scrub animations, and toggle scene hierarchy nodes in **3D Inspector** |
+| **Meshes, voxels, and 3D printing**<br>`.stl` `.ply` `.3mf` `.amf` `.off` `.drc` `.vox` | Orbit models and inspect topology. Toggle grid, axes, ground shadow, orthographic projection, backface culling, and auto rotate |
+| **CAD and BIM**<br>`.step` `.stp` `.stpnc` `.p21` `.210` `.iges` `.igs` `.dxf` `.fcstd` `.brep` `.ifc` `.gml` | Preview engineering parts and building models exported from SolidWorks, Fusion 360, Rhino, AutoCAD, FreeCAD, and Revit |
+| **3D Gaussian Splatting and point clouds**<br>`.splat` `.spz` `.ksplat` `.ply` `.pcd` `.xyz` `.pts` `.ptx` `.las` `.laz` | Inspect real-time 3DGS reconstructions and LiDAR point clouds |
+| **Volumes and scientific / medical 3D**<br>`.vdb` `.vtk` `.vtp` `.vtu` `.vti` `.vtr` `.vts` `.vtm` `.nc` `.cdf` `.ncdf` `.dcm` `.nrrd` `.nhdr` `.mhd` `.mha` | Preview OpenVDB volumes and level sets, VTK meshes, NetCDF fields, and DICOM / NRRD / MetaIO medical volumes |
 | **Blender, ZBrush, Substance, and Cinema 4D projects**<br>`.blend` `.blend1`, 11 ZBrush formats (`.ztl`, `.zpr`, `.zmt`, etc.), 6 Substance formats (`.spp`, `.spt`, `.spsm`, etc.), `.c4d` | Open the saved model when available. Toggle parts, adjust sculpt layers, isolate texture channels, or check external textures |
 
 Drag with the left mouse button to orbit. Right-drag or hold <kbd>Shift</kbd> and drag to pan. Scroll to zoom. Double-click or select **Reset view** to recenter.
