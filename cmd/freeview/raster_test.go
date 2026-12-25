@@ -6,7 +6,9 @@ import (
 	"encoding/binary"
 	"image"
 	"image/color"
+	"image/gif"
 	"image/jpeg"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -246,6 +248,163 @@ func TestJPEGArchiveAndClipboardKeepOriginalResolution(t *testing.T) {
 		p := v.slots[v.front.Get()].Get().Pixels
 		if p == nil || p.Rect.Dx() > 850 {
 			t.Error("clipboard replaced the fitted display with a full-size image")
+		}
+	})
+	app.Settle()
+}
+
+func TestClampBitmapSizeAndFeatureLevels(t *testing.T) {
+	cases := []struct {
+		w, h, limit int
+		wantW, wantH int
+	}{
+		{2400, 1600, 16384, 2400, 1600},
+		{16384, 7654, 16384, 16384, 7654},
+		{16498, 7654, 16384, 16384, 7601},
+		{7654, 16498, 16384, 7601, 16384},
+		{32768, 1000, 16384, 16384, 500},
+		{1200, 30000, 16384, 655, 16384},
+		{20000, 1, 16384, 16384, 1},
+		{16498, 7654, 8192, 8192, 3801},
+	}
+	for _, tc := range cases {
+		gotW, gotH := clampBitmapSize(tc.w, tc.h, tc.limit)
+		if gotW != tc.wantW || gotH != tc.wantH {
+			t.Errorf("clampBitmapSize(%d, %d, %d) = %dx%d, want %dx%d", tc.w, tc.h, tc.limit, gotW, gotH, tc.wantW, tc.wantH)
+		}
+		if !fitsDisplayBitmap(gotW, gotH, tc.limit) {
+			t.Errorf("clamped %dx%d still exceeds limit %d", gotW, gotH, tc.limit)
+		}
+	}
+	if fitsDisplayBitmap(16498, 7654, 16384) {
+		t.Error("fitsDisplayBitmap accepted width above limit")
+	}
+	levelCases := []struct {
+		level uint32
+		want  int
+	}{
+		{0xc100, 16384},
+		{0xb000, 16384},
+		{0xa100, 8192},
+		{0xa000, 8192},
+		{0x9300, 4096},
+		{0x9100, 2048},
+	}
+	for _, tc := range levelCases {
+		if got := maxBitmapSideForFeatureLevel(tc.level); got != tc.want {
+			t.Errorf("maxBitmapSideForFeatureLevel(0x%X) = %d, want %d", tc.level, got, tc.want)
+		}
+	}
+}
+
+func oversizedPNGFile(t *testing.T, dir, name string, w, h int) string {
+	t.Helper()
+	m := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			m.SetRGBA(x, y, color.RGBA{40, 120, 210, 255})
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, m); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, b.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestOversizedPNGDisplaysWithinBitmapLimit(t *testing.T) {
+	dir := t.TempDir()
+	wide := oversizedPNGFile(t, dir, "wide.png", 16498, 16)
+	tall := oversizedPNGFile(t, dir, "tall.png", 16, 16498)
+
+	app, v := inspectViewer(t)
+	app.Post(func() { v.update(func(c *settings.Config) { c.SmoothZoom = false }) })
+	app.Settle()
+	app.DropFiles("id:viewport", fileURI(wide))
+	app.WaitUntil(5*time.Second, func() bool {
+		return v.img.Get().item.Path == wide && v.rasters[v.front.Get()].cancel == nil
+	})
+	limit := displayBitmapLimit()
+	app.Post(func() {
+		s := v.img.Get()
+		if s.pic.Width != 16498 || s.pic.Height != 16 {
+			t.Fatalf("metadata lost original size: %dx%d", s.pic.Width, s.pic.Height)
+		}
+		p := v.slots[v.front.Get()].Get().Pixels
+		if p == nil || p.Rect.Dx() > limit || p.Rect.Dy() > limit || p.Rect.Dx() != limit {
+			t.Fatalf("wide smooth=off bitmap=%v limit=%d", p, limit)
+		}
+	})
+	app.Settle()
+
+	// Clipboard must still export the unscaled original resolution.
+	app.Key("ctrl+c")
+	app.WaitUntil(5*time.Second, func() bool { return len(app.ClipboardImage) > 0 })
+	copied, _, err := image.DecodeConfig(bytes.NewReader(app.ClipboardImage))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied.Width != 16498 || copied.Height != 16 {
+		t.Fatalf("clipboard scaled oversized original: %dx%d", copied.Width, copied.Height)
+	}
+
+	// Smooth zoom on + 100% zoom on tall oversized image must also clamp.
+	app.Post(func() {
+		v.update(func(c *settings.Config) { c.SmoothZoom = true })
+		v.open(tall)
+	})
+	app.Settle()
+	app.WaitUntil(5*time.Second, func() bool {
+		return v.img.Get().item.Path == tall && v.rasters[v.front.Get()].cancel == nil
+	})
+	app.Post(func() { v.zoomTo(1, v.center()) })
+	app.Settle()
+	app.WaitUntil(5*time.Second, func() bool {
+		p := v.slots[v.front.Get()].Get().Pixels
+		return p != nil && p.Rect.Dy() == limit && v.rasters[v.front.Get()].cancel == nil
+	})
+	app.Post(func() {
+		p := v.slots[v.front.Get()].Get().Pixels
+		if p == nil || p.Rect.Dx() > limit || p.Rect.Dy() > limit {
+			t.Fatalf("tall 100%% bitmap=%v limit=%d", p, limit)
+		}
+	})
+	app.Settle()
+}
+
+func TestOversizedAnimationClampsPlaybackFrames(t *testing.T) {
+	dir := t.TempDir()
+	palette := color.Palette{color.RGBA{30, 80, 160, 255}, color.RGBA{200, 90, 40, 255}}
+	frame0 := image.NewPaletted(image.Rect(0, 0, 16498, 4), palette)
+	frame1 := image.NewPaletted(image.Rect(0, 0, 16498, 4), palette)
+	for i := range frame1.Pix {
+		frame1.Pix[i] = 1
+	}
+	var b bytes.Buffer
+	if err := gif.EncodeAll(&b, &gif.GIF{
+		Image: []*image.Paletted{frame0, frame1},
+		Delay: []int{5, 5},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "wide.gif")
+	if err := os.WriteFile(path, b.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app, v := inspectViewer(t)
+	app.DropFiles("id:viewport", fileURI(path))
+	app.WaitUntil(5*time.Second, func() bool {
+		return v.img.Get().item.Path == path && v.extras.player != nil
+	})
+	limit := displayBitmapLimit()
+	app.Post(func() {
+		p := v.slots[v.front.Get()].Get().Pixels
+		if p == nil || p.Rect.Dx() > limit || p.Rect.Dy() > limit {
+			t.Fatalf("oversized animation frame=%v limit=%d", p, limit)
 		}
 	})
 	app.Settle()

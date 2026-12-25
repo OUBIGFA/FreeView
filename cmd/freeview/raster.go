@@ -35,8 +35,10 @@ func (v *viewer) rasterRequest(pic picture.Picture, scale float64) rasterRequest
 		scale = 1 // disabling smooth shrinking uses the original sampling
 	}
 	scale = math.Min(1, scale)
-	return rasterRequest{max(1, int(math.Ceil(float64(pic.Width)*scale))),
-		max(1, int(math.Ceil(float64(pic.Height)*scale))), v.cfg.Get().ColorManagement}
+	w := max(1, int(math.Ceil(float64(pic.Width)*scale)))
+	h := max(1, int(math.Ceil(float64(pic.Height)*scale)))
+	w, h = clampBitmapSize(w, h, displayBitmapLimit())
+	return rasterRequest{w, h, v.cfg.Get().ColorManagement}
 }
 
 // Initial requests use the next image's own dimensions and EXIF orientation,
@@ -111,10 +113,12 @@ func (v *viewer) decodeRaster(k int, pic picture.Picture, request rasterRequest,
 			var pixels *image.RGBA
 			var err error
 			decode := func() {
+				limit := resolveDisplayBitmapLimit(request.w, request.h)
+				decodeW, decodeH := clampBitmapSize(request.w, request.h, limit)
 				if animatedPicture(pic) {
 					pixels, err = anim.Preview(pic.Data, cacheBytes/2)
 					if err == nil {
-						pixels = picture.Scale(pixels, request.w, request.h)
+						pixels = picture.Scale(pixels, decodeW, decodeH)
 					}
 					return
 				}
@@ -123,10 +127,10 @@ func (v *viewer) decodeRaster(k int, pic picture.Picture, request rasterRequest,
 				// full-image codec; do not send them through generic TIFF color decode.
 				profileRaster := pic.Format == "jpeg" || pic.Format == "png" || pic.Format == "webp" || pic.Format == "tiff"
 				if converted && profileRaster {
-					pixels, err = colorprofile.ConvertScaled(pic.Data, to, request.w, request.h)
+					pixels, err = colorprofile.ConvertScaled(pic.Data, to, decodeW, decodeH)
 				} else {
-					pixels, err = picture.DecodeDisplayProgress(pic, request.w, request.h, func(original *image.RGBA) {
-						if speculative {
+					pixels, err = picture.DecodeDisplayProgress(pic, decodeW, decodeH, func(original *image.RGBA) {
+						if speculative || !fitsDisplayBitmap(original.Rect.Dx(), original.Rect.Dy(), limit) {
 							return
 						}
 						v.cx.Post(func() {
@@ -145,9 +149,9 @@ func (v *viewer) decodeRaster(k int, pic picture.Picture, request rasterRequest,
 				// A valid PSD header can still lack a usable merged composite.
 				// Preserve the explicitly enabled upstream preview fallback.
 				if err != nil && design && ctx.Err() == nil {
-					pixels, err = renderDesign(ctx, pic.Data, max(request.w, request.h))
+					pixels, err = renderDesign(ctx, pic.Data, max(decodeW, decodeH))
 					if err == nil {
-						pixels = picture.Scale(pixels, request.w, request.h)
+						pixels = picture.Scale(pixels, decodeW, decodeH)
 					}
 				}
 			}
@@ -188,6 +192,7 @@ func (v *viewer) finishRaster(k int, seq uint64, pixels *image.RGBA, err error) 
 		}
 		return
 	}
+	r.request.w, r.request.h = clampBitmapSize(r.request.w, r.request.h, displayBitmapLimit())
 	v.slots[k].Set(core.ImageSource{Pixels: pixels})
 	v.slotBytes[k] = int64(len(pixels.Pix)) * 2
 	v.loaded(k, nil)

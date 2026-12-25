@@ -11,6 +11,7 @@ import (
 
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
 	"github.com/OUBIGFA/FreeView/internal/anim"
+	"github.com/OUBIGFA/FreeView/internal/picture"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
@@ -44,6 +45,18 @@ func (v *viewer) withAnimation(fn func()) {
 	ctx := e.work
 	v.background(func() {
 		a, err := anim.DecodeContext(ctx, data, cacheBytes/2)
+		if err == nil {
+			limit := resolveDisplayBitmapLimit(a.Width, a.Height)
+			if cw, ch := clampBitmapSize(a.Width, a.Height, limit); cw != a.Width || ch != a.Height {
+				for i := range a.Frames {
+					if ctx.Err() != nil {
+						return
+					}
+					a.Frames[i].Image = picture.Scale(a.Frames[i].Image, cw, ch)
+				}
+				a.Width, a.Height = cw, ch
+			}
+		}
 		v.cx.Post(func() {
 			if seq != e.seq {
 				return
