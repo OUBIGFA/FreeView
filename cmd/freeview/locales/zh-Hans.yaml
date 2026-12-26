@@ -349,8 +349,11 @@ prefsExternalEditor: 外部编辑器
 prefsExternalEditorHint: “用外部编辑器打开”使用的程序；未设置时第一次使用会询问
 prefsTargetFolder: 复制和移动的目标文件夹
 prefsTargetFolderHint: 未设置时每次都询问
-prefsDefaultAppsGroup: 默认应用
-prefsDefaultAppsHint: 按扩展名查找当前应用，在 Windows 系统设置中更改
+prefsDefaultApps: 默认应用
+prefsDefaultAppsGroup: 文件关联
+prefsDefaultAppsHint: 可在左侧搜索扩展名或应用名称，在 Windows 中更改默认应用后，返回这里点“刷新状态”
+prefsDefaultAppsLoading: 正在读取默认应用…
+prefsDefaultAppsCount: "{count} 种格式"
 prefsDefaultAppOpen: 打开系统设置
 prefsDefaultAppNotSet: 未设置
 prefsNotSet: 未设置

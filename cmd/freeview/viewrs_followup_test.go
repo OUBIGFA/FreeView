@@ -371,15 +371,45 @@ func TestPrintPreviewSelectionAndInjectedJob(t *testing.T) {
 	})
 }
 
+func TestDefaultAppsSearchBeforeOpeningCategory(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	originalRead := readDefaultApps
+	var lookups atomic.Int32
+	readDefaultApps = func([]string) []associations.Entry {
+		if lookups.Add(1) == 1 {
+			return []associations.Entry{}
+		}
+		return []associations.Entry{{Extension: ".png", Application: "Photos"}}
+	}
+	t.Cleanup(func() { readDefaultApps = originalRead })
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return preferences{v: newViewer(cx)}.Render(cx)
+	}, nsgotest.Size(820, 560), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en"}))
+	app.Type("id:settings-search", "Default apps")
+	app.WaitUntil(2*time.Second, func() bool {
+		return app.Exists("id:default-apps-refresh") && strings.Contains(strings.Join(app.Texts(), " "), "Nothing matches")
+	})
+	app.Press("id:default-apps-refresh")
+	app.WaitFor("id:default-app-extension-png", 2*time.Second)
+	app.Press("id:settings-nav-default-apps")
+	if !app.Exists("id:default-app-extension-png") || lookups.Load() != 2 {
+		t.Fatal("opening Default apps did not reuse the refreshed search results")
+	}
+}
+
 func TestDefaultAppsSnapshotAndSingleSettingsAction(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
 	var lookups atomic.Int32
 	originalRead := readDefaultApps
 	readDefaultApps = func([]string) []associations.Entry {
-		lookups.Add(1)
+		if lookups.Add(1) > 1 {
+			return []associations.Entry{{Extension: ".jpg", Application: "Photos"}}
+		}
 		return []associations.Entry{
+			{Extension: ".avif"},
 			{Extension: ".jpg", Application: "Photos"},
 			{Extension: ".png", Application: "Paint"},
+			{Extension: ".bmp", Application: "Photos"},
 		}
 	}
 	t.Cleanup(func() { readDefaultApps = originalRead })
@@ -394,12 +424,29 @@ func TestDefaultAppsSnapshotAndSingleSettingsAction(t *testing.T) {
 
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return preferences{v: newViewer(cx)}.Render(cx)
-	}, nsgotest.Size(1040, 700))
+	}, nsgotest.Size(820, 560), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-Hans"}))
 	if got := lookups.Load(); got != 0 {
 		t.Fatalf("initial association lookups = %d", got)
 	}
 	app.Press("id:settings-nav-files")
-	app.WaitFor("id:settings-files-default-app-jpg", 3*time.Second)
+	app.Settle()
+	if app.Exists("id:default-apps-open") || lookups.Load() != 0 {
+		t.Fatal("Files still includes or queries default apps")
+	}
+	app.Press("id:settings-nav-default-apps")
+	jpg := app.WaitFor("id:default-app-extension-jpg", 3*time.Second)
+	bmp := app.Find("id:default-app-extension-bmp")
+	if bmp.Parent.ID != jpg.Parent.ID || bmp.Frame.Origin.X+bmp.Frame.Size.Width+8 > jpg.Frame.Origin.X {
+		t.Fatal("extensions for the same app must be grouped, sorted and spaced apart")
+	}
+	if texts := strings.Join(app.Texts(), " "); !strings.Contains(texts, "Photos 2 种格式") || strings.Index(texts, "未设置") < strings.Index(texts, "Paint") {
+		t.Fatalf("missing format count or unassigned formats not last: %s", texts)
+	}
+	app.Type("id:settings-search", ".JPG")
+	app.WaitFor("id:default-app-extension-jpg", time.Second)
+	if app.Exists("id:default-app-extension-bmp") || app.Exists("id:default-app-extension-png") {
+		t.Fatal("an extension search included unrelated formats")
+	}
 	app.Press("id:settings-nav-browse")
 	app.Press("id:settings-nav-general")
 	app.Settle()
@@ -408,6 +455,9 @@ func TestDefaultAppsSnapshotAndSingleSettingsAction(t *testing.T) {
 	}
 	app.Type("id:settings-search", "Photos")
 	app.WaitFor("id:default-apps-open", 2*time.Second)
+	if !app.Exists("id:default-app-extension-bmp") || !app.Exists("id:default-app-extension-jpg") || app.Exists("id:default-app-extension-png") {
+		t.Fatal("search by app name lost or mixed file associations")
+	}
 	if app.Exists("id:default-app-open-jpg") {
 		t.Fatal("default app row repeats the settings action")
 	}
@@ -434,7 +484,10 @@ func TestDefaultAppsSnapshotAndSingleSettingsAction(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 	app.Press("id:default-apps-refresh")
-	app.WaitUntil(2*time.Second, func() bool { return lookups.Load() == 2 })
+	app.WaitUntil(2*time.Second, func() bool { return lookups.Load() == 2 && !app.Exists("id:default-app-extension-bmp") })
+	if !app.Exists("id:default-app-extension-jpg") {
+		t.Fatal("refresh lost the matching extension")
+	}
 }
 
 func TestGPSButtonOpensMapOnlyWhenPressed(t *testing.T) {

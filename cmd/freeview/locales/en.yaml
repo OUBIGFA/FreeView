@@ -349,9 +349,12 @@ prefsExternalEditor: External editor
 prefsExternalEditorHint: The program Open in external editor runs; asked for the first time when not set
 prefsTargetFolder: Folder to copy and move to
 prefsTargetFolderHint: Asked for each time when not set
-prefsDefaultAppsGroup: Default apps
-prefsDefaultAppsHint: Find a file extension here, then change its app in Windows Settings
-prefsDefaultAppOpen: Open System Settings
+prefsDefaultApps: Default apps
+prefsDefaultAppsGroup: File types
+prefsDefaultAppsHint: Search by extension or app name on the left, then select Refresh status after changing defaults in Windows Settings
+prefsDefaultAppsLoading: Reading default apps…
+prefsDefaultAppsCount: "File types: {count}"
+prefsDefaultAppOpen: Open Windows Settings
 prefsDefaultAppNotSet: Not set
 prefsNotSet: Not set
 prefsChoose: Choose…

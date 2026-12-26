@@ -34,11 +34,11 @@
     },
     {
       "path": "assets/screenshots/FreeView-preferences.png",
-      "source": "FreeView native Browse settings with the default bottom trigger height, private Windows desktop, 2026-12-02",
+      "source": "FreeView native Browse settings with the Default apps sidebar entry, private Windows desktop, 2026-12-26",
       "license": "GPL-3.0-only",
       "reason": "README preview of the Preferences window",
-      "bytes": 43488,
-      "sha256": "5c7c4973eeeda4022a835147fba38dbf2cbe7e3d608e7cd964db122e0a81c2f4"
+      "bytes": 63127,
+      "sha256": "220bab7a54f30457e807e3cd2bda48bd5542616a20ff621cbf3f4fe38e647879"
     },
     {
       "path": "assets/screenshots/FreeView-lightbox.png",

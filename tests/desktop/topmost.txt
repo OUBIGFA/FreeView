@@ -15,8 +15,8 @@ omouse 0x202 0 950 97
 sleep 300
 topmost true
 # Open About and request an update reply without contacting GitHub
-omouse 0x201 1 55 356
-omouse 0x202 0 55 356
+omouse 0x201 1 55 398
+omouse 0x202 0 55 398
 sleep 300
 omouse 0x201 1 920 453
 omouse 0x202 0 920 453

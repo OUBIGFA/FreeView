@@ -95,8 +95,11 @@ func TestPreferencesLayoutMatrix(t *testing.T) {
 					cx.SetTheme(lightboxTheme())
 					return preferences{v: newViewer(cx)}.Render(cx)
 				}, nsgotest.Size(820, 560), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: locale, Dark: dark}))
-				for _, id := range []string{"general", "display", "browse", "files", "mouse", "keyboard", "about"} {
+				for _, id := range []string{"general", "display", "browse", "files", "default-apps", "mouse", "keyboard", "about"} {
 					app.Press("id:settings-nav-" + id)
+					if id == "default-apps" {
+						app.WaitFor("id:default-app-extension-jpg", time.Second)
+					}
 					pane := app.Find("id:settings-page")
 					if pane.Content.Width > pane.Frame.Size.Width+1 {
 						t.Errorf("%s content overflows: %v > %v", id, pane.Content.Width, pane.Frame.Size.Width)

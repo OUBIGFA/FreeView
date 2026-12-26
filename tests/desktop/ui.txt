@@ -1,6 +1,6 @@
 # UI acceptance on tools/deskrun's private Windows desktop
 # Run in an empty ignored work folder with a fresh APPDATA and no image argument
-# Expected captures: empty window, themed context menu, seven settings pages
+# Expected captures: empty window, themed context menu, eight settings pages
 # Sidebar coordinates use the default 1040 x 700 client at 100% scaling
 sleep 800
 shot empty.png
@@ -39,14 +39,18 @@ sleep 200
 oshot settings-files.png
 omouse 0x201 1 75 274
 omouse 0x202 0 75 274
-sleep 200
-oshot settings-mouse.png
+sleep 1000
+oshot settings-default-apps.png
 omouse 0x201 1 75 316
 omouse 0x202 0 75 316
 sleep 200
-oshot settings-keyboard.png
+oshot settings-mouse.png
 omouse 0x201 1 75 358
 omouse 0x202 0 75 358
+sleep 200
+oshot settings-keyboard.png
+omouse 0x201 1 75 400
+omouse 0x202 0 75 400
 sleep 200
 oshot settings-about.png
 responsive main

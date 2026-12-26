@@ -121,6 +121,7 @@ const (
 	prefsPanelPadding core.Points = 20
 	prefsRowHeight    core.Points = 60
 	prefsGroupGap     core.Points = 40
+	defaultAppsID                 = "default-apps"
 )
 
 type preferences struct {
@@ -136,7 +137,10 @@ var readDefaultApps = associations.Snapshot
 // pane. Rows use nsgo's form controls; ui.Settings would add a second
 // scroll view and its own page padding here.
 func (p preferences) Render(cx *core.Scope) core.Node {
-	p.defaultApps = core.NewSignalFunc(cx, []associations.Entry(nil), slices.Equal[[]associations.Entry])
+	p.defaultApps = core.NewSignalFunc(cx, []associations.Entry(nil), func(a, b []associations.Entry) bool {
+		// nil means not loaded, distinct from a completed empty snapshot.
+		return (a == nil) == (b == nil) && slices.Equal(a, b)
+	})
 	p.appsBusy = core.NewSignal(cx, false)
 	p.refreshApps = func() {
 		if p.appsBusy.GetUntracked() {
@@ -165,7 +169,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	category, query := core.NewSignal(cx, "general"), core.NewSignal(cx, "")
 	resets := core.NewSignal(cx, 0)
 	cx.Effect(func() {
-		if (category.Get() == "files" || strings.TrimSpace(query.Get()) != "") && p.defaultApps.GetUntracked() == nil {
+		if (category.Get() == defaultAppsID || strings.TrimSpace(query.Get()) != "") && p.defaultApps.GetUntracked() == nil {
 			p.refreshApps()
 		}
 	})
@@ -205,7 +209,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	page := core.Dynamic(func(cx *core.Scope) core.Node {
 		resets.Get()
 		id, q := category.Get(), strings.TrimSpace(query.Get())
-		if id == "files" || q != "" {
+		if id == defaultAppsID || q != "" {
 			p.defaultApps.Get()
 		}
 		all := core.Untracked(cx, func() []ui.SettingsCategory { return tipSearch(p.categories(cx)) })
@@ -386,6 +390,9 @@ func prefsRows(cx *core.Scope, categories []ui.SettingsCategory, searching bool)
 		var groups []core.Node
 		for _, g := range c.Groups {
 			var rows []core.Node
+			if c.ID == defaultAppsID {
+				g.Items = defaultAppRows(cx, g.Items)
+			}
 			for _, item := range g.Items {
 				id := "settings-" + c.ID + "-" + item.ID
 				if item.Content != nil {
@@ -584,56 +591,76 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 						})
 					})},
 			}},
-			p.defaultAppGroups(cx),
 		}, p.designGroups(cx)...)},
+		p.defaultAppCategory(cx),
 		{ID: "mouse", Title: locales.PrefsMouse(cx), Description: locales.PrefsMouseHint(cx), Icon: solar.Mouse, Groups: p.mouseGroups(cx)},
 		{ID: "keyboard", Title: locales.PrefsKeyboard(cx), Description: locales.PrefsKeyboardHint(cx), Icon: solar.Keyboard, Groups: p.keyboardGroups(cx)},
 		{ID: "about", Title: locales.PrefsAbout(cx), Description: locales.PrefsAboutHint(cx), Icon: solar.InfoCircle, Groups: aboutGroups(cx, v)},
 	}
 }
 
-// Group by handler to keep the file settings short. Individual extensions
-// and application names remain searchable in the existing settings search.
-func (p preferences) defaultAppGroups(cx *core.Scope) ui.SettingsGroup {
-	var items []ui.SettingsItem
-	byApp := map[string]int{}
-	for _, row := range p.defaultApps.Get() {
-		app := row.Application
+// Keep one searchable item per extension. Group only the matches so a
+// search for .png does not return every format opened by the same app.
+func (p preferences) defaultAppCategory(cx *core.Scope) ui.SettingsCategory {
+	group := ui.SettingsGroup{ID: "associations", Title: locales.PrefsDefaultAppsGroup(cx), Actions: []core.Node{
+		headingTip{infoTip(cx, "tip-default-apps", locales.PrefsDefaultAppsHint(cx))},
+		ui.Button{TestID: "default-apps-refresh", Text: locales.DesignRefresh(cx), Variant: ui.ButtonGhost,
+			Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, Disabled: p.appsBusy.Get, OnPress: p.refreshApps},
+		ui.Button{TestID: "default-apps-open", Text: locales.PrefsDefaultAppOpen(cx), Variant: ui.ButtonPrimary,
+			Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody},
+			OnPress: func() { p.v.openWebURL(cx, associations.SettingsURL()) }},
+	}}
+	entries := p.defaultApps.Get()
+	group.Items = make([]ui.SettingsItem, 0, len(entries))
+	for _, entry := range entries {
+		app := entry.Application
 		if app == "" {
 			app = locales.PrefsDefaultAppNotSet(cx)
 		}
-		index, ok := byApp[app]
-		if !ok {
-			index = len(items)
-			byApp[app] = index
-			items = append(items, ui.SettingsItem{ID: "default-app-" + strings.TrimPrefix(row.Extension, "."), Title: app})
+		group.Items = append(group.Items, ui.SettingsItem{Title: app, Description: entry.Extension})
+	}
+	if len(entries) == 0 {
+		group.Items = []ui.SettingsItem{{ID: "status", Title: pick(entries == nil, locales.PrefsDefaultAppsLoading(cx), locales.PrefsEmpty(cx))}}
+	}
+	return ui.SettingsCategory{ID: defaultAppsID, Title: locales.PrefsDefaultApps(cx), Description: locales.PrefsDefaultAppsHint(cx),
+		Icon: solar.LinkMinimalistic2, Groups: []ui.SettingsGroup{group}}
+}
+
+func defaultAppRows(cx *core.Scope, items []ui.SettingsItem) []ui.SettingsItem {
+	if len(items) == 1 && items[0].ID == "status" {
+		return items
+	}
+	var apps []string
+	byApp := make(map[string][]string)
+	unset := locales.PrefsDefaultAppNotSet(cx)
+	for _, item := range items {
+		if app := item.Title; app != unset && len(byApp[app]) == 0 {
+			apps = append(apps, app)
 		}
-		items[index].Keywords = append(items[index].Keywords, strings.ToUpper(row.Extension))
+		byApp[item.Title] = append(byApp[item.Title], item.Description)
 	}
-	for i := range items {
-		item := &items[i]
-		item.Content = core.Func(func(cx *core.Scope) core.Node {
-			formats := make([]core.Node, 0, len(item.Keywords))
-			for _, ext := range item.Keywords {
-				formats = append(formats, workLabel(cx, ext))
-			}
-			return core.View{Style: core.Style{Gap: 4, Padding: core.Symmetric(12, 0)}, Children: []core.Node{
-				ui.Text(item.Title, textBody, ui.Regular, ui.ColorsOf(cx).Text),
-				core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 8}, Children: formats},
-			}}
-		})
+	if len(byApp[unset]) > 0 {
+		apps = append(apps, unset)
 	}
-	if len(items) == 0 {
-		items = append(items, ui.SettingsItem{ID: "default-app-loading", Title: locales.DesignChecking(cx)})
+	var rows []ui.SettingsItem
+	colors := ui.ColorsOf(cx)
+	for _, app := range apps {
+		exts := byApp[app]
+		slices.Sort(exts)
+		var formats []core.Node
+		for _, ext := range exts {
+			formats = append(formats, core.Text{TestID: "default-app-extension-" + strings.TrimPrefix(ext, "."), Content: ext,
+				Style: core.Style{MinWidth: core.Pt(56), FlexShrink: core.NoShrink, LineHeight: 20, FontSize: textBody}, StyleFunc: ui.Colored(colors.Text)})
+		}
+		name := core.Text{Content: app, Style: core.Style{FontSize: textBody, FontWeight: ui.Semibold, LineHeight: 20}, StyleFunc: ui.Colored(colors.Text)}
+		count := workLabel(cx, locales.PrefsDefaultAppsCount(cx, strconv.Itoa(len(exts))))
+		row := core.View{Style: core.Style{Direction: core.Row, Gap: 20, Padding: core.Symmetric(16, 0)}, Children: []core.Node{
+			core.View{Style: core.Style{Width: core.Pt(136), FlexShrink: core.NoShrink, Gap: 4}, Children: []core.Node{name, count}},
+			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, RowGap: 4, ColumnGap: 8, MinWidth: core.Pt(0), FlexGrow: 1, FlexBasis: core.Pt(0)}, Children: formats},
+		}}
+		rows = append(rows, ui.SettingsItem{ID: strings.TrimPrefix(exts[0], "."), Content: row})
 	}
-	return ui.SettingsGroup{ID: "default-apps", Title: locales.PrefsDefaultAppsGroup(cx), Actions: []core.Node{
-		headingTip{infoTip(cx, "tip-default-apps", locales.PrefsDefaultAppsHint(cx))},
-		ui.Button{TestID: "default-apps-refresh", Text: locales.DesignRefresh(cx), Variant: ui.ButtonGhost,
-			Style: buttonStyle(), TextStyle: core.Style{FontSize: textSmall}, Disabled: p.appsBusy.Get, OnPress: p.refreshApps},
-		ui.Button{TestID: "default-apps-open", Text: locales.PrefsDefaultAppOpen(cx), Variant: ui.ButtonOutline,
-			Style: buttonStyle(), TextStyle: core.Style{FontSize: textSmall},
-			OnPress: func() { p.v.openWebURL(cx, associations.SettingsURL()) }},
-	}, Items: items}
+	return rows
 }
 
 func defaultAppExtensions() []string {
