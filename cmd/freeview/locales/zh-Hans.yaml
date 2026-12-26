@@ -176,6 +176,9 @@ actionMoveTo: 移动到文件夹
 actionOpenWith: 用外部编辑器打开
 actionProperties: 文件属性
 actionExportVideo: 导出实况照片视频
+actionEdit: 编辑图片
+actionExport: 批量导出
+actionPrint: 打印
 actionAnimPause: 动图暂停或播放
 actionAnimPrev: 动图上一帧
 actionAnimNext: 动图下一帧
@@ -205,6 +208,88 @@ pickFolder: 选择目标文件夹
 noMotion: 这张图片没有实况视频
 videoSaved: "已保存视频 {name}"
 videoSaveFailed: "无法保存视频：{error}"
+editorTitle: 编辑图片
+editorRatio: 裁剪比例
+editorFree: 自由
+editorHint: 在图片上拖动可裁剪
+editorTransform: 变换
+editorRotateLeft: 向左旋转
+editorRotateRight: 向右旋转
+editorFlipH: 水平翻转
+editorFlipV: 垂直翻转
+editorCrop: 裁剪
+editorCropReset: 重置裁剪
+editorCropSize: "{width} × {height}"
+editorColor: 色彩
+editorBrightness: 亮度
+editorContrast: 对比度
+editorSaturation: 饱和度
+editorGrayscale: 灰度
+editorInvert: 反色
+editorReset: 恢复原图
+editorOutput: 保存副本
+editorFormat: 格式
+editorQuality: JPEG 质量
+editorSave: 保存副本…
+editorSaving: 正在保存
+editorSaved: "副本已保存到 {path}"
+editorSaveFailed: "无法保存：{error}"
+editorSameSource: 请选择另一个文件名，避免覆盖原图
+editorLoading: 正在载入原图…
+editorLoadFailed: "无法载入图片：{error}"
+editorAnimatedNote: 动画图片只编辑第一帧
+exportTitle: 批量导出
+exportSelect: 要导出的图片
+exportCurrent: 仅当前
+exportAll: 全选
+exportSelectedCount: "已选择 {count} 张"
+exportOutput: 输出设置
+exportFolder: 目标文件夹
+exportFolderUnset: 尚未选择
+exportChooseFolder: 选择文件夹…
+exportSize: 最大边
+exportOriginalSize: 保持原尺寸
+exportSizeOption: "{size} 像素"
+exportNote: 同名文件自动编号，动图只导出第一帧
+exportStart: 开始导出
+exportWorking: 正在导出
+exportCancel: 取消导出
+exportProgress: "{done} / {total}"
+exportDone: "已导出 {count} 张图片到 {folder}"
+exportPartial: "已导出 {done} 张，{failed} 张失败，首个错误：{error}"
+exportCanceled: "已取消，已导出 {count} 张"
+exportFailed: "导出失败：{error}"
+exportNoSelection: 请至少选择一张图片
+exportNoFolder: 请选择目标文件夹
+printTitle: 打印
+printSelect: 要打印的图片
+printCount: "页数：{count}"
+printPaper: 纸张
+printPaperA4: A4
+printPaperA3: A3
+printPaperLetter: Letter
+printMargin: 页边距
+printMarginNone: 无
+printMarginNarrow: 窄（10 毫米）
+printMarginStandard: 标准（18 毫米）
+printOrientation: 方向
+printAuto: 自动
+printPortrait: 纵向
+printLandscape: 横向
+printFit: 完整显示
+printPreview: 打印预览
+printFill: 填满页面
+printScale: 缩放
+printPrevious: 上一页
+printNext: 下一页
+printLoading: 正在准备预览…
+printPreviewFailed: "无法准备预览：{error}"
+printAction: 打印…
+printWorking: 正在打印
+printStarted: "已发送 {count} 页到打印机"
+printFailed: "打印失败：{error}"
+printPrinterHint: 在 Windows 打印对话框中选择打印机和份数
+printPreviewNote: 自动方向按每张图片调整，填满页面会裁去超出边缘的部分
 loadNotFound: 文件不存在或已被移走
 loadUnsupported: 不支持这种格式
 loadDecodeFailed: "解码失败（{error}）"
@@ -213,6 +298,7 @@ infoLens: 镜头
 infoExposure: 拍摄参数
 infoTaken: 拍摄时间
 infoGPS: 位置
+openMap: 在地图中打开
 infoSoftware: 软件
 infoComment: 注释
 infoPrompt: AI 提示词
@@ -263,6 +349,10 @@ prefsExternalEditor: 外部编辑器
 prefsExternalEditorHint: “用外部编辑器打开”使用的程序；未设置时第一次使用会询问
 prefsTargetFolder: 复制和移动的目标文件夹
 prefsTargetFolderHint: 未设置时每次都询问
+prefsDefaultAppsGroup: 默认应用
+prefsDefaultAppsHint: 按扩展名查找当前应用，在 Windows 系统设置中更改
+prefsDefaultAppOpen: 打开系统设置
+prefsDefaultAppNotSet: 未设置
 prefsNotSet: 未设置
 prefsChoose: 选择…
 prefsClear: 清除

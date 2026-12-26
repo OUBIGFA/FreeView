@@ -178,12 +178,21 @@ def verify_stage(stage_dir, name, additions):
 
 def render_iss(name, app_id, version, publisher, stage_dir, output_dir, output_base, icon_path):
     """Generate the Inno Setup 6 script with Restart Manager, junction-safe upgrades, and legacy /S /RELAUNCH support."""
-    reg_lines = []
+    # Advertise the existing Open With handlers to Windows Default Apps.
+    # Only the user can choose a default. Never write FileExts or UserChoice.
+    capabilities = rf"Software\{app_id}\Capabilities"
+    reg_lines = [
+        f'Root: HKCU; Subkey: "{capabilities}"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{name}"; Flags: uninsdeletekey',
+        f'Root: HKCU; Subkey: "{capabilities}"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{{cm:ViewerDescription}}"',
+        f'Root: HKCU; Subkey: "{capabilities}"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{{app}}\\{name}.exe"",0"',
+        f'Root: HKCU; Subkey: "Software\\RegisteredApplications"; ValueType: string; ValueName: "{name}"; ValueData: "{capabilities}"; Flags: uninsdeletevalue',
+    ]
     for prog_id, label, exts in file_type_entries(app_id):
         reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\{prog_id}"; ValueType: string; ValueData: "{label}"; Flags: uninsdeletekey')
         reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\{prog_id}\\DefaultIcon"; ValueType: string; ValueData: """{{app}}\\{name}.exe"",0"')
         reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\{prog_id}\\shell\\open\\command"; ValueType: string; ValueData: """{{app}}\\{name}.exe"" ""%1"""')
         for ext in exts:
+            reg_lines.append(f'Root: HKCU; Subkey: "{capabilities}\\FileAssociations"; ValueType: string; ValueName: ".{ext}"; ValueData: "{prog_id}"')
             reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\.{ext}\\OpenWithProgids"; ValueType: string; ValueName: "{prog_id}"; ValueData: ""; Flags: uninsdeletevalue')
 
     icon_directive = f"SetupIconFile={icon_path}" if icon_path.is_file() else ""
@@ -238,6 +247,10 @@ Source: "{stage_dir}\\*"; DestDir: "{{app}}"; Flags: ignoreversion recursesubdir
 [Icons]
 Name: "{{autoprograms}}\\{name}"; Filename: "{{app}}\\{name}.exe"
 Name: "{{autodesktop}}\\{name}"; Filename: "{{app}}\\{name}.exe"; Tasks: desktopicon
+
+[CustomMessages]
+english.ViewerDescription=View images, comic archives, design files and 3D models
+chinesesimplified.ViewerDescription=查看图片、漫画压缩包、设计文件和 3D 模型
 
 [Registry]
 {reg_block}

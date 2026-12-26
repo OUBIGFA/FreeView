@@ -144,6 +144,12 @@ func (v *viewer) run(action settings.Action, anchor *core.Point) {
 		v.dockHover.Set(v.cfg.Get().Filmstrip && v.cfg.Get().BottomToolbar)
 	case settings.Rename, settings.CopyTo, settings.MoveTo, settings.OpenWith, settings.Properties, settings.ExportVideo:
 		v.runFile(action)
+	case settings.Edit:
+		v.openEditor()
+	case settings.Export:
+		v.openExport()
+	case settings.Print:
+		v.openPrint()
 	case settings.AnimPause, settings.AnimPrev, settings.AnimNext, settings.AnimFaster, settings.AnimSlower:
 		v.runAnimation(action)
 	}

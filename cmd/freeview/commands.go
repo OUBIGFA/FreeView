@@ -155,6 +155,12 @@ func actionLabel(cx *core.Scope, a settings.Action) string {
 		return locales.ActionProperties(cx)
 	case settings.ExportVideo:
 		return locales.ActionExportVideo(cx)
+	case settings.Edit:
+		return locales.ActionEdit(cx)
+	case settings.Export:
+		return locales.ActionExport(cx)
+	case settings.Print:
+		return locales.ActionPrint(cx)
 	case settings.AnimPause:
 		return locales.ActionAnimPause(cx)
 	case settings.AnimPrev:
@@ -239,6 +245,8 @@ func (v *viewer) actionDisabled(a settings.Action) bool {
 		return !file || s.cat.Archive != ""
 	case settings.Reveal, settings.CopyPath, settings.OpenWith, settings.Properties, settings.ExportVideo:
 		return !file
+	case settings.Edit, settings.Export, settings.Print:
+		return !workableShown(s)
 	case settings.AnimPause, settings.AnimPrev, settings.AnimNext, settings.AnimFaster, settings.AnimSlower:
 		return !v.extras.animated
 	}
@@ -278,6 +286,7 @@ func (v *viewer) displayMenu() []desktop.MenuItem {
 
 func (v *viewer) fileMenu() []desktop.MenuItem {
 	return []desktop.MenuItem{v.item(settings.Rename), v.item(settings.CopyTo), v.item(settings.MoveTo), separator,
+		v.item(settings.Edit), v.item(settings.Export), v.item(settings.Print), separator,
 		v.item(settings.OpenWith), v.item(settings.Properties), v.item(settings.ExportVideo)}
 }
 

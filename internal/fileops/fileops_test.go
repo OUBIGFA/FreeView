@@ -214,6 +214,29 @@ func TestCopyTo(t *testing.T) {
 	}
 }
 
+func TestWriteNewNeverReplaces(t *testing.T) {
+	dir := t.TempDir()
+	existing := filepath.Join(dir, "photo.jpg")
+	writeFile(t, existing, "keep me")
+	got, err := WriteNew(dir, "photo.jpg", []byte("new image"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "photo (2).jpg"); got != want {
+		t.Fatalf("WriteNew = %q, want %q", got, want)
+	}
+	if readFile(t, got) != "new image" || readFile(t, existing) != "keep me" {
+		t.Fatal("WriteNew replaced existing data or wrote wrong content")
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 2 {
+		t.Fatalf("directory has %d entries, want 2", len(entries))
+	}
+	if _, err := WriteNew(dir, filepath.Join("sub", "photo.jpg"), nil); !errors.Is(err, ErrInvalidChars) {
+		t.Fatalf("path traversal error = %v", err)
+	}
+}
+
 func TestMoveToSameVolume(t *testing.T) {
 	root := t.TempDir()
 	srcDir, dstDir := filepath.Join(root, "src"), filepath.Join(root, "dst")

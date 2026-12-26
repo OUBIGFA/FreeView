@@ -9,11 +9,17 @@ import (
 	"bytes"
 	"compress/zlib"
 	"encoding/binary"
+	"encoding/json"
+	"encoding/xml"
+	"fmt"
 	"io"
 	"math"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/rwcarlsen/goexif/exif"
 )
@@ -40,8 +46,9 @@ type Info struct {
 	Fields []Field
 	// Prompt is a generator's text: Stable Diffusion WebUI's
 	// "parameters", ComfyUI's "prompt" JSON, NovelAI's "Description" and
-	// "Comment", or WebUI's parameters in an EXIF user comment. "" when
-	// none.
+	// "Comment", InvokeAI's metadata, SwarmUI's generation parameters,
+	// XMP's dc:description, or WebUI's parameters in an EXIF user comment.
+	// "" when none.
 	Prompt string
 }
 
@@ -52,9 +59,7 @@ const maxText = 4 << 20
 // Read collects the details of an image file's bytes.
 func Read(data []byte) Info {
 	var info Info
-	if bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
-		info.Prompt = pngPrompt(pngTexts(data))
-	}
+	info.Prompt = promptFromTexts(textMetadata(data))
 	x, err := exif.Decode(bytes.NewReader(exifData(data)))
 	if err != nil {
 		return info
@@ -91,16 +96,48 @@ func Read(data []byte) Info {
 	}
 	add(Software, str(exif.Software))
 	// WebUI writes its parameters, which always list the sampling steps,
-	// into the user comment of a JPEG or WebP; any other comment is a
-	// plain one.
+	// into the user comment of a JPEG or WebP. JSON metadata from SwarmUI,
+	// InvokeAI and TensorArt can share the same field.
 	if t, err := x.Get(exif.UserComment); err == nil {
-		if c := userComment(t.Val); info.Prompt == "" && strings.Contains(c, "Steps: ") {
-			info.Prompt = c
+		comment := userComment(t.Val)
+		if prompt := generatorPrompt(comment); info.Prompt == "" && prompt != "" {
+			info.Prompt = prompt
 		} else {
-			add(Comment, c)
+			add(Comment, comment)
 		}
 	}
+	if info.Prompt == "" {
+		info.Prompt = generatorPrompt(str(exif.ImageDescription))
+	}
 	return info
+}
+
+func generatorPrompt(text string) string {
+	if strings.Contains(text, "Steps: ") {
+		return text
+	}
+	return promptFromJSON(text)
+}
+
+// GPSMapURL builds the map link for the decimal coordinate shown in the
+// information panel. Coordinates are parsed again at this boundary so a
+// malformed metadata value can never become a browser URL.
+func GPSMapURL(value string) (string, error) {
+	parts := strings.Split(value, ",")
+	if len(parts) != 2 {
+		return "", fmt.Errorf("invalid GPS coordinate")
+	}
+	lat, err := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+	if err != nil || math.IsNaN(lat) || math.IsInf(lat, 0) || lat < -90 || lat > 90 {
+		return "", fmt.Errorf("invalid GPS latitude")
+	}
+	lon, err := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if err != nil || math.IsNaN(lon) || math.IsInf(lon, 0) || lon < -180 || lon > 180 {
+		return "", fmt.Errorf("invalid GPS longitude")
+	}
+	latText := strconv.FormatFloat(lat, 'f', 6, 64)
+	lonText := strconv.FormatFloat(lon, 'f', 6, 64)
+	return (&url.URL{Scheme: "https", Host: "www.openstreetmap.org", Path: "/", RawQuery: "mlat=" + url.QueryEscape(latText) + "&mlon=" + url.QueryEscape(lonText), Fragment: "map=16/" + latText + "/" + lonText}).String(), nil
 }
 
 // exifData unwraps the standard PNG eXIf and WebP EXIF chunks. The EXIF
@@ -110,7 +147,7 @@ func exifData(data []byte) []byte {
 	if bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
 		for p := 8; p+12 <= len(data); {
 			n := int(binary.BigEndian.Uint32(data[p:]))
-			if n > len(data)-p-12 {
+			if n < 0 || n > len(data)-p-12 {
 				break
 			}
 			if string(data[p+4:p+8]) == "eXIf" {
@@ -124,7 +161,7 @@ func exifData(data []byte) []byte {
 	} else if len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP" {
 		for p := 12; p+8 <= len(data); {
 			n := int(binary.LittleEndian.Uint32(data[p+4:]))
-			if n > len(data)-p-8 {
+			if n < 0 || n > len(data)-p-8 {
 				break
 			}
 			if string(data[p:p+4]) == "EXIF" {
@@ -202,14 +239,15 @@ func userComment(v []byte) string {
 	return strings.TrimSpace(strings.TrimRight(s, "\x00"))
 }
 
-// pngTexts reads a PNG's tEXt, zTXt and iTXt chunks into keyword → text,
-// following the PNG specification: tEXt is Latin-1, zTXt Latin-1 behind
-// zlib, iTXt UTF-8, compressed when its flag says.
+// pngTexts reads a PNG's tEXt, zTXt and iTXt chunks into keyword → text.
+// tEXt and zTXt are Latin-1 by specification; valid UTF-8 is accepted too
+// because common generators write it there. iTXt is UTF-8 and compressed
+// when its flag says.
 func pngTexts(data []byte) map[string]string {
 	texts := map[string]string{}
 	for p := 8; p+12 <= len(data); {
 		n := int(binary.BigEndian.Uint32(data[p:]))
-		if n < 0 || p+12+n > len(data) {
+		if n < 0 || n > len(data)-p-12 {
 			break
 		}
 		typ, body := string(data[p+4:p+8]), data[p+8:p+8+n]
@@ -221,20 +259,22 @@ func pngTexts(data []byte) map[string]string {
 			continue
 		}
 		key, rest, ok := bytes.Cut(body, []byte{0})
-		if !ok {
+		if !ok || len(key) == 0 || len(key) > 79 {
 			continue
 		}
 		switch typ {
 		case "tEXt":
-			texts[string(key)] = latin1(rest)
+			if len(rest) <= maxText {
+				texts[string(key)] = latin1(rest)
+			}
 		case "zTXt":
-			if len(rest) > 0 {
+			if len(rest) > 0 && rest[0] == 0 {
 				if t, ok := inflate(rest[1:]); ok {
 					texts[string(key)] = latin1(t)
 				}
 			}
 		case "iTXt":
-			if len(rest) < 2 {
+			if len(rest) < 2 || rest[0] > 1 || rest[1] != 0 {
 				continue
 			}
 			compressed := rest[0] == 1
@@ -252,7 +292,9 @@ func pngTexts(data []byte) map[string]string {
 					continue
 				}
 			}
-			texts[string(key)] = string(text)
+			if len(text) <= maxText {
+				texts[string(key)] = string(text)
+			}
 		}
 	}
 	return texts
@@ -264,11 +306,14 @@ func inflate(b []byte) ([]byte, bool) {
 		return nil, false
 	}
 	defer z.Close()
-	out, err := io.ReadAll(io.LimitReader(z, maxText))
-	return out, err == nil
+	out, err := io.ReadAll(io.LimitReader(z, maxText+1))
+	return out, err == nil && len(out) <= maxText
 }
 
 func latin1(b []byte) string {
+	if utf8.Valid(b) {
+		return string(b)
+	}
 	r := make([]rune, len(b))
 	for i, c := range b {
 		r[i] = rune(c)
@@ -276,12 +321,216 @@ func latin1(b []byte) string {
 	return string(r)
 }
 
-// pngPrompt picks the generator text from a PNG's texts, the
-// generators' own keys first.
-func pngPrompt(texts map[string]string) string {
-	for _, key := range []string{"parameters", "prompt", "Description", "Comment", "workflow"} {
-		if t := strings.TrimSpace(texts[key]); t != "" {
-			return t
+// textMetadata collects the text-bearing containers used by common image
+// writers. It deliberately reads only metadata bytes and never decodes pixels.
+func textMetadata(data []byte) map[string]string {
+	var texts map[string]string
+	switch {
+	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		texts = pngTexts(data)
+	case len(data) >= 2 && data[0] == 0xff && data[1] == 0xd8:
+		texts = map[string]string{}
+		if xmp := jpegXMP(data); xmp != "" {
+			texts["xmp"] = xmp
+		}
+	case len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP":
+		texts = map[string]string{}
+		if xmp := webpXMP(data); xmp != "" {
+			texts["xmp"] = xmp
+		}
+	default:
+		texts = map[string]string{}
+	}
+	return texts
+}
+
+func jpegXMP(data []byte) string {
+	for p := 2; p+4 <= len(data); {
+		if data[p] != 0xff {
+			break
+		}
+		for p < len(data) && data[p] == 0xff {
+			p++
+		}
+		if p >= len(data) {
+			break
+		}
+		marker := data[p]
+		p++
+		if marker == 0xd8 || marker == 0xd9 {
+			continue
+		}
+		if marker >= 0xd0 && marker <= 0xd7 {
+			continue
+		}
+		if p+2 > len(data) {
+			break
+		}
+		n := int(binary.BigEndian.Uint16(data[p:]))
+		if n < 2 || p+n > len(data) {
+			break
+		}
+		payload := data[p+2 : p+n]
+		const header = "http://ns.adobe.com/xap/1.0/\x00"
+		if marker == 0xe1 && bytes.HasPrefix(payload, []byte(header)) {
+			return string(payload[len(header):])
+		}
+		p += n
+	}
+	return ""
+}
+
+func webpXMP(data []byte) string {
+	for p := 12; p+8 <= len(data); {
+		n := int(binary.LittleEndian.Uint32(data[p+4:]))
+		if n < 0 || n > len(data)-p-8 {
+			break
+		}
+		if string(data[p:p+4]) == "XMP " {
+			if n > maxText {
+				return ""
+			}
+			return string(data[p+8 : p+8+n])
+		}
+		p += 8 + n + n%2
+	}
+	return ""
+}
+
+// Read only the Dublin Core description. Unrelated RDF lists often hold
+// creator names, keywords or copyright statements, not generation text.
+func xmpDescription(raw string) string {
+	dec := xml.NewDecoder(strings.NewReader(raw))
+	isDescription := func(n xml.Name) bool {
+		return n.Local == "description" && (n.Space == "dc" || n.Space == "http://purl.org/dc/elements/1.1/")
+	}
+	for {
+		token, err := dec.Token()
+		if err != nil {
+			return ""
+		}
+		start, ok := token.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		for _, a := range start.Attr {
+			if isDescription(a.Name) {
+				return strings.TrimSpace(a.Value)
+			}
+		}
+		if !isDescription(start.Name) {
+			continue
+		}
+		var desc struct {
+			Text   string `xml:",chardata"`
+			Values []struct {
+				Lang string `xml:"lang,attr"`
+				Text string `xml:",chardata"`
+			} `xml:"Alt>li"`
+		}
+		if err := dec.DecodeElement(&desc, &start); err != nil {
+			return ""
+		}
+		text := strings.TrimSpace(desc.Text)
+		for _, item := range desc.Values {
+			if v := strings.TrimSpace(item.Text); v != "" && (text == "" || item.Lang == "x-default") {
+				text = v
+			}
+		}
+		return text
+	}
+}
+
+func promptFromTexts(texts map[string]string) string {
+	names := make([]string, 0, len(texts))
+	for name := range texts {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	// Keep the generator-specific order stable. Automatic1111/Forge use
+	// parameters; ComfyUI uses prompt or workflow JSON; InvokeAI,
+	// SwarmUI and TensorArt each use their own named JSON fields.
+	for _, key := range []string{"parameters", "prompt", "sui_image_params", "generation_data", "invokeai_metadata", "sd-metadata", "invokeai", "Description", "Comment", "workflow"} {
+		for _, candidate := range names {
+			if !strings.EqualFold(candidate, key) {
+				continue
+			}
+			value := strings.TrimSpace(texts[candidate])
+			if value == "" {
+				continue
+			}
+			if prompt := promptFromJSON(value); prompt != "" {
+				return prompt
+			}
+			return value
+		}
+	}
+	for _, key := range names {
+		if strings.EqualFold(key, "xmp") || strings.EqualFold(key, "XML:com.adobe.xmp") {
+			if value := xmpDescription(texts[key]); value != "" {
+				if prompt := promptFromJSON(value); prompt != "" {
+					return prompt
+				}
+				return value
+			}
+		}
+	}
+	return ""
+}
+
+func promptFromJSON(raw string) string {
+	var value any
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &value) != nil {
+		return ""
+	}
+	return promptFromJSONValue(value)
+}
+
+func promptFromJSONValue(value any) string {
+	switch current := value.(type) {
+	case string:
+		return "" // A string wrapper is decoded by its named parent field.
+	case []any:
+		for _, item := range current {
+			if prompt := promptFromJSONValue(item); prompt != "" {
+				return prompt
+			}
+		}
+	case map[string]any:
+		for _, key := range []string{"positive_prompt", "positive_conditioning", "prompt"} {
+			if prompt := jsonPromptValue(current[key]); prompt != "" {
+				return prompt
+			}
+		}
+		for _, key := range []string{"sui_image_params", "generation_data", "image"} {
+			child := current[key]
+			if text, ok := child.(string); ok {
+				if prompt := promptFromJSON(text); prompt != "" {
+					return prompt
+				}
+				continue
+			}
+			if prompt := promptFromJSONValue(child); prompt != "" {
+				return prompt
+			}
+		}
+	}
+	return ""
+}
+
+func jsonPromptValue(value any) string {
+	switch current := value.(type) {
+	case string:
+		return strings.TrimSpace(current)
+	case []any:
+		for _, item := range current {
+			if prompt := jsonPromptValue(item); prompt != "" {
+				return prompt
+			}
+		}
+	case map[string]any:
+		if prompt, ok := current["prompt"].(string); ok {
+			return strings.TrimSpace(prompt)
 		}
 	}
 	return ""

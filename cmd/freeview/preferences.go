@@ -12,6 +12,8 @@ import (
 
 	"github.com/OUBIGFA/FreeView/assets/icons/solar"
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
+	"github.com/OUBIGFA/FreeView/internal/associations"
+	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
@@ -121,12 +123,35 @@ const (
 	prefsGroupGap     core.Points = 40
 )
 
-type preferences struct{ v *viewer }
+type preferences struct {
+	v           *viewer
+	defaultApps *core.Signal[[]associations.Entry]
+	appsBusy    *core.Signal[bool]
+	refreshApps func()
+}
+
+var readDefaultApps = associations.Snapshot
 
 // Render uses one scroll view for the page, spanning the entire right
 // pane. Rows use nsgo's form controls; ui.Settings would add a second
 // scroll view and its own page padding here.
 func (p preferences) Render(cx *core.Scope) core.Node {
+	p.defaultApps = core.NewSignalFunc(cx, []associations.Entry(nil), slices.Equal[[]associations.Entry])
+	p.appsBusy = core.NewSignal(cx, false)
+	p.refreshApps = func() {
+		if p.appsBusy.GetUntracked() {
+			return
+		}
+		p.appsBusy.Set(true)
+		query := readDefaultApps
+		go func() {
+			rows := query(defaultAppExtensions())
+			cx.Post(func() {
+				p.defaultApps.Set(rows)
+				p.appsBusy.Set(false)
+			})
+		}()
+	}
 	v, colors := p.v, ui.ColorsOf(cx)
 	v.preferencesCX = cx
 	cx.Cleanup(func() { v.preferencesCX = nil })
@@ -139,6 +164,11 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	})
 	category, query := core.NewSignal(cx, "general"), core.NewSignal(cx, "")
 	resets := core.NewSignal(cx, 0)
+	cx.Effect(func() {
+		if (category.Get() == "files" || strings.TrimSpace(query.Get()) != "") && p.defaultApps.GetUntracked() == nil {
+			p.refreshApps()
+		}
+	})
 	// Match the sidebar's 20-point icon, 12-point gap and left content edge.
 	// ui.Button centers its inner face even when its outer style is left-aligned.
 	reset := base.Button{Label: locales.PrefsReset(cx), TestID: "reset",
@@ -175,6 +205,9 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	page := core.Dynamic(func(cx *core.Scope) core.Node {
 		resets.Get()
 		id, q := category.Get(), strings.TrimSpace(query.Get())
+		if id == "files" || q != "" {
+			p.defaultApps.Get()
+		}
 		all := core.Untracked(cx, func() []ui.SettingsCategory { return tipSearch(p.categories(cx)) })
 		shown := all[:1]
 		for i, c := range all {
@@ -551,11 +584,62 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 						})
 					})},
 			}},
+			p.defaultAppGroups(cx),
 		}, p.designGroups(cx)...)},
 		{ID: "mouse", Title: locales.PrefsMouse(cx), Description: locales.PrefsMouseHint(cx), Icon: solar.Mouse, Groups: p.mouseGroups(cx)},
 		{ID: "keyboard", Title: locales.PrefsKeyboard(cx), Description: locales.PrefsKeyboardHint(cx), Icon: solar.Keyboard, Groups: p.keyboardGroups(cx)},
 		{ID: "about", Title: locales.PrefsAbout(cx), Description: locales.PrefsAboutHint(cx), Icon: solar.InfoCircle, Groups: aboutGroups(cx, v)},
 	}
+}
+
+// Group by handler to keep the file settings short. Individual extensions
+// and application names remain searchable in the existing settings search.
+func (p preferences) defaultAppGroups(cx *core.Scope) ui.SettingsGroup {
+	var items []ui.SettingsItem
+	byApp := map[string]int{}
+	for _, row := range p.defaultApps.Get() {
+		app := row.Application
+		if app == "" {
+			app = locales.PrefsDefaultAppNotSet(cx)
+		}
+		index, ok := byApp[app]
+		if !ok {
+			index = len(items)
+			byApp[app] = index
+			items = append(items, ui.SettingsItem{ID: "default-app-" + strings.TrimPrefix(row.Extension, "."), Title: app})
+		}
+		items[index].Keywords = append(items[index].Keywords, strings.ToUpper(row.Extension))
+	}
+	for i := range items {
+		item := &items[i]
+		item.Content = core.Func(func(cx *core.Scope) core.Node {
+			formats := make([]core.Node, 0, len(item.Keywords))
+			for _, ext := range item.Keywords {
+				formats = append(formats, workLabel(cx, ext))
+			}
+			return core.View{Style: core.Style{Gap: 4, Padding: core.Symmetric(12, 0)}, Children: []core.Node{
+				ui.Text(item.Title, textBody, ui.Regular, ui.ColorsOf(cx).Text),
+				core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 8}, Children: formats},
+			}}
+		})
+	}
+	if len(items) == 0 {
+		items = append(items, ui.SettingsItem{ID: "default-app-loading", Title: locales.DesignChecking(cx)})
+	}
+	return ui.SettingsGroup{ID: "default-apps", Title: locales.PrefsDefaultAppsGroup(cx), Actions: []core.Node{
+		headingTip{infoTip(cx, "tip-default-apps", locales.PrefsDefaultAppsHint(cx))},
+		ui.Button{TestID: "default-apps-refresh", Text: locales.DesignRefresh(cx), Variant: ui.ButtonGhost,
+			Style: buttonStyle(), TextStyle: core.Style{FontSize: textSmall}, Disabled: p.appsBusy.Get, OnPress: p.refreshApps},
+		ui.Button{TestID: "default-apps-open", Text: locales.PrefsDefaultAppOpen(cx), Variant: ui.ButtonOutline,
+			Style: buttonStyle(), TextStyle: core.Style{FontSize: textSmall},
+			OnPress: func() { p.v.openWebURL(cx, associations.SettingsURL()) }},
+	}, Items: items}
+}
+
+func defaultAppExtensions() []string {
+	exts := append(catalog.ImageExtensions(), catalog.DesignExtensions()...)
+	exts = append(exts, catalog.ArchiveExtensions()...)
+	return append(exts, catalog.Model3DExtensions()...)
 }
 
 // The chosen path is the row's value line, truncated to two lines, so the
@@ -617,7 +701,7 @@ func (p preferences) keyboardGroups(cx *core.Scope) []ui.SettingsGroup {
 		{"navigation", locales.PrefsKeyboardNavigation(cx), []settings.Action{settings.Previous, settings.Next, settings.First, settings.Last}},
 		{"image", locales.PrefsKeyboardView(cx), []settings.Action{settings.ZoomIn, settings.ZoomOut, settings.ZoomFit, settings.ZoomOriginal, settings.RotateLeft, settings.RotateRight, settings.FlipH, settings.FlipV, settings.Info, settings.Navigator, settings.Filmstrip}},
 		{"window", locales.PrefsKeyboardWindow(cx), []settings.Action{settings.FullScreen, settings.Escape, settings.Close, settings.Minimize, settings.AlwaysOnTop, settings.TitleBar, settings.Menu, settings.Preferences}},
-		{"files", locales.PrefsKeyboardFiles(cx), []settings.Action{settings.Open, settings.Reveal, settings.CopyImage, settings.CopyPath, settings.Rename, settings.CopyTo, settings.MoveTo, settings.OpenWith, settings.Properties, settings.ExportVideo, settings.Delete}},
+		{"files", locales.PrefsKeyboardFiles(cx), []settings.Action{settings.Open, settings.Reveal, settings.CopyImage, settings.CopyPath, settings.Rename, settings.CopyTo, settings.MoveTo, settings.Edit, settings.Export, settings.Print, settings.OpenWith, settings.Properties, settings.ExportVideo, settings.Delete}},
 		{"animation", locales.PrefsKeyboardAnimation(cx), []settings.Action{settings.Slideshow, settings.AnimPause, settings.AnimPrev, settings.AnimNext, settings.AnimSlower, settings.AnimFaster}},
 	}
 	var out []ui.SettingsGroup

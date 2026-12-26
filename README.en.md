@@ -64,6 +64,7 @@ FreeView hides the title bar and bottom toolbar by default. Move the pointer to 
 - **Inspect details.** View an image at its original size, rotate it, or flip it. Zoom in and drag the image to see other areas.
 - **Play animations.** Animated GIF, WebP, and APNG files play automatically. You can pause, step through frames, or change the speed.
 - **Save a video clip.** Open an iPhone Live Photo (.livp) or a supported Android motion photo. Press <kbd>Alt</kbd> and select **File → Export live photo video**.
+- **Find the photo location.** Press <kbd>I</kbd>. If the photo contains GPS coordinates, select **Open in map**. Only then does your browser send the coordinates to OpenStreetMap.
 - **Read AI prompts.** If an image contains a prompt, press <kbd>I</kbd> to see it. For long prompts, select **Copy full prompt** to get the full text.
 
 **Supported formats** include JPEG, PNG, WebP, GIF, BMP, TIFF, SVG, ICO, HEIC, AVIF, JPEG XL, and camera RAW. FreeView also opens PSD, PSB, QOI, TGA, DDS, JPEG XR, HDR, and EXR files. Some formats need an extension. See [Notes](#notes).
@@ -142,6 +143,17 @@ Press <kbd>P</kbd> to open **Preferences**. Use the search box at the top left t
 - **Adjust the display.** Choose a zoom mode under **Display**. FreeView enables **Smooth when shrinking** and **Color management** by default. It uses your monitor's color profile to display Adobe RGB and Display P3 photos.
 - **Customize the controls.** Under **Mouse**, assign actions to the wheel and buttons. Under **Keyboard**, find an action, select **Add**, and press the new shortcut.
 - **Organize files.** Under **Files**, choose an external editor and a destination folder for copies and moves. You can also change the deletion prompt.
+- **Change default apps.** Go to **Files → Default apps** to see which app opens each format. Select **Open System Settings** to make changes in Windows. Return to FreeView and select **Refresh status**.
+
+### Edit, export, and print
+
+Right-click an image and open **File commands**. For animations, these commands use only the first frame.
+
+| Command | Instructions |
+| --- | --- |
+| Edit image | Drag to crop. You can lock the aspect ratio, rotate, flip, or adjust colors. Select **Save copy** to create a PNG or JPEG and keep the original. |
+| Batch export (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd>) | Select images, a destination folder, a format, and the longest side. FreeView adds a number if the file name already exists. |
+| Print (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>) | Preview one image per page. **Fit** keeps the entire image. **Fill** crops the edges. Select **Print** to choose the printer and number of copies. |
 
 ### File Explorer extensions
 

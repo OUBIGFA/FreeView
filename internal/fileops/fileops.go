@@ -179,6 +179,45 @@ func CopyTo(path, dir string) (string, error) {
 	return target, nil
 }
 
+// WriteNew writes data to a new file in dir under name or the next free
+// variant of that name. It never replaces an existing file. Data goes to a
+// temporary file first, so a failed write leaves no partial result.
+func WriteNew(dir, name string, data []byte) (string, error) {
+	if name == "" || filepath.Base(name) != name {
+		return "", ErrInvalidChars
+	}
+	if err := ValidateName(name); err != nil {
+		return "", err
+	}
+	tmp, err := os.CreateTemp(dir, ".freeview-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	tmpName := tmp.Name()
+	placed := false
+	defer func() {
+		if !placed {
+			tmp.Close()
+			os.Remove(tmpName)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		return "", err
+	}
+	if err := tmp.Sync(); err != nil {
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
+	target, err := placeFree(tmpName, dir, name)
+	if err != nil {
+		return "", err
+	}
+	placed = true
+	return target, nil
+}
+
 func copyContent(dst *os.File, path string) error {
 	src, err := os.Open(path)
 	if err != nil {

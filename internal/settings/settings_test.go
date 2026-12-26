@@ -230,3 +230,17 @@ func TestEnhancementDefaults(t *testing.T) {
 		t.Errorf("loaded speed %v navigator %v", got.AnimationSpeed, got.Navigator)
 	}
 }
+
+func TestLoadReservesExistingShortcutsBeforeAddingNewDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("keys:\n  open: [ctrl+shift+p]\n  next: [s]\n  edit: []\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Keys[Print]) != 0 || len(c.Keys[Slideshow]) != 0 || len(c.Keys[Edit]) != 0 || c.Keys[Open][0] != "ctrl+shift+p" || c.Keys[Export][0] != "ctrl+shift+s" {
+		t.Fatalf("shortcuts after upgrade: %v", c.Keys)
+	}
+}

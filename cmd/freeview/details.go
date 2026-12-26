@@ -197,7 +197,20 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 			if len(detail.info.Fields) > 0 || detail.live {
 				rows := []core.Node{heading("info-capture", locales.InfoCapture(cx))}
 				for _, field := range detail.info.Fields {
-					rows = append(rows, ui.Text(detailLabel(cx, field.Key)+"  "+field.Value, textBody, ui.Regular, colors.Text))
+					value := field.Value
+					if field.Key == meta.GPS {
+						if link, err := meta.GPSMapURL(value); err == nil {
+							coords := ui.Text(detailLabel(cx, field.Key)+"  "+value, textBody, ui.Regular, colors.Text)
+							coords.Style.FlexShrink = core.Shrink(1)
+							coords.Style.MinWidth = core.Pt(0)
+							rows = append(rows, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
+								coords,
+								ui.Button{TestID: "open-map", Text: locales.OpenMap(cx), Variant: ui.ButtonGhost, Style: buttonStyle(), OnPress: func() { v.openWebURL(cx, link) }},
+							}})
+							continue
+						}
+					}
+					rows = append(rows, ui.Text(detailLabel(cx, field.Key)+"  "+value, textBody, ui.Regular, colors.Text))
 				}
 				if detail.live {
 					rows = append(rows, ui.Text(locales.InfoLive(cx), textBody, ui.Regular, colors.Text))

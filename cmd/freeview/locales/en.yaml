@@ -176,6 +176,9 @@ actionMoveTo: Move to folder
 actionOpenWith: Open in external editor
 actionProperties: File properties
 actionExportVideo: Export live photo video
+actionEdit: Edit image
+actionExport: Batch export
+actionPrint: Print
 actionAnimPause: Pause or play animation
 actionAnimPrev: Previous animation frame
 actionAnimNext: Next animation frame
@@ -205,6 +208,88 @@ pickFolder: Choose the target folder
 noMotion: This image has no live photo video
 videoSaved: "Saved the video {name}"
 videoSaveFailed: "Cannot save the video: {error}"
+editorTitle: Edit image
+editorRatio: Aspect ratio
+editorFree: Free
+editorHint: Drag on the image to crop
+editorTransform: Transform
+editorRotateLeft: Rotate left
+editorRotateRight: Rotate right
+editorFlipH: Flip horizontal
+editorFlipV: Flip vertical
+editorCrop: Crop
+editorCropReset: Reset crop
+editorCropSize: "{width} × {height}"
+editorColor: Color
+editorBrightness: Brightness
+editorContrast: Contrast
+editorSaturation: Saturation
+editorGrayscale: Grayscale
+editorInvert: Invert colors
+editorReset: Reset all
+editorOutput: Save a copy
+editorFormat: Format
+editorQuality: JPEG quality
+editorSave: Save copy…
+editorSaving: Saving
+editorSaved: "Saved a copy to {path}"
+editorSaveFailed: "Cannot save: {error}"
+editorSameSource: Choose another file name so the original is not overwritten
+editorLoading: Loading the original…
+editorLoadFailed: "Cannot load the image: {error}"
+editorAnimatedNote: Edits apply to the first frame of an animated image
+exportTitle: Export images
+exportSelect: Images to export
+exportCurrent: Current only
+exportAll: Select all
+exportSelectedCount: "{count} selected"
+exportOutput: Output
+exportFolder: Destination folder
+exportFolderUnset: Not selected
+exportChooseFolder: Choose folder…
+exportSize: Longest side
+exportOriginalSize: Original size
+exportSizeOption: "{size} px"
+exportNote: Exports only the first frame of animations and keeps existing files
+exportStart: Start export
+exportWorking: Exporting
+exportCancel: Cancel export
+exportProgress: "{done} / {total}"
+exportDone: "Exported {count} images to {folder}"
+exportPartial: "Exported {done}, failed {failed}, first error: {error}"
+exportCanceled: "Canceled after exporting {count} images"
+exportFailed: "Export failed: {error}"
+exportNoSelection: Select at least one image
+exportNoFolder: Choose a destination folder
+printTitle: Print
+printSelect: Images to print
+printCount: "Pages: {count}"
+printPaper: Paper
+printPaperA4: A4
+printPaperA3: A3
+printPaperLetter: Letter
+printMargin: Margins
+printMarginNone: None
+printMarginNarrow: Narrow (10 mm)
+printMarginStandard: Standard (18 mm)
+printOrientation: Orientation
+printAuto: Automatic
+printPortrait: Portrait
+printLandscape: Landscape
+printFit: Fit
+printPreview: Print preview
+printFill: Fill
+printScale: Scaling
+printPrevious: Previous
+printNext: Next
+printLoading: Preparing preview…
+printPreviewFailed: "Cannot prepare the preview: {error}"
+printAction: Print…
+printWorking: Printing
+printStarted: "Sent {count} pages to the printer"
+printFailed: "Print failed: {error}"
+printPrinterHint: Choose a printer and copies in the Windows print dialog
+printPreviewNote: Auto orientation follows each image and Fill crops the edges
 loadNotFound: The file does not exist or was moved
 loadUnsupported: This format is not supported
 loadDecodeFailed: "Decoding failed ({error})"
@@ -213,6 +298,7 @@ infoLens: Lens
 infoExposure: Exposure
 infoTaken: Taken
 infoGPS: Location
+openMap: Open in map
 infoSoftware: Software
 infoComment: Comment
 infoPrompt: AI prompt
@@ -263,6 +349,10 @@ prefsExternalEditor: External editor
 prefsExternalEditorHint: The program Open in external editor runs; asked for the first time when not set
 prefsTargetFolder: Folder to copy and move to
 prefsTargetFolderHint: Asked for each time when not set
+prefsDefaultAppsGroup: Default apps
+prefsDefaultAppsHint: Find a file extension here, then change its app in Windows Settings
+prefsDefaultAppOpen: Open System Settings
+prefsDefaultAppNotSet: Not set
 prefsNotSet: Not set
 prefsChoose: Choose…
 prefsClear: Clear

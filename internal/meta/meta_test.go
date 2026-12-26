@@ -7,6 +7,7 @@ import (
 	"hash/crc32"
 	"image"
 	"image/png"
+	"strings"
 	"testing"
 )
 
@@ -43,6 +44,18 @@ func TestPNGPrompts(t *testing.T) {
 		"comfy zTXt":            {[][]byte{chunk("zTXt", append([]byte("prompt\x00\x00"), deflate(`{"3":{}}`)...))}, `{"3":{}}`},
 		"iTXt compressed":       {[][]byte{chunk("iTXt", append([]byte("Description\x00\x01\x00zh\x00\x00"), deflate("一只猫")...))}, "一只猫"},
 		"iTXt plain wins order": {[][]byte{chunk("tEXt", []byte("Comment\x00second")), chunk("iTXt", []byte("parameters\x00\x00\x00\x00\x00first"))}, "first"},
+		"invokeai compressed":   {[][]byte{chunk("zTXt", append([]byte("invokeai_metadata\x00\x00"), deflate(`{"positive_prompt":"红色屋顶","steps":24}`)...))}, "红色屋顶"},
+		"swarmui":               {[][]byte{chunk("tEXt", []byte("sui_image_params\x00{\"prompt\":\"港口夜景\",\"seed\":7}"))}, "港口夜景"},
+		"swarmui parameters":    {[][]byte{chunk("tEXt", []byte("parameters\x00"+`{"sui_image_params":{"prompt":"雨夜街道","steps":30}}`))}, "雨夜街道"},
+		"invokeai 2 metadata":   {[][]byte{chunk("tEXt", []byte("sd-metadata\x00"+`{"image":{"prompt":[{"prompt":"山谷晨雾","weight":1.0}],"steps":20}}`))}, "山谷晨雾"},
+		"invokeai 3 legacy":     {[][]byte{chunk("tEXt", []byte("invokeai\x00"+`{"positive_conditioning":"旧版提示词","steps":12}`))}, "旧版提示词"},
+		"tensorart":             {[][]byte{chunk("tEXt", []byte("generation_data\x00"+`{"generation_data":"{\"prompt\":\"机械鲸鱼\",\"steps\":28}"}`))}, "机械鲸鱼"},
+		"novelai json comment":  {[][]byte{chunk("tEXt", []byte("Comment\x00"+`{"prompt":"月光森林","steps":28}`))}, "月光森林"},
+		"png xmp itxt":          {[][]byte{chunk("iTXt", []byte("XML:com.adobe.xmp\x00\x00\x00\x00\x00<x:xmpmeta><rdf:Description><dc:description><rdf:Alt><rdf:li>雾中灯塔</rdf:li></rdf:Alt></dc:description></rdf:Description></x:xmpmeta>"))}, "雾中灯塔"},
+		"unrelated XMP":         {[][]byte{chunk("tEXt", []byte("xmp\x00<dc:creator><rdf:Seq><rdf:li>Author</rdf:li></rdf:Seq></dc:creator>"))}, ""},
+		"XMP literal tags":      {[][]byte{chunk("tEXt", []byte("xmp\x00<dc:description><rdf:Alt><rdf:li>fallback</rdf:li><rdf:li xml:lang=\"x-default\">&lt;lora:sky:1&gt;\nSteps: 10</rdf:li></rdf:Alt></dc:description>"))}, "<lora:sky:1>\nSteps: 10"},
+		"XMP attribute":         {[][]byte{chunk("tEXt", []byte("xmp\x00<rdf:Description dc:description=\"日出 &amp; 雪山\"/>"))}, "日出 & 雪山"},
+		"too long":              {[][]byte{chunk("zTXt", append([]byte("prompt\x00\x00"), deflate(strings.Repeat("a", maxText+1))...))}, ""},
 		"no prompt":             {[][]byte{chunk("tEXt", []byte("Author\x00someone"))}, ""},
 	} {
 		if got := Read(pngWith(t, c.chunks...)).Prompt; got != c.want {
@@ -80,6 +93,42 @@ func TestUserComment(t *testing.T) {
 func TestNoEXIF(t *testing.T) {
 	if info := Read([]byte{0xff, 0xd8, 0xff, 0xd9}); len(info.Fields) != 0 || info.Prompt != "" {
 		t.Errorf("%+v", info)
+	}
+}
+
+func TestXMPPromptsInJPEGAndWebP(t *testing.T) {
+	xmp := `<x:xmpmeta><rdf:Description><dc:description><rdf:Alt><rdf:li xml:lang="x-default">a &amp; b</rdf:li></rdf:Alt></dc:description></rdf:Description></x:xmpmeta>`
+	header := []byte("http://ns.adobe.com/xap/1.0/\x00")
+	payload := append(header, []byte(xmp)...)
+	segment := binary.BigEndian.AppendUint16(nil, uint16(len(payload)+2))
+	jpeg := append([]byte{0xff, 0xd8, 0xff, 0xe1}, segment...)
+	jpeg = append(jpeg, payload...)
+	jpeg = append(jpeg, 0xff, 0xd9)
+	if got := Read(jpeg).Prompt; got != "a & b" {
+		t.Fatalf("JPEG XMP prompt %q", got)
+	}
+	webp := []byte("RIFF")
+	body := append([]byte("WEBP"), append([]byte("XMP "), binary.LittleEndian.AppendUint32(nil, uint32(len(xmp)))...)...)
+	body = append(body, []byte(xmp)...)
+	if len(xmp)%2 != 0 {
+		body = append(body, 0)
+	}
+	webp = append(webp, binary.LittleEndian.AppendUint32(nil, uint32(len(body)))...)
+	webp = append(webp, body...)
+	if got := Read(webp).Prompt; got != "a & b" {
+		t.Fatalf("WebP XMP prompt %q", got)
+	}
+}
+
+func TestGPSMapURLValidatesCoordinates(t *testing.T) {
+	link, err := GPSMapURL("31.230416, 121.473701")
+	if err != nil || !strings.HasPrefix(link, "https://www.openstreetmap.org/") || !strings.Contains(link, "mlat=31.230416") || !strings.Contains(link, "mlon=121.473701") {
+		t.Fatalf("map URL %q, err %v", link, err)
+	}
+	for _, value := range []string{"bad", "91,0", "0,181", "NaN,0"} {
+		if link, err := GPSMapURL(value); err == nil || link != "" {
+			t.Errorf("GPSMapURL(%q) = %q, %v", value, link, err)
+		}
 	}
 }
 

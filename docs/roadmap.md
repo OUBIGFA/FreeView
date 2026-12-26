@@ -17,6 +17,8 @@
 
 ## 已实现
 
+编辑、导出、打印、拍摄地点和默认应用的操作参考 [ViewRS v0.2.32](https://github.com/pandaJS404/ViewRS/tree/503f478c646ab1e6694b7bacf351982f4d2e1757)。FreeView 用现有图片解码模块、nsgo 和 Windows 系统接口独立实现，未引入该项目的源码或素材。
+
 功能清单见 [README](../README.md#可以用来做什么)。实现方式：
 
 | 主题 | 实现 | 验证 |
@@ -40,7 +42,11 @@
 | 色彩管理 | 图片内嵌非 sRGB 的 ICC 配置（JPEG APP2、PNG iCCP、WebP ICCP、TIFF）时，后台用 WIC `IWICColorTransform` 转到显示器的 ICC 配置（取不到时转到 sRGB），JPEG/PNG/WebP/TIFF 在统一显示解码中完成转换；缓存身份与转换后的像素分离 | 单元测试（P3 → sRGB、sRGB 恒等、损坏配置） |
 | 鸟瞰图、缩略图带 | 设置项 `navigator`、`filmstrip`，默认关闭，快捷键 N、T。鸟瞰图在图片超出窗口时显示于右下角，可点击或拖动定位；缩略图带在鼠标进入底部触发高度（`bottom_trigger`，4–160 点，默认 40）时显示；开启后即使未显示，也在图片停留 600 ms 后按离当前图由近到远预取可见范围的缩略图。设计文件（PSD、PSB、AI、EPS、PDF、SVG）的缩略图右下角显示系统文件类型图标（`SHGetFileInfoW`），与资源管理器 `TypeOverlay` 默认使用关联程序图标的做法一致。缩略图来自资源管理器的缩略图缓存（`IShellItemImageFactory`），压缩包中的图片在后台解码后缩小，最多保留 400 张 | 无界面测试（开关、显示条件、点击切图）；私有桌面截图核对鸟瞰图。缩略图带的悬停在私有桌面无法模拟（投递的鼠标消息不移动真实指针），未做界面截图 |
 | 动图控制 | GIF、APNG、动态 WebP 先显示合成首帧，再由唯一应用播放器解码和播放。暂停、逐帧、变速共享已解码帧；缓存按像素预算保留，离开后取消计时及后续合成。超预算明确提示，损坏后续帧不伪装成正常静态图 | 三种动图播放、暂停、逐帧、变速、回看缓存、损坏帧与取消测试 |
-| 信息、文件操作 | 信息浮层打开时才在后台读取 EXIF（相机、镜头、拍摄参数、时间、位置）、PNG 文本块里的 AI 提示词和实况照片标记（`internal/meta`、`internal/livephoto`）。重命名（F2）、复制/移动到文件夹（F7/F8）、外部编辑器、文件属性、导出实况照片视频（`internal/fileops`）。设置项 `edge_clicks` 打开点击边缘切图。加载失败按“文件不存在”“格式不支持”“解码失败”分别提示 | 单元测试；无界面测试（重命名、Esc 取消、边缘点击、提示词）；私有桌面截图核对重命名框 |
+| 编辑与导出 | 位图裁剪、锁定比例、旋转、翻转、调色，另存 PNG 或 JPEG 副本。批量导出支持限制最长边、同名编号和取消。动图只处理首帧 | 选区与像素、EXIF 方向、透明度、原图保护、同名文件、部分失败和取消测试 |
+| 多页打印 | 逐页预览，A4、A3 和 Letter，自动或固定方向，页边距、完整显示和填满页面。打印机与份数由 Windows 对话框选择 | 私有桌面打开系统对话框，Microsoft Print to PDF 输出同一份三页文件，横向、纵向、横向。未测试实体打印机 |
+| 拍摄地点与生成信息 | 点击有效的 GPS 坐标旁的按钮，在浏览器中打开 OpenStreetMap。读取 JPEG、WebP、PNG 的 XMP 和 InvokeAI、SwarmUI、TensorArt 等提示词 | 合成文件测试覆盖压缩文本、XML 转义、坐标边界和点击前不打开浏览器 |
+| 默认应用 | 查看、搜索并刷新各扩展名的当前应用。点击按钮在 Windows 设置中进行更改 | 私有桌面只读查询、设置入口测试。未改动实际关联 |
+| 信息、文件操作 | 信息浮层打开时才在后台读取 EXIF（相机、镜头、拍摄参数、时间、位置）、AI 提示词和实况照片标记（`internal/meta`、`internal/livephoto`）。重命名（F2）、复制/移动到文件夹（F7/F8）、外部编辑器、文件属性、导出实况照片视频（`internal/fileops`）。设置项 `edge_clicks` 打开点击边缘切图。加载失败按“文件不存在”“格式不支持”“解码失败”分别提示 | 单元测试；无界面测试（重命名、Esc 取消、边缘点击、提示词）；私有桌面截图核对重命名框 |
 | 更多格式 | DDS、JPEG XR 由 WIC 解码；PSD/PSB 合成图、QOI、TGA、Radiance HDR、OpenEXR 由纯 Go 模块解码（`internal/picture/formats.go`，HDR/EXR 用 Reinhard 色调映射）；iOS 实况照片 `.livp` 显示其中的静态图 | 单元测试 |
 | 内存 | 垃圾回收比例设为 50%（默认 100%）；切图停下 1 秒后调用 `debug.FreeOSMemory` 把解码留下的内存还给系统 | 私有桌面 `deskrun mem`，10 张 6000×4000 JPEG 逐张浏览：静止后私有内存 997 MB → 606 MB，工作集 769 MB → 378 MB，浏览中工作集峰值 776 MB → 650 MB；CPU 时间 6.6 s → 7.0 s（单次测量） |
 | 3D 场景预览 | `internal/scene3d` + `cmd/freeview/view3d.go` / `view3d_three.go`：主流 3D、CAD/BIM（STEP/IGES/BREP/FreeCAD、IFC、DXF、CityGML、OFF）、3D 高斯泼溅（`.splat`/`.spz`/`.ksplat`/3DGS `.ply`）、激光雷达点云（PCD/XYZ/PTS/PTX/LAS/LAZ）与科学/医学体数据（OpenVDB、VTK/VTK XML、NRRD/NHDR、MetaIO、DICOM、NetCDF）通过按需挂载的 `core.WebView` + 离线 Three.js r188 WebGPU/WebGL2 引擎与轻量 WASM/JS 扩展渲染，默认材质模式并支持 9 种专业显示模式、WebGPU 光线追踪 + OIDN 降噪、TSL 三维体数据光线步进、光照方案、快捷视角、层级显隐与动画播放；Blender（`.blend`/`.blend1`）、ZBrush 11 种格式、Substance 3D Painter 6 种格式与 Cinema 4D（`.c4d`）由原生解析与 `nsgo/gpu` 提供模型、内嵌预览、资产画廊、雕刻层滑块、通道独显与 `tex/` 引用排查 | 单元测试覆盖 Three.js 清单/协议安全/控件状态与四类工程格式解析，并完成私有桌面 CAD/BIM、3DGS、LiDAR、OpenVDB 与医学体数据实窗渲染验证 |

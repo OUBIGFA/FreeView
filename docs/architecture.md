@@ -13,7 +13,9 @@ FreeView 是一个 Go/nsgo Windows 应用。界面线程持有可变状态，后
 | 几何与画质 | `geometry.go`、`quality.go` | 缩放、坐标、色彩转换、平滑显示；像素运算交给内部模块 |
 | 动图 | `animation.go`、`internal/anim/` | 界面负责播放时钟；内部模块负责解码、合成、内存预算 |
 | 鸟瞰图与缩略图 | `navigator.go`、`filmstrip.go`、`internal/thumbs/` | 鸟瞰图随显示图片失效，缩略图请求随目录失效 |
-| 信息 | `details.go`、`internal/meta/`、`internal/livephoto/` | 打开信息层后才读取元数据；LIVP 看图只取静态图，导出时才取视频 |
+| 信息 | `details.go`、`internal/meta/`、`internal/livephoto/` | 打开信息层后才读取 EXIF、PNG 文本和 XMP。仅在用户点击时用已校验的坐标打开 OpenStreetMap。LIVP 看图只取静态图，导出时才取视频 |
+| 编辑、批量导出和打印 | `imagework.go`、`editor.go`、`export.go`、`print*.go`、`internal/imageedit/` | 独立窗口绑定打开时的目录和文件。编辑器保留原始字节，保存时按原尺寸解码。批量导出逐张写入新文件。打印预览单独缩放，实际打印逐页读取原图，在同一 Windows 打印任务内切换方向 |
+| 默认应用 | `preferences.go`、`internal/associations/`、`tools/build_installer.py` | 进入文件设置或搜索时在后台查询 Windows 关联。安装器将已有的打开方式登记到当前用户的应用列表。由用户在 Windows 中更改默认程序 |
 | 文件操作 | `fileactions.go`、`internal/fileops/` | 操作绑定发起时的文件和目录；结束后不改变另一个目录；不覆盖已有目标 |
 | 设置 | `preferences.go`、`internal/settings/` | 界面按事件顺序保存快照；存储层串行替换并使用独立临时文件 |
 | 设计文件预览 | `designpreview.go`、`internal/designpreview/`、`internal/thumbs/provider_windows.go` | 应用预览默认关闭；子进程复用固定上游 DLL，受两线程后台队列与取消控制；原版 MSI、Ghostscript 仅由安装按钮启动 |

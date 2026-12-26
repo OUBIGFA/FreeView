@@ -235,6 +235,9 @@ func TestPreferencesResetRequiresConfirmation(t *testing.T) {
 			t.Errorf("reset did not update config: %q", got)
 		}
 	})
+	// The reset writes asynchronously. Finish that write before TempDir
+	// cleanup removes APPDATA on Windows.
+	waitViewerSettingsSaved(t, app, v)
 }
 
 func TestKeyLabels(t *testing.T) {

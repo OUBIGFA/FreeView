@@ -57,6 +57,9 @@ const (
 	OpenWith     Action = "open_with"    // opens the image in the external editor
 	Properties   Action = "properties"   // Explorer's properties dialog
 	ExportVideo  Action = "export_video" // saves the clip of a motion photo as it is
+	Edit         Action = "edit"         // opens the in-app light editor
+	Export       Action = "export"       // exports the current image or folder selection
+	Print        Action = "print"        // opens print preview and batch printing
 	AnimPause    Action = "anim_pause"   // pauses or resumes an animation
 	AnimPrev     Action = "anim_prev"    // the animation's previous frame, pausing it
 	AnimNext     Action = "anim_next"    // the animation's next frame, pausing it
@@ -67,7 +70,7 @@ const (
 // Actions lists every action in the order the preferences window shows them.
 var Actions = []Action{Next, Previous, First, Last, ZoomIn, ZoomOut, ZoomFit, ZoomOriginal,
 	RotateLeft, RotateRight, FlipH, FlipV, FullScreen, Escape, Close, Minimize, Open, Reveal,
-	Delete, CopyPath, CopyImage, Rename, CopyTo, MoveTo, OpenWith, Properties, ExportVideo,
+	Delete, CopyPath, CopyImage, Rename, CopyTo, MoveTo, OpenWith, Properties, ExportVideo, Edit, Export, Print,
 	Slideshow, AnimPause, AnimPrev, AnimNext, AnimFaster, AnimSlower,
 	Info, Navigator, Filmstrip, AlwaysOnTop, TitleBar, Menu, Preferences}
 
@@ -231,6 +234,9 @@ func Default() Config {
 			OpenWith:     {"ctrl+shift+e"},
 			Properties:   {"alt+enter"},
 			ExportVideo:  {},
+			Edit:         {},
+			Export:       {"ctrl+shift+s"},
+			Print:        {"ctrl+shift+p"},
 			AnimPause:    {"k"},
 			AnimPrev:     {"j"},
 			AnimNext:     {"l"},
@@ -267,11 +273,30 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return c, err
 	}
-	// yaml.v3 decodes into the existing maps key by key, so gestures and
-	// actions the file leaves out keep their defaults.
+	// Keep explicit bindings separate: a new default must not silently
+	// compete with a shortcut the user assigned in an older version.
+	defaultKeys := c.Keys
+	c.Keys = nil
 	if err := yaml.Unmarshal(data, &c); err != nil {
 		return Default(), err
 	}
+	assigned := map[string]bool{}
+	for action, keys := range c.Keys {
+		if _, known := defaultKeys[action]; !known {
+			continue
+		}
+		for _, key := range keys {
+			assigned[strings.ToLower(key)] = true
+		}
+	}
+	for action, keys := range defaultKeys {
+		if custom, ok := c.Keys[action]; ok {
+			defaultKeys[action] = custom
+		} else {
+			defaultKeys[action] = slices.DeleteFunc(keys, func(key string) bool { return assigned[strings.ToLower(key)] })
+		}
+	}
+	c.Keys = defaultKeys
 	return c.normalized(), nil
 }
 

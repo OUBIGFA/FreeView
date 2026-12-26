@@ -25,6 +25,7 @@ import (
 
 	"github.com/OUBIGFA/FreeView/assets/branding"
 	"github.com/OUBIGFA/FreeView/assets/icons/solar"
+	"github.com/OUBIGFA/FreeView/internal/associations"
 	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
@@ -35,6 +36,14 @@ func TestMain(m *testing.M) {
 	if path := os.Getenv("FREEVIEW_DESKTOP_BROWSER_LOG"); path != "" {
 		runBrowserWaitDesktop(path)
 		return
+	}
+	// UI tests do not depend on default applications installed on the
+	// machine. The associations package tests cover the Windows reader.
+	readDefaultApps = func([]string) []associations.Entry {
+		return []associations.Entry{
+			{Extension: ".jpg", Application: "Test Photos"},
+			{Extension: ".png", Application: "Test Paint"},
+		}
 	}
 	nsgotest.Main(m)
 }
