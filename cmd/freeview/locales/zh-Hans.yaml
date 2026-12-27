@@ -351,7 +351,15 @@ prefsTargetFolder: 复制和移动的目标文件夹
 prefsTargetFolderHint: 未设置时每次都询问
 prefsDefaultApps: 默认应用
 prefsDefaultAppsGroup: 文件关联
-prefsDefaultAppsHint: 可在左侧搜索扩展名或应用名称，在 Windows 中更改默认应用后，返回这里点“刷新状态”
+prefsDefaultAppsHint: 在左侧搜索格式或应用，全选只勾选搜索结果，取消选择会清空所有勾选
+prefsDefaultAppsClear: 取消选择
+prefsDefaultAppsSelected: "已选 {count} 项"
+prefsDefaultAppsApply: 将 FreeView 设为默认应用
+prefsDefaultAppsGuide: 在 Windows 中逐项选择 FreeView，已设为默认的格式会自动跳过
+prefsDefaultAppsProgress: "请为 {ext} 选择 FreeView（{index}/{total}）"
+prefsDefaultAppsDone: "FreeView 已是所选 {count} 种格式的默认应用"
+prefsDefaultAppsStopped: "{ext} 未设为 FreeView，已保留未完成的选择"
+prefsDefaultAppsFailed: "无法打开 {ext} 的选择框，请点“打开系统设置”手动更改"
 prefsDefaultAppsLoading: 正在读取默认应用…
 prefsDefaultAppsCount: "{count} 种格式"
 prefsDefaultAppOpen: 打开系统设置

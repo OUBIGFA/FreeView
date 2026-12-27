@@ -41,6 +41,16 @@ omouse 0x201 1 75 274
 omouse 0x202 0 75 274
 sleep 1000
 oshot settings-default-apps.png
+# Select and clear types without invoking a system picker on the user's desktop
+omouse 0x201 1 296 671
+omouse 0x202 0 296 671
+sleep 250
+oshot settings-default-apps-all.png
+omouse 0x201 1 380 671
+omouse 0x202 0 380 671
+sleep 250
+oshot settings-default-apps-clear.png
+responsive other
 omouse 0x201 1 75 316
 omouse 0x202 0 75 316
 sleep 200

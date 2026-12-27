@@ -351,7 +351,15 @@ prefsTargetFolder: Folder to copy and move to
 prefsTargetFolderHint: Asked for each time when not set
 prefsDefaultApps: Default apps
 prefsDefaultAppsGroup: File types
-prefsDefaultAppsHint: Search by extension or app name on the left, then select Refresh status after changing defaults in Windows Settings
+prefsDefaultAppsHint: Search by extension or app on the left, select all matches or clear the entire selection
+prefsDefaultAppsClear: Clear all
+prefsDefaultAppsSelected: "{count} selected"
+prefsDefaultAppsApply: Set as default
+prefsDefaultAppsGuide: Choose FreeView in each Windows dialog, types that already use it are skipped
+prefsDefaultAppsProgress: "Choose FreeView for {ext} ({index}/{total})"
+prefsDefaultAppsDone: "FreeView is the default for all selected types ({count})"
+prefsDefaultAppsStopped: "{ext} does not use FreeView, remaining types are still selected"
+prefsDefaultAppsFailed: "Cannot open the picker for {ext}, use Open Windows Settings to change it manually"
 prefsDefaultAppsLoading: Reading default apps…
 prefsDefaultAppsCount: "File types: {count}"
 prefsDefaultAppOpen: Open Windows Settings

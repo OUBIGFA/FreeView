@@ -19,6 +19,8 @@
 
 编辑、导出、打印、拍摄地点和默认应用的操作参考 [ViewRS v0.2.32](https://github.com/pandaJS404/ViewRS/tree/503f478c646ab1e6694b7bacf351982f4d2e1757)。FreeView 用现有图片解码模块、nsgo 和 Windows 系统接口独立实现，未引入该项目的源码或素材。
 
+按扩展名调用系统选择框参考 [Chromium 的 default_apps_util.cc](https://chromium.googlesource.com/chromium/src/+/refs/tags/137.0.7117.1/base/win/default_apps_util.cc#135)（BSD 三条款许可）。FreeView 用 Go 调用 Windows 的 `IOpenWithLauncher`，未引入 Chromium 源码或运行库。该接口未公开文档，系统不支持时可用[默认应用设置页](https://learn.microsoft.com/windows/apps/develop/launch/launch-default-apps-settings)。更改由用户在 [Windows 系统界面](https://learn.microsoft.com/windows/apps/develop/windows-integration/default-apps-platform)确认。
+
 功能清单见 [README](../README.md#可以用来做什么)。实现方式：
 
 | 主题 | 实现 | 验证 |
@@ -45,7 +47,7 @@
 | 编辑与导出 | 位图裁剪、锁定比例、旋转、翻转、调色，另存 PNG 或 JPEG 副本。批量导出支持限制最长边、同名编号和取消。动图只处理首帧 | 选区与像素、EXIF 方向、透明度、原图保护、同名文件、部分失败和取消测试 |
 | 多页打印 | 逐页预览，A4、A3 和 Letter，自动或固定方向，页边距、完整显示和填满页面。打印机与份数由 Windows 对话框选择 | 私有桌面打开系统对话框，Microsoft Print to PDF 输出同一份三页文件，横向、纵向、横向。未测试实体打印机 |
 | 拍摄地点与生成信息 | 点击有效的 GPS 坐标旁的按钮，在浏览器中打开 OpenStreetMap。读取 JPEG、WebP、PNG 的 XMP 和 InvokeAI、SwarmUI、TensorArt 等提示词 | 合成文件测试覆盖压缩文本、XML 转义、坐标边界和点击前不打开浏览器 |
-| 默认应用 | 独立分类按应用列出文件格式和数量，支持搜索扩展名或应用名称。在 Windows 设置中更改后可刷新列表 | 私有桌面只读查询、设置入口测试。未改动实际关联 |
+| 默认应用 | 按应用分组，支持搜索、逐项勾选、整组选取、全选和取消选择。逐项打开 Windows 默认应用选择框，跳过已使用 FreeView 的格式，结束后刷新 | 私有桌面验证选择界面，实机核对选择接口和关联读取。自动测试模拟确认、取消、失败与重试，未更改实际关联 |
 | 信息、文件操作 | 信息浮层打开时才在后台读取 EXIF（相机、镜头、拍摄参数、时间、位置）、AI 提示词和实况照片标记（`internal/meta`、`internal/livephoto`）。重命名（F2）、复制/移动到文件夹（F7/F8）、外部编辑器、文件属性、导出实况照片视频（`internal/fileops`）。设置项 `edge_clicks` 打开点击边缘切图。加载失败按“文件不存在”“格式不支持”“解码失败”分别提示 | 单元测试；无界面测试（重命名、Esc 取消、边缘点击、提示词）；私有桌面截图核对重命名框 |
 | 更多格式 | DDS、JPEG XR 由 WIC 解码；PSD/PSB 合成图、QOI、TGA、Radiance HDR、OpenEXR 由纯 Go 模块解码（`internal/picture/formats.go`，HDR/EXR 用 Reinhard 色调映射）；iOS 实况照片 `.livp` 显示其中的静态图 | 单元测试 |
 | 内存 | 垃圾回收比例设为 50%（默认 100%）；切图停下 1 秒后调用 `debug.FreeOSMemory` 把解码留下的内存还给系统 | 私有桌面 `deskrun mem`，10 张 6000×4000 JPEG 逐张浏览：静止后私有内存 997 MB → 606 MB，工作集 769 MB → 378 MB，浏览中工作集峰值 776 MB → 650 MB；CPU 时间 6.6 s → 7.0 s（单次测量） |

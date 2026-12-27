@@ -68,6 +68,12 @@ func buttonStyle() core.Style {
 	return core.Style{Height: core.Pt(controlHeight), CornerRadius: radiusControl}
 }
 
+// Group actions use nsgo's compact desktop height, not the height of a form field.
+func prefsAction(id, text string, disabled func() bool, press func()) ui.Button {
+	return ui.Button{TestID: id, Text: text, Variant: ui.ButtonGhost, Disabled: disabled, OnPress: press,
+		Style: core.Style{Height: core.Pt(ui.ButtonHeight), CornerRadius: 6}, TextStyle: core.Style{FontSize: textSmall}}
+}
+
 func darkPrimaryStyle() core.Style {
 	return buttonStyle().Merge(core.Style{BorderWidth: 1, BorderColor: core.RGB(0x868686)})
 }

@@ -12,8 +12,6 @@ import (
 
 	"github.com/OUBIGFA/FreeView/assets/icons/solar"
 	"github.com/OUBIGFA/FreeView/cmd/freeview/locales"
-	"github.com/OUBIGFA/FreeView/internal/associations"
-	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
@@ -125,37 +123,15 @@ const (
 )
 
 type preferences struct {
-	v           *viewer
-	defaultApps *core.Signal[[]associations.Entry]
-	appsBusy    *core.Signal[bool]
-	refreshApps func()
+	v    *viewer
+	apps *defaultApps
 }
-
-var readDefaultApps = associations.Snapshot
 
 // Render uses one scroll view for the page, spanning the entire right
 // pane. Rows use nsgo's form controls; ui.Settings would add a second
 // scroll view and its own page padding here.
 func (p preferences) Render(cx *core.Scope) core.Node {
-	p.defaultApps = core.NewSignalFunc(cx, []associations.Entry(nil), func(a, b []associations.Entry) bool {
-		// nil means not loaded, distinct from a completed empty snapshot.
-		return (a == nil) == (b == nil) && slices.Equal(a, b)
-	})
-	p.appsBusy = core.NewSignal(cx, false)
-	p.refreshApps = func() {
-		if p.appsBusy.GetUntracked() {
-			return
-		}
-		p.appsBusy.Set(true)
-		query := readDefaultApps
-		go func() {
-			rows := query(defaultAppExtensions())
-			cx.Post(func() {
-				p.defaultApps.Set(rows)
-				p.appsBusy.Set(false)
-			})
-		}()
-	}
+	p.apps = newDefaultApps(cx)
 	v, colors := p.v, ui.ColorsOf(cx)
 	v.preferencesCX = cx
 	cx.Cleanup(func() { v.preferencesCX = nil })
@@ -169,8 +145,8 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	category, query := core.NewSignal(cx, "general"), core.NewSignal(cx, "")
 	resets := core.NewSignal(cx, 0)
 	cx.Effect(func() {
-		if (category.Get() == defaultAppsID || strings.TrimSpace(query.Get()) != "") && p.defaultApps.GetUntracked() == nil {
-			p.refreshApps()
+		if (category.Get() == defaultAppsID || strings.TrimSpace(query.Get()) != "") && p.apps.entries.GetUntracked() == nil {
+			p.apps.refresh()
 		}
 	})
 	// Match the sidebar's 20-point icon, 12-point gap and left content edge.
@@ -210,7 +186,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 		resets.Get()
 		id, q := category.Get(), strings.TrimSpace(query.Get())
 		if id == defaultAppsID || q != "" {
-			p.defaultApps.Get()
+			p.apps.entries.Get()
 		}
 		all := core.Untracked(cx, func() []ui.SettingsCategory { return tipSearch(p.categories(cx)) })
 		shown := all[:1]
@@ -223,7 +199,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 		if q != "" {
 			shown = matchingSettings(all, q)
 		}
-		return prefsRows(cx, shown, q != "")
+		return p.prefsRows(cx, shown, q != "")
 	})
 	scroll := &core.Ref{}
 	cx.Effect(func() {
@@ -242,7 +218,14 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 					OnSelect: func(id string) { category.Set(id); query.Set("") }}}},
 				core.View{Style: core.Style{Padding: core.Edges{Top: 12, Right: 12, Bottom: 16, Left: 12}}, Children: []core.Node{reset}},
 			}},
-		core.Scroll{Ref: scroll, TestID: "settings-page", Style: ui.FillRest, Children: []core.Node{prefsColumn(page)}},
+		core.View{Style: ui.FillRest, Children: []core.Node{
+			core.Scroll{Ref: scroll, TestID: "settings-page", Style: ui.FillRest, Children: []core.Node{prefsColumn(page)}},
+			core.Show{When: func() bool {
+				return category.Get() == defaultAppsID && strings.TrimSpace(query.Get()) == "" && len(p.apps.entries.Get()) != 0
+			}, Then: func(cx *core.Scope) core.Node {
+				return prefsColumn(p.apps.controls(cx, nil))
+			}},
+		}},
 	}}
 }
 
@@ -384,14 +367,17 @@ func settingRow(cx *core.Scope, id string, item ui.SettingsItem) core.Node {
 
 // prefsRows renders each group as a heading over one panel. Content items
 // own their padding, so a table or a live list can line up with the rows.
-func prefsRows(cx *core.Scope, categories []ui.SettingsCategory, searching bool) core.Node {
+func (p preferences) prefsRows(cx *core.Scope, categories []ui.SettingsCategory, searching bool) core.Node {
 	var sections []core.Node
 	for _, c := range categories {
 		var groups []core.Node
 		for _, g := range c.Groups {
 			var rows []core.Node
 			if c.ID == defaultAppsID {
-				g.Items = defaultAppRows(cx, g.Items)
+				if searching && g.Items[0].ID != "status" {
+					rows = append(rows, p.apps.controls(cx, g.Items))
+				}
+				g.Items = p.apps.rows(cx, g.Items)
 			}
 			for _, item := range g.Items {
 				id := "settings-" + c.ID + "-" + item.ID
@@ -597,76 +583,6 @@ func (p preferences) categories(cx *core.Scope) []ui.SettingsCategory {
 		{ID: "keyboard", Title: locales.PrefsKeyboard(cx), Description: locales.PrefsKeyboardHint(cx), Icon: solar.Keyboard, Groups: p.keyboardGroups(cx)},
 		{ID: "about", Title: locales.PrefsAbout(cx), Description: locales.PrefsAboutHint(cx), Icon: solar.InfoCircle, Groups: aboutGroups(cx, v)},
 	}
-}
-
-// Keep one searchable item per extension. Group only the matches so a
-// search for .png does not return every format opened by the same app.
-func (p preferences) defaultAppCategory(cx *core.Scope) ui.SettingsCategory {
-	group := ui.SettingsGroup{ID: "associations", Title: locales.PrefsDefaultAppsGroup(cx), Actions: []core.Node{
-		headingTip{infoTip(cx, "tip-default-apps", locales.PrefsDefaultAppsHint(cx))},
-		ui.Button{TestID: "default-apps-refresh", Text: locales.DesignRefresh(cx), Variant: ui.ButtonGhost,
-			Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, Disabled: p.appsBusy.Get, OnPress: p.refreshApps},
-		ui.Button{TestID: "default-apps-open", Text: locales.PrefsDefaultAppOpen(cx), Variant: ui.ButtonPrimary,
-			Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody},
-			OnPress: func() { p.v.openWebURL(cx, associations.SettingsURL()) }},
-	}}
-	entries := p.defaultApps.Get()
-	group.Items = make([]ui.SettingsItem, 0, len(entries))
-	for _, entry := range entries {
-		app := entry.Application
-		if app == "" {
-			app = locales.PrefsDefaultAppNotSet(cx)
-		}
-		group.Items = append(group.Items, ui.SettingsItem{Title: app, Description: entry.Extension})
-	}
-	if len(entries) == 0 {
-		group.Items = []ui.SettingsItem{{ID: "status", Title: pick(entries == nil, locales.PrefsDefaultAppsLoading(cx), locales.PrefsEmpty(cx))}}
-	}
-	return ui.SettingsCategory{ID: defaultAppsID, Title: locales.PrefsDefaultApps(cx), Description: locales.PrefsDefaultAppsHint(cx),
-		Icon: solar.LinkMinimalistic2, Groups: []ui.SettingsGroup{group}}
-}
-
-func defaultAppRows(cx *core.Scope, items []ui.SettingsItem) []ui.SettingsItem {
-	if len(items) == 1 && items[0].ID == "status" {
-		return items
-	}
-	var apps []string
-	byApp := make(map[string][]string)
-	unset := locales.PrefsDefaultAppNotSet(cx)
-	for _, item := range items {
-		if app := item.Title; app != unset && len(byApp[app]) == 0 {
-			apps = append(apps, app)
-		}
-		byApp[item.Title] = append(byApp[item.Title], item.Description)
-	}
-	if len(byApp[unset]) > 0 {
-		apps = append(apps, unset)
-	}
-	var rows []ui.SettingsItem
-	colors := ui.ColorsOf(cx)
-	for _, app := range apps {
-		exts := byApp[app]
-		slices.Sort(exts)
-		var formats []core.Node
-		for _, ext := range exts {
-			formats = append(formats, core.Text{TestID: "default-app-extension-" + strings.TrimPrefix(ext, "."), Content: ext,
-				Style: core.Style{MinWidth: core.Pt(56), FlexShrink: core.NoShrink, LineHeight: 20, FontSize: textBody}, StyleFunc: ui.Colored(colors.Text)})
-		}
-		name := core.Text{Content: app, Style: core.Style{FontSize: textBody, FontWeight: ui.Semibold, LineHeight: 20}, StyleFunc: ui.Colored(colors.Text)}
-		count := workLabel(cx, locales.PrefsDefaultAppsCount(cx, strconv.Itoa(len(exts))))
-		row := core.View{Style: core.Style{Direction: core.Row, Gap: 20, Padding: core.Symmetric(16, 0)}, Children: []core.Node{
-			core.View{Style: core.Style{Width: core.Pt(136), FlexShrink: core.NoShrink, Gap: 4}, Children: []core.Node{name, count}},
-			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, RowGap: 4, ColumnGap: 8, MinWidth: core.Pt(0), FlexGrow: 1, FlexBasis: core.Pt(0)}, Children: formats},
-		}}
-		rows = append(rows, ui.SettingsItem{ID: strings.TrimPrefix(exts[0], "."), Content: row})
-	}
-	return rows
-}
-
-func defaultAppExtensions() []string {
-	exts := append(catalog.ImageExtensions(), catalog.DesignExtensions()...)
-	exts = append(exts, catalog.ArchiveExtensions()...)
-	return append(exts, catalog.Model3DExtensions()...)
 }
 
 // The chosen path is the row's value line, truncated to two lines, so the

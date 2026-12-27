@@ -149,8 +149,7 @@ func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 		}
 		return locales.DesignGSNotInstalled(cx)
 	}
-	refresh := ui.Button{TestID: "design-shell-refresh", Text: locales.DesignRefresh(cx), Variant: ui.ButtonGhost, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(),
-		Disabled: v.designBusy.Get, OnPress: v.refreshShellState}
+	refresh := prefsAction("design-shell-refresh", locales.DesignRefresh(cx), v.designBusy.Get, v.refreshShellState)
 	// In-app previews, the separately managed Explorer component, the
 	// per-format icons and its effective providers are separate decisions.
 	return []ui.SettingsGroup{

@@ -16,6 +16,7 @@ var assocQueryString = windows.NewLazySystemDLL("shlwapi.dll").NewProc("AssocQue
 const (
 	assocIgnoreUnknown   = 0x400 // ASSOCF_INIT_IGNOREUNKNOWN excludes the generic Open With dialog
 	assocFriendlyAppName = 4     // ASSOCSTR_FRIENDLYAPPNAME
+	assocProgID          = 20    // ASSOCSTR_PROGID
 	assocSOk             = 0
 	assocSFalse          = 1
 )
@@ -28,27 +29,26 @@ func Snapshot(extensions []string) []Entry {
 }
 
 func friendlyApplication(ext string) string {
-	if name := queryFriendlyName(ext); name != "" {
+	if name := queryString(ext, assocFriendlyAppName); name != "" {
 		return name
 	}
 	return registryApplication(ext)
 }
 
-// queryFriendlyName asks the shell for the same application name Explorer
-// shows. It resolves indirect resource strings from registered shell verbs,
-// which raw registry values usually do not expose in displayable form.
-func queryFriendlyName(ext string) string {
+// Ask the shell for the effective association. Friendly names are useful
+// for display, but only the handler identity can confirm a change.
+func queryString(ext string, field uintptr) string {
 	p, err := windows.UTF16PtrFromString(ext)
 	if err != nil {
 		return ""
 	}
 	var size uint32
-	result, _, _ := assocQueryString.Call(assocIgnoreUnknown, assocFriendlyAppName, uintptr(unsafe.Pointer(p)), 0, 0, uintptr(unsafe.Pointer(&size)))
+	result, _, _ := assocQueryString.Call(assocIgnoreUnknown, field, uintptr(unsafe.Pointer(p)), 0, 0, uintptr(unsafe.Pointer(&size)))
 	if uint32(result) != assocSFalse || size == 0 || size > 32768 {
 		return ""
 	}
 	buf := make([]uint16, size)
-	result, _, _ = assocQueryString.Call(assocIgnoreUnknown, assocFriendlyAppName, uintptr(unsafe.Pointer(p)), 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)))
+	result, _, _ = assocQueryString.Call(assocIgnoreUnknown, field, uintptr(unsafe.Pointer(p)), 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)))
 	if uint32(result) != assocSOk {
 		return ""
 	}
@@ -130,6 +130,8 @@ func readDefault(root registry.Key, path, value string) string {
 	return strings.TrimSpace(s)
 }
 
+const capabilities = `Software\io.github.oubigfa.freeview\Capabilities`
+
 func registered() bool {
-	return strings.EqualFold(readDefault(registry.CURRENT_USER, `Software\RegisteredApplications`, "FreeView"), `Software\io.github.oubigfa.freeview\Capabilities`)
+	return strings.EqualFold(readDefault(registry.CURRENT_USER, `Software\RegisteredApplications`, "FreeView"), capabilities)
 }

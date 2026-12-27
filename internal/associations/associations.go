@@ -1,6 +1,5 @@
-// Package associations reads the Windows default application for each file
-// extension. It intentionally does not write UserChoice, which Windows
-// protects with a per-user hash and may reject or undo programmatic changes.
+// Package associations reads file associations and asks Windows to present
+// its default app picker. Only Windows writes the user's choice.
 package associations
 
 import "strings"

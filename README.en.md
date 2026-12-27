@@ -143,7 +143,7 @@ Press <kbd>P</kbd> to open **Preferences**. Use the search box at the top left t
 - **Adjust the display.** Choose a zoom mode under **Display**. FreeView enables **Smooth when shrinking** and **Color management** by default. It uses your monitor's color profile to display Adobe RGB and Display P3 photos.
 - **Customize the controls.** Under **Mouse**, assign actions to the wheel and buttons. Under **Keyboard**, find an action, select **Add**, and press the new shortcut.
 - **Organize files.** Under **Files**, choose an external editor and a destination folder for copies and moves. You can also change the deletion prompt.
-- **Change default apps.** Go to **Preferences → Default apps** to see which file types each app opens. Search by extension or app name. Select **Open Windows Settings** to change the default app. Return to FreeView and select **Refresh status**.
+- **Change default apps.** In **Preferences → Default apps**, select file types individually or by app. Search by extension or app name. **Select all** adds only matching types. **Clear all** clears the entire selection. Select **Set as default**, then choose FreeView in each Windows dialog. FreeView skips types that already use it. If you cancel, you can resume with the remaining types.
 
 ### Edit, export, and print
 
