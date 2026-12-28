@@ -34,6 +34,8 @@ FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。G
 
 清单来自 `go version -m FreeView.exe`（nsgo v0.7.0，2026-12-18）。许可按各模块自带的许可文件判断；nsgo v0.7.0 的 LICENSE 与此前相同，NOTICE 已按 v0.7.0 原文更新。
 
+[FreeView 的 Windows 补丁](nsgo-windows.patch) 基于 [nsgo v0.7.0](https://github.com/nsgo-dev/nsgo/tree/v0.7.0/internal/platform/windows)，沿用其 Apache-2.0 许可与 NOTICE。修改 `fonts.go`、`systemfonts.go`、`text.go`、`fonts_test.go` 的应用私有字体集、系统字体查找与回退，修改 `windows.go`、`gfx.go` 的 Direct3D 设备创建时机。`tools/prepare_nsgo.py` 从 Go 校验过的模块包创建私有副本，不修改共享模块缓存。升级时须复核补丁。安装包的补充声明列出这些修改。
+
 nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因见[界面设计规范](../docs/ui-design.md#2026-11-28-验证与依赖记录)。v0.5.0 已修复，2026-12-09 升级后私有桌面验收通过。
 
 | 模块 | 版本 | 许可 | 引入原因 |
@@ -81,7 +83,7 @@ nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因�
 
 ## 使用的系统组件
 
-JPEG、PNG、BMP、TIFF、静态 GIF/WebP、ICO、DDS、JPEG XR、HEIF/HEIC、AVIF、JPEG XL 和相机 RAW 由 Windows 映像组件（WIC）及已安装的扩展解码。静态位图直接复用系统解码与 `IWICBitmapScaler` 的 Fant 缩放，色彩转换仅在需要时使用 `IWICColorTransform` 和显示器 ICC。参考 qView `QVImageCore::readFile` 将颜色转换纳入后台准备的做法，缓存保留准备后的像素。PSD/PSB、QOI、TGA、HDR/EXR 使用已固定的格式库，完整解码后的缩放也优先调用 WIC；TGA 尺寸准备只读取固定头部尺寸，完整校验仍由原库负责。缩略图带和鸟瞰图用 `IShellItemImageFactory`，文件属性用 Shell 的“属性”命令。FreeView 只调用系统接口，不分发这些组件。
+JPEG、PNG、BMP、TIFF、静态 GIF、ICO、DDS、JPEG XR、HEIF/HEIC、AVIF、JPEG XL 和相机 RAW 由 Windows 映像组件（WIC）及已安装的扩展解码。静态位图直接复用系统解码与 `IWICBitmapScaler` 的 Fant 缩放，色彩转换仅在需要时使用 `IWICColorTransform` 和显示器 ICC。参考 qView `QVImageCore::readFile` 将颜色转换纳入后台准备的做法，缓存保留准备后的像素。PSD/PSB、QOI、TGA、HDR/EXR 使用已固定的格式库，完整解码后的缩放也优先调用 WIC；TGA 尺寸准备只读取固定头部尺寸，完整校验仍由原库负责。缩略图带和鸟瞰图用 `IShellItemImageFactory`，文件属性用 Shell 的“属性”命令。FreeView 只调用系统接口，不分发这些组件。
 
 [JarkViewer](https://github.com/jark006/JarkViewer)（GPL-3.0，参考提交 `625273890ea9cf36221d7ae954540c11b7fcbffe`）只作为功能与规则参考：停稳后重采样、缓存预算、动图计时、按失败类型提示等。没有复制或翻译它的代码。
 
@@ -90,6 +92,8 @@ JPEG、PNG、BMP、TIFF、静态 GIF/WebP、ICO、DDS、JPEG XR、HEIF/HEIC、AV
 ### Iris Image 图片转换组件
 
 固定 v1.0.2（`f8a074e990093799ecb3434e7cc5c563f2771957`），MIT，Copyright (c) 2026 VitomDev。复用 C++ 菜单、WIC/libwebp 转换引擎和原有测试，保留原始文件摘要、[许可与修改清单](iris-image/README.md)。libwebp v1.6.0 采用 BSD-3-Clause 及上游专利授权；两项许可同时随主安装包和独立 MSIX 分发。上游品牌图标没有移植。
+
+主程序的 `FreeViewWebP.dll` 复用同一份 [libwebp v1.6.0](https://github.com/webmproject/libwebp/tree/v1.6.0) 静态库，源码摘要见 [构建脚本](../tools/prepare_image_conversion.py)，许可与专利授权见 [组件声明](iris-image/THIRD-PARTY-NOTICES.md)。[显示入口](../tools/display_webp.c) 直接输出指定尺寸的预乘 RGBA，不依赖右键转换组件注册。缺少该 DLL 或解码失败时沿用 WIC 和 Go 后备路径。动态 WebP 和需要 ICC 转换的图片沿用专用流程。
 
 2026-12-12 起转换组件提供可选压缩（默认关闭），为此静态链接以下编码库，许可正文见 [THIRD-PARTY-NOTICES.md](iris-image/THIRD-PARTY-NOTICES.md)：
 

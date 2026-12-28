@@ -19,3 +19,5 @@ func readWIC([]byte, Codec, int, int, bool) (Picture, error) {
 }
 
 func scalePixels(*image.RGBA, int, int) (*image.RGBA, error) { return nil, errors.ErrUnsupported }
+
+func decodeWebP([]byte, int, int) *image.RGBA { return nil }

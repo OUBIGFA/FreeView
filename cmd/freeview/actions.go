@@ -14,6 +14,10 @@ import (
 
 // step moves delta images, as next and previous do.
 func (v *viewer) step(delta int) {
+	if v.scan != nil {
+		v.scan.steps = append(v.scan.steps, delta)
+		return
+	}
 	if v.cat == nil || len(v.cat.Items) == 0 {
 		return
 	}
@@ -37,11 +41,13 @@ func (v *viewer) run(action settings.Action, anchor *core.Point) {
 		v.step(1)
 	case settings.Previous:
 		v.step(-1)
-	case settings.First:
-		v.show(0)
-	case settings.Last:
-		if v.cat != nil {
+	case settings.First, settings.Last:
+		if v.scan != nil {
+			v.scan.edge, v.scan.steps = action, nil
+		} else if v.cat != nil && action == settings.Last {
 			v.show(len(v.cat.Items) - 1)
+		} else {
+			v.show(0)
 		}
 	case settings.ZoomIn:
 		if v.in3DSceneMode() {

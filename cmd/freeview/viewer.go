@@ -89,10 +89,12 @@ type viewer struct {
 	shellSeq           uint64 // discard reads started before a system setting changed
 	updateStatus       *core.Signal[updateStatus]
 
-	cat   *catalog.Catalog
-	index *core.Signal[int]
-	count *core.Signal[int]
-	img   *core.Signal[shown]
+	cat    *catalog.Catalog
+	scan   *directoryScan
+	launch *launchPicture
+	index  *core.Signal[int]
+	count  *core.Signal[int]
+	img    *core.Signal[shown]
 	// Views retain prepared images and take turns at the front. Raster slots
 	// receive pixels sized for the display; SVG keeps nsgo's vector rendering.
 	// Keep the previous image visible until the next
@@ -106,6 +108,8 @@ type viewer struct {
 	slotUsed    [imageViews]uint64
 	slotClock   uint64
 	direction   int
+	lastStep    time.Time
+	settleStep  time.Time
 	front       *core.Signal[int]
 	next        shown // what view nextSlot decodes; next.src is empty when none
 	nextSlot    int
@@ -167,6 +171,7 @@ type viewer struct {
 func newViewer(cx *core.Scope) *viewer {
 	v := &viewer{cx: cx, cache: map[string]picture.Picture{}, reads: map[string]*pictureRead{}, readSlots: make(chan struct{}, 2), rasterSlots: make(chan struct{}, 2)}
 	cx.Cleanup(func() {
+		v.stopScan()
 		v.cancelReads()
 		v.cancelExtras()
 		v.extras.thumbCancel()

@@ -99,36 +99,55 @@ type Catalog struct {
 // index of target in it: an image's folder at that image, a folder at its
 // first image, an archive at its first image.
 func Open(ctx context.Context, target string, order Order) (*Catalog, int, error) {
-	target, err := filepath.Abs(target)
+	c, single, err := Begin(ctx, target, order)
+	if err != nil || !single {
+		return c, 0, err
+	}
+	path := c.Items[0].Path
+	c, err = openDir(ctx, c.Dir, order)
 	if err != nil {
 		return nil, 0, err
+	}
+	return c, max(c.Index(path), 0), nil
+}
+
+// Begin opens a named file without enumerating its directory. If single is
+// true, callers can read it immediately and open Dir separately for navigation.
+// Directories and archives still need a complete order to pick their first item.
+func Begin(ctx context.Context, target string, order Order) (c *Catalog, single bool, err error) {
+	target, err = filepath.Abs(target)
+	if err != nil {
+		return nil, false, err
 	}
 	info, err := os.Stat(target)
 	if err != nil {
-		return nil, 0, err
+		return nil, false, err
 	}
 	switch {
 	case info.IsDir():
-		c, err := openDir(target, order)
-		return c, 0, err
+		c, err = openDir(ctx, target, order)
 	case IsArchive(target):
-		c, err := openArchive(ctx, target, order)
-		return c, 0, err
+		c, err = openArchive(ctx, target, order)
 	case order.accepts(target):
-		c, err := openDir(filepath.Dir(target), order)
-		if err != nil {
-			return nil, 0, err
-		}
-		return c, max(c.Index(target), 0), nil
+		item := Item{Name: filepath.Base(target), Path: target, Size: info.Size(), ModTime: info.ModTime()}
+		return &Catalog{Dir: filepath.Dir(target), Items: []Item{item}}, true, nil
+	default:
+		err = fmt.Errorf("%s: %w", filepath.Base(target), ErrUnsupported)
 	}
-	return nil, 0, fmt.Errorf("%s: %w", filepath.Base(target), ErrUnsupported)
+	return c, false, err
 }
 
 // ErrUnsupported is the error for a file FreeView cannot show.
 var ErrUnsupported = errors.New("not a supported image or archive")
 
-func openDir(dir string, order Order) (*Catalog, error) {
-	entries, err := os.ReadDir(dir)
+func openDir(ctx context.Context, dir string, order Order) (*Catalog, error) {
+	// ReadDir(-1) preserves filesystem order. The catalog has its own sort.
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	entries, err := f.ReadDir(-1)
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +156,9 @@ func openDir(dir string, order Order) (*Catalog, error) {
 	})
 	c := &Catalog{Dir: dir, Items: make([]Item, 0, len(entries))}
 	for _, e := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		info, err := e.Info()
 		if err != nil {
 			continue // removed while listing

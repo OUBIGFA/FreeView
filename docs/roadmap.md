@@ -26,9 +26,10 @@
 | 主题 | 实现 | 验证 |
 | --- | --- | --- |
 | 设计文件预览 | 默认关闭的 AI/EPS/SVG/PDF 首页预览，目录与压缩包共用；PSD/PSB 原图失败时回退上游预览；资源管理器与 Ghostscript 提供独立安装按钮；显示实际缩略图/预览提供方，PSD/PSB/SVG 角标可独立设置与恢复 | 固定引擎真实像素、取消、下载校验、开关与私有桌面；[接入范围与限制](design-file-previews.md) |
-| 列出、排序、导航 | `internal/catalog`：文件夹用 `os.ReadDir`，名称排序用 Windows 的 `StrCmpLogicalW`（与资源管理器一致） | 单元测试；在私有桌面中实测 |
+| 启动与连续翻页 | 参考 [ViewRS v0.2.36](https://github.com/pandaJS404/ViewRS/blob/v0.2.36/src/app/mod.rs) 的首图优先与缩略图过渡。FreeView 并行准备图片、字体和绘图设备，快速连翻时复用缩略图，停稳后恢复所需清晰度 | [实现与限制](architecture.md#首图与快速翻页)、`launch_test.go`、私有桌面交替测速 |
+| 列出、排序、导航 | `internal/catalog` 先打开指定文件，后台用 `File.ReadDir` 列出同目录文件，名称排序用 Windows 的 `StrCmpLogicalW` | 单元测试和私有桌面实测 |
 | 压缩包 | 用 `github.com/mholt/archives` 把压缩包当作 `io/fs` 文件系统读取 | ZIP：单元测试和界面测试；7z：私有桌面实测；RAR/TAR：2026-11-29 使用真实容器验证列出、读取与实窗切图，见[核心功能核查](feature-audit-2026-11-29.md) |
-| 解码 | 所有静态位图共用 `picture.Prepare` 和 `DecodeDisplay`：缓存文件与尺寸，按显示需求调用 WIC；PSD/PSB、QOI、TGA、HDR/EXR 复用已有库解码后缩放。HEIC/JXL 保留原来的 WASM 后备，RAW 保留显式容器与全尺寸内嵌预览规则。SVG 保留矢量。放大到 100% 与复制取得原始尺寸 | 多格式行为与真实窗口验证，见[通用浏览记录](general-browsing-performance-2026-12-01.md) |
+| 解码 | 所有静态位图共用 `picture.Prepare` 和 `DecodeDisplay`：缓存文件与尺寸，静态 WebP 优先用 libwebp 按目标尺寸解码，其他常见位图按显示需求调用 WIC；PSD/PSB、QOI、TGA、HDR/EXR 复用已有库解码后缩放。HEIC/JXL 保留原来的 WASM 后备，RAW 保留显式容器与全尺寸内嵌预览规则。SVG 保留矢量。放大到 100% 与复制取得原始尺寸 | 多格式行为与真实窗口验证，见[通用浏览记录](general-browsing-performance-2026-12-01.md) |
 | 缩放、平移、旋转 | 按图片像素和屏幕像素比计算位置；用 nsgo Transform 处理旋转和镜像 | 无界面测试检查缩放百分比；私有桌面检查平移 |
 | 输入绑定 | `internal/settings` 定义动作、鼠标操作和快捷键，存为 YAML。键盘用 `Scope.OnKey`；滚轮、拖动、双击、右键用 nsgo 事件；中键和侧键由 `internal/winmouse` 子类化窗口接收 | 单元测试；私有桌面实测改过的中键和滚轮绑定 |
 | 窗口 | 置顶用 nsgo `SetWindowLevel`。隐藏标题栏用 `SetTitleBar` 和 `SetWindowControls`，顶部拖动条用 `WindowDrag`（HTCAPTION）；`hover_title`（默认开启）在隐藏标题栏时通过 `internal/winmouse` 监听顶部非客户区 `WM_NCMOUSEMOVE`/`WM_NCMOUSELEAVE` 与客户区 `WM_MOUSEMOVE`，在顶部显示完整标题浮层，并支持用 `hover_title_place` 选择左侧、居中或右侧（默认右上角）。在看图区域拖动时（图片超出窗口时在图片上拖动除外，那时平移图片），`internal/winmouse` 让窗口线程执行 `WM_SYSCOMMAND SC_DRAGMOVE`，由 Windows 移动窗口 | 单元测试检查顶部悬停状态转换与配置默认/回退值；无界面测试检查拖动条与未悬停时不显示标题；私有桌面用 `deskrun`（`tests/desktop/hover-title.txt` 及 `state`/`hit`）检查置顶、标题栏、拖动条命中、顶部悬停显示与离开隐藏，以及默认右上、左侧、居中和关闭时的截图 |

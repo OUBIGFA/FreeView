@@ -21,7 +21,7 @@
 
 每次完成代码任务后，按顺序执行：
 
-1. 检查与测试：根目录 `python tools/check.py` 和 `go test -tags nodynamic ./internal/...`；在 `cmd/freeview/` 中运行 `go tool nsgo check` 和 `go tool nsgo test`。改动界面或输入时，用 `go run ./tools/deskrun` 在私有桌面中做界面验收（示例 `tests/desktop/smoke.txt`）。不在用户当前桌面上做界面测试。
+1. 检查与测试：在根目录用 PowerShell 设置本次进程的 `$env:GOFLAGS = python tools/prepare_nsgo.py`，确认成功后再运行 Go 命令，以使用与安装包相同的 nsgo Windows 补丁。根目录 `python tools/check.py` 和 `go test -tags nodynamic ./internal/...`；在 `cmd/freeview/` 中运行 `go tool nsgo check` 和 `go tool nsgo test`。改动界面或输入时，用 `go run ./tools/deskrun` 在私有桌面中做界面验收（示例 `tests/desktop/smoke.txt`）。不在用户当前桌面上做界面测试。
 2. 提交并推送到 origin/main。
 3. 每次代码改动后都重新构建测试安装器：根目录运行 `python tools/build_installer.py`，生成 `dist/releases/FreeView-<版本>.exe`（目录被忽略）。测试安装器只供本地试用，不等于正式发布。
 
@@ -53,7 +53,7 @@
 - `tools/deskrun` 的 `mem` 打印进程内存和 CPU 时间，`omouse`、`oshot` 操作和截图设置窗口等第二个窗口。
 - `tools/deskrun` 启动后打印 `visible after <ms>`：FreeView 在打开的图片显示后才显示窗口，所以这个值就是启动到首图的时间。对比速度时先 `go build` 出 deskrun 和新旧两个 exe（旧版用 `git worktree` 放在 `_temp/` 下构建），交替各跑几次；不要用 `go run ./tools/deskrun` 计时。
 - 投递的鼠标移动消息不移动真实指针，Windows 马上发出离开消息，所以缩略图带等悬停界面在私有桌面里只能停留几十毫秒，基本无法截图；这类行为用 nsgotest 的 `HoverAt` 验证。
-- 速度底线：所有静态位图共用 `picture.Prepare` → `raster.go` → `picture.DecodeDisplay`，文件缓存只存原始字节与尺寸，显示层按需要保留像素。复用 WIC 和已有格式库，不支持缩小解码的格式只能在后台完整解码后缩放，不能长期保留多份完整副本。最多两个显示解码、一个低优先级预解码；100% 恢复完整尺寸。动图先显示首帧，再由唯一播放器解码和播放，已解码帧计入缓存预算。增强功能共用 `extras.go` 最多两个低优先级线程；图片与目录缩略图生命周期分开。改动后比较多格式首图、切图和内存，不能以单一格式代替通用验收。
+- 速度底线：所有静态位图共用 `picture.Prepare` → `raster.go` → `picture.DecodeDisplay`，文件缓存只存原始字节与尺寸，显示层按需要保留像素。安装包的静态 WebP 优先复用转换组件构建的 libwebp，动态 WebP 仍由播放器处理。复用 WIC 和已有格式库，不支持缩小解码的格式只能在后台完整解码后缩放，不能长期保留多份完整副本。最多两个显示解码、一个低优先级预解码；100% 恢复完整尺寸。动图先显示首帧，再由唯一播放器解码和播放，已解码帧计入缓存预算。增强功能共用 `extras.go` 最多两个低优先级线程；图片与目录缩略图生命周期分开。改动后比较多格式首图、切图和内存，不能以单一格式代替通用验收。
 - 从按键或菜单处理函数中打开窗口时，要通过 `Scope.Post` 在根作用域打开。否则窗口属于按键绑定的作用域，设置一变就会被关闭。
 
 ## 界面文案

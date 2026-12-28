@@ -59,6 +59,7 @@ func (v *viewer) refreshDesignComponents() {
 // Preference changes cancel both picture reads and directory thumbnails. An
 // already-running child cannot reinsert a preview after the option is disabled.
 func (v *viewer) reloadDesignCatalog() {
+	v.stopScan()
 	v.cancelReads()
 	v.loadSeq++
 	v.openSeq++

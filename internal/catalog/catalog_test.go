@@ -236,3 +236,26 @@ func TestArchivePathsKeepTheirCase(t *testing.T) {
 		t.Fatalf("Windows folder index = %d, want 0", i)
 	}
 }
+
+func TestBeginSelectsTheNamedFileBeforeItsSiblings(t *testing.T) {
+	dir := t.TempDir()
+	data := pngBytes(t)
+	for _, name := range []string{"img1.png", "img10.png", "img2.png"} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := filepath.Join(dir, "img2.png")
+	c, single, err := Begin(t.Context(), target, Order{})
+	if err != nil || !single || len(c.Items) != 1 || c.Items[0].Path != target ||
+		c.Items[0].Size != int64(len(data)) || c.Items[0].ModTime.IsZero() {
+		t.Fatalf("initial catalog: %+v, single=%v, error=%v", c, single, err)
+	}
+	if got, err := c.Read(c.Items[0]); err != nil || !bytes.Equal(got, data) {
+		t.Fatal("target is not readable", err)
+	}
+	full, single, err := Begin(t.Context(), dir, Order{Descending: true})
+	if err != nil || single || !equal(names(full), []string{"img10.png", "img2.png", "img1.png"}) {
+		t.Fatalf("directory order: %+v, single=%v, error=%v", full, single, err)
+	}
+}

@@ -8,7 +8,7 @@ FreeView 是一个 Go/nsgo Windows 应用。界面线程持有可变状态，后
 | --- | --- | --- |
 | 应用与窗口 | `cmd/freeview/main.go`、`windows.go`、`viewer.go` | 启动、窗口状态、主界面组合；窗口验收必须使用私有桌面 |
 | 界面规范与看图操作 | `cmd/freeview/design.go`、`lightbox.go`、`docs/ui-design.md` | 共享配色、悬停动效与浮层避让；操作条持有悬停、焦点与过渡状态，复用现有动作，不创建图片读取任务 |
-| 加载与缓存 | `cmd/freeview/loading.go`、`raster.go` | 打开目录、合并读取、缓存淘汰、六个显示层交接与方向预读；所有静态位图复用系统/已有库按显示需求准备，动图首帧与播放分离；`loading_test.go`、`raster_test.go`、`lifecycle_test.go` |
+| 加载与缓存 | `cmd/freeview/launch.go`、`loading.go`、`raster.go` | 打开目录、合并读取、缓存淘汰、六个显示层交接与方向预读；所有静态位图复用系统/已有库按显示需求准备，动图首帧与播放分离；`launch_test.go`、`loading_test.go`、`raster_test.go`、`lifecycle_test.go` |
 | 输入与命令 | `commands.go`、`actions.go`、`menus.go` | 快捷键、动作分派、菜单共用同一动作定义；`menus_test.go` |
 | 几何与画质 | `geometry.go`、`quality.go` | 缩放、坐标、色彩转换、平滑显示；像素运算交给内部模块 |
 | 动图 | `animation.go`、`internal/anim/` | 界面负责播放时钟；内部模块负责解码、合成、内存预算 |
@@ -33,6 +33,13 @@ FreeView 是一个 Go/nsgo Windows 应用。界面线程持有可变状态，后
 - `catalog` 依赖 `picture` 提供的格式列表，`picture` 依赖 `livephoto` 读取 LIVP，并在系统缩放不可用时复用 `resample`；`thumbs` 也依赖 `resample`
 - `picture` 使用 nsgo 的 SVG 解析器，因此 `internal` 不等同于完全独立于 nsgo；不为消除这一必要依赖复制解析器
 - `settings`、`update`、`fileops`、`anim`、`meta` 和 `colorprofile` 各自拥有数据规则；界面负责本地化、确认和结果展示
+
+## 首图与快速翻页
+
+- `tools/prepare_nsgo.py` 将[Windows 补丁](../third_party/nsgo-windows.patch)应用到固定版本的项目私有副本。DirectWrite 分开查找应用字体与系统字体，按字体链顺序回退。取得实例锁后，在后台创建设备，窗口线程并行注册字体和创建窗口。首次绘图复用该设备，硬件不可用时仍走 WARP
+- `launch.go` 在窗口初始化期间用同一套 `picture.Prepare` 和 `DecodeDisplay` 处理命令行图片。预先解码仅限无需显示器转换、预计显示边长不超过 2048 像素的静态位图。首图复用原始字节和已准备的像素，实际窗口或缩放比例不同再修正。动图、需颜色转换的图片和更大显示尺寸交由正常显示流程处理
+- 打开指定文件时，`catalog.Begin` 先返回目标项，目录扫描与读图并行。扫描结果只补齐当前目录的列表和位置，保留读取与显示层。扫描期间的翻页按输入顺序执行，首张和末张命令会重置之前的相对步数。打开文件夹或压缩包仍先确定排序
+- 两次翻页相隔不足 40 ms，且上一张仍未完成或目标已有缩略图时，暂缓新的大图解码与邻图预解码，文件预读继续。已有显示缓存立即复用。方向匹配的静态图可暂借缩略图，停稳后显示目标尺寸的像素。缩略图不算已解码命中，复制和导出仍取原图
 
 ## 异步状态约定
 

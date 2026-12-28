@@ -47,8 +47,18 @@ jobs:
           python tools/prepare_image_conversion.py --test
       - name: Test internal packages
         run: go test -tags nodynamic ./internal/...
+      - name: Test the packaged WebP decoder
+        run: |
+          python tools/prepare_display.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -tags nodynamic -c -o .local/image-conversion/build/display/picture.test.exe ./internal/picture
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./.local/image-conversion/build/display/picture.test.exe '-test.run=TestWebPDisplay'
       - name: Check and test the app
         working-directory: cmd/freeview
         run: |
+          $env:GOFLAGS = python ../../tools/prepare_nsgo.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go tool nsgo check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go tool nsgo test

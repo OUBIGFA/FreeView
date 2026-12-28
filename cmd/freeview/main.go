@@ -7,6 +7,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 
 	_ "github.com/OUBIGFA/FreeView/cmd/freeview/locales"
+	"github.com/OUBIGFA/FreeView/internal/catalog"
 	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/settings"
 	"github.com/OUBIGFA/FreeView/internal/winmouse"
@@ -47,9 +49,18 @@ func main() {
 	for _, arg := range os.Args[1:] {
 		if fi, err := os.Stat(arg); err == nil && fi.Mode().IsRegular() {
 			launching = true
+			if path, err := filepath.Abs(arg); err == nil && catalog.IsImage(path) &&
+				!(startCfg.DesignPreviews && designpreview.Supports(path)) {
+				w, h := float64(startWidth), float64(startHeight)
+				if f, ok := frames.frame("main"); ok && startCfg.RememberWindow {
+					w, h = float64(f.Width), float64(f.Height)
+				}
+				firstPicture = prepareLaunch(path, startCfg, w, h)
+			}
+			break
 		}
 	}
-	opts := []nsgo.Option{nsgo.WindowSize(1100, 760)}
+	opts := []nsgo.Option{nsgo.WindowSize(startWidth, startHeight)}
 	if fontPaths := bundledFontPaths(); len(fontPaths) > 0 {
 		opts = append(opts, nsgo.Fonts(fontPaths...))
 	}
@@ -65,6 +76,10 @@ func main() {
 // startCfg is the configuration as FreeView starts, which decides the
 // single-instance lock and the main window's frame.
 var startCfg = settings.Default()
+
+const startWidth, startHeight = 1100, 760
+
+var firstPicture *launchPicture
 
 // App runs FreeView as a desktop app, which may open windows besides the
 // main one (the preferences); closing the main window quits. The main
@@ -90,6 +105,10 @@ func App(app *core.Scope) {
 func Root(cx *core.Scope) core.Node {
 	desktop.SetMenuBar(cx, desktop.MenuBarAutoHide)
 	v := newViewer(cx)
+	if firstPicture != nil {
+		v.launch, firstPicture = firstPicture, nil
+		v.rasterSlots = v.launch.slots
+	}
 	// Read the live preference after the first image; a startup snapshot
 	// would ignore a switch turned off while this timer was waiting.
 	timer := time.AfterFunc(10*time.Second, func() { cx.Post(v.checkDaily) })

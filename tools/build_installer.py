@@ -29,8 +29,10 @@ import urllib.request
 
 from generate_notices import embedded_notices
 from prepare_design_preview import prepare as design_preview_resources
+from prepare_display import display_resources
 from prepare_fonts import all_resources as font_resources
 from prepare_image_conversion import build as image_conversion_resources
+from prepare_nsgo import build_flags
 from prepare_three import stage_into as stage_three_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -478,6 +480,7 @@ def main():
         **font_resources(),
         **design_preview_resources(),
         **image_conversion_resources(),
+        **display_resources(),
     }
     for filename in additions:
         if (resources / filename).exists():
@@ -490,7 +493,8 @@ def main():
         stage_dir = DIST / f"{name}-{version}-windows_x64"
         if stage_dir.exists():
             shutil.rmtree(stage_dir)
-        subprocess.run(["go", "tool", "nsgo", "build"], cwd=APP, check=True)
+        subprocess.run(["go", "tool", "nsgo", "build"], cwd=APP, check=True,
+                       env=dict(os.environ, GOWORK="off", GOFLAGS=build_flags()))
     finally:
         for filename in additions:
             (resources / filename).unlink(missing_ok=True)

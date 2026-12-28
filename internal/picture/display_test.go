@@ -2,10 +2,13 @@ package picture
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"image"
 	"image/color"
 	"image/png"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/blezek/tga"
@@ -73,5 +76,40 @@ func TestPrepareAndDisplayAcrossCodecFamilies(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An 8x8 lossless WebP with half-transparent green and opaque red stripes.
+// The same assertions run beside the packaged DLL and on the WIC/Go path.
+func TestWebPDisplayPreservesAlphaAndOriginal(t *testing.T) {
+	data, err := base64.StdEncoding.DecodeString("UklGRiAAAABXRUJQVlA4TBMAAAAvB8ABEA8w//sfD/wPB32I6H8AAA==")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Prepare(data, "alpha.webp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, dllErr := os.Stat(filepath.Join(filepath.Dir(exe), "FreeViewWebP.dll"))
+	for _, size := range []int{4, 8} {
+		img, err := DecodeDisplay(p, size, size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dllErr == nil {
+			native := decodeWebP(data, size, size)
+			if native == nil || !bytes.Equal(img.Pix, native.Pix) {
+				t.Fatalf("packaged WebP decoder unavailable or inconsistent at %d", size)
+			}
+		}
+		if img.Rect != image.Rect(0, 0, size, size) ||
+			img.RGBAAt(0, 0) != (color.RGBA{0, 128, 0, 128}) ||
+			img.RGBAAt(size-1, size-1) != (color.RGBA{255, 0, 0, 255}) {
+			t.Fatalf("WebP at %d: %v %v %v", size, img.Rect, img.RGBAAt(0, 0), img.RGBAAt(size-1, size-1))
+		}
 	}
 }

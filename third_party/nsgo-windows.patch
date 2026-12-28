@@ -1,0 +1,195 @@
+--- a/internal/platform/windows/fonts.go
++++ b/internal/platform/windows/fonts.go
+@@ -17,6 +17,2 @@
+-// An app's font files join DirectWrite's system fonts in a collection of
+-// NSGo's own, which every text format looks families up in: an in-memory
+-// font file loader holds the files' bytes, and a font set builder makes
+-// one set of the system's fonts and those files. It needs IDWriteFactory5,
+-// Windows 10 1703 or later; earlier Windows shows the system's fonts.
+-
++// FreeView: keep only private fonts here. Text looks up installed families
++// in DirectWrite's own collection, without rebuilding the entire system set.
+@@ -27 +22,0 @@
+-	dw3GetSystemFontSet             = 35
+@@ -32 +26,0 @@
+-	fontSetBuilderAddFontSet        = 5
+@@ -37 +31 @@
+-// appFonts is the system's fonts and the app's, nil without app fonts or
++// appFonts is the app's private collection, nil without app fonts or
+@@ -82 +76 @@
+-// addFonts makes appFonts of the system's fonts, the app's so far and data's,
++// addFonts makes appFonts of the app's fonts so far and data's,
+@@ -141 +135 @@
+-	var loader, builder, system, set *comObject
++	var loader, builder, set *comObject
+@@ -151,4 +144,0 @@
+-	if !failed(f5.call(dw3GetSystemFontSet, uintptr(unsafe.Pointer(&system)))) {
+-		builder.call(fontSetBuilderAddFontSet, system.ptr())
+-		system.release()
+-	}
+--- a/internal/platform/windows/text.go
++++ b/internal/platform/windows/text.go
+@@ -152,4 +152 @@
+-	fonts := fontCollection()
+-	if fonts != nil {
+-		defer fonts.release()
+-	}
++	// FreeView: preserve list priority across private and installed families.
+@@ -157,7 +154,17 @@
+-	targets := make([]*uint16, len(names))
+-	for i, name := range names {
+-		targets[i] = wide(name)
+-	}
+-	if failed(builder.callF(fallbackAddMapping, 1<<7, uintptr(unsafe.Pointer(&all)), 1,
+-		uintptr(unsafe.Pointer(&targets[0])), uintptr(len(targets)), fonts.ptr(), 0, 0, f32(1))) {
+-		return nil
++	private := fontCollection()
++	defer private.release()
++	for len(names) != 0 {
++		isPrivate := hasFamily(private, names[0])
++		var fonts *comObject // nil means installed fonts
++		if isPrivate {
++			fonts = private
++		}
++		var targets []*uint16
++		for len(names) > 0 && hasFamily(private, names[0]) == isPrivate {
++			targets = append(targets, wide(names[0]))
++			names = names[1:]
++		}
++		if failed(builder.callF(fallbackAddMapping, 1<<7, uintptr(unsafe.Pointer(&all)), 1,
++			uintptr(unsafe.Pointer(&targets[0])), uintptr(len(targets)), fonts.ptr(), 0, 0, f32(1))) {
++			return nil
++		}
+@@ -274,11 +281,6 @@
+-		if c := systemFonts(); c != nil {
+-			defer c.release()
+-			for _, n := range names {
+-				var index uint32
+-				var exists int32
+-				c.call(collectionFindFamilyName, uintptr(unsafe.Pointer(wide(n))), uintptr(unsafe.Pointer(&index)),
+-					uintptr(unsafe.Pointer(&exists)))
+-				if exists != 0 {
+-					name = n
+-					break
+-				}
++		private := fontCollection()
++		defer private.release()
++		for _, n := range names {
++			if hasFamily(private, n) || hasFamily(theSystemFonts(), n) {
++				name = n
++				break
+@@ -306,3 +308,21 @@
+-// systemFonts is the font collection text looks families up in, held for
+-// the caller, which releases it: the system's, with the app's fonts when
+-// it registered any, or nil.
++func hasFamily(c *comObject, name string) bool {
++	if c == nil {
++		return false
++	}
++	var index uint32
++	var exists int32
++	c.call(collectionFindFamilyName, uintptr(unsafe.Pointer(wide(name))), uintptr(unsafe.Pointer(&index)),
++		uintptr(unsafe.Pointer(&exists)))
++	return exists != 0
++}
++
++// collectionFor returns the collection holding name, retained for the caller.
++func collectionFor(name string) *comObject {
++	c := fontCollection()
++	if hasFamily(c, name) {
++		return c
++	}
++	c.release()
++	return systemFonts()
++}
++
+@@ -310,3 +329,0 @@
+-	if c := fontCollection(); c != nil {
+-		return c
+-	}
+@@ -330 +347 @@
+-	if c := systemFonts(); c != nil {
++	if c := collectionFor(key.family); c != nil {
+@@ -461 +478,2 @@
+-	fonts := fontCollection()
++	name := fontName(font.Family)
++	fonts := collectionFor(name)
+@@ -466 +484 @@
+-	if failed(f.callF(dwCreateTextFormat, 1<<5, uintptr(unsafe.Pointer(wide(fontName(font.Family)))), fonts.ptr(),
++	if failed(f.callF(dwCreateTextFormat, 1<<5, uintptr(unsafe.Pointer(wide(name))), fonts.ptr(),
+@@ -771 +789,6 @@
+-			name := wide(fontName(f.Family))
++			family := fontName(f.Family)
++			collection := collectionFor(family)
++			const layoutSetFontCollection = 30
++			layout.callRange(layoutSetFontCollection, 0, r.start, n, collection.ptr())
++			collection.release()
++			name := wide(family)
+--- a/internal/platform/windows/systemfonts.go
++++ b/internal/platform/windows/systemfonts.go
+@@ -35 +35,5 @@
+-	c := systemFonts()
++	// FreeView: keep the font picker complete without merging font sets.
++	return driver.NormalizeSystemFonts(append(listFamilies(systemFonts()), listFamilies(fontCollection())...))
++}
++
++func listFamilies(c *comObject) []driver.SystemFontFamily {
+@@ -77 +81 @@
+-	return driver.NormalizeSystemFonts(out)
++	return out
+--- a/internal/platform/windows/windows.go
++++ b/internal/platform/windows/windows.go
+@@ -846,0 +847,6 @@
++	// FreeView: overlap D3D creation with fonts and HWND setup only after
++	// claiming this instance. The first GPU probe consumes the same device.
++	if mainGfx == nil {
++		startD3D()
++		undo = append(undo, discardPendingD3D)
++	}
+--- a/internal/platform/windows/gfx.go
++++ b/internal/platform/windows/gfx.go
+@@ -63 +63,3 @@
+-	g, err := newGfx()
++	first := pendingD3D
++	pendingD3D = nil
++	g, err := initGfx(first)
+@@ -95,3 +97,31 @@
+-func newGfx() (*gfx, error) {
+-	d3d, err := createD3D(d3dDriverHardware)
+-	if err != nil {
++// FreeView: only the multithreaded ID3D11Device crosses threads. The UI
++// thread owns the channel and creates every single-threaded D2D object.
++var pendingD3D <-chan *comObject
++
++func startD3D() {
++	ready := make(chan *comObject, 1)
++	pendingD3D = ready
++	go func() {
++		device, _ := createD3D(d3dDriverHardware)
++		ready <- device
++	}()
++}
++
++func discardPendingD3D() {
++	if pendingD3D != nil {
++		(<-pendingD3D).release()
++		pendingD3D = nil
++	}
++}
++
++func newGfx() (*gfx, error) { return initGfx(nil) }
++
++func initGfx(first <-chan *comObject) (*gfx, error) {
++	var d3d *comObject
++	if first != nil {
++		d3d = <-first
++	} else {
++		d3d, _ = createD3D(d3dDriverHardware)
++	}
++	if d3d == nil {
++		var err error
+--- a/internal/platform/windows/fonts_test.go
++++ b/internal/platform/windows/fonts_test.go
+@@ -54 +54 @@
+-		c := systemFonts()
++		c := collectionFor(family)

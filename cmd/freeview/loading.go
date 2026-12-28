@@ -21,6 +21,7 @@ import (
 	"github.com/OUBIGFA/FreeView/internal/designpreview"
 	"github.com/OUBIGFA/FreeView/internal/picture"
 	"github.com/OUBIGFA/FreeView/internal/scene3d"
+	"github.com/OUBIGFA/FreeView/internal/settings"
 )
 
 // open shows target: an image in its folder, a folder or an archive.
@@ -37,22 +38,119 @@ func (v *viewer) open(target string) {
 	v.pendingDesign = ""
 	order := catalog.Order{By: string(cfg.Sort), Descending: cfg.SortDescending, DesignPreviews: cfg.DesignPreviews}
 	go func() {
-		cat, i, err := catalog.Open(context.Background(), target, order)
+		cat, single, err := catalog.Begin(context.Background(), target, order)
 		v.cx.Post(func() {
 			if seq != v.openSeq {
 				return
 			}
 			if err != nil {
+				v.launch = nil
 				v.openErr.Set(locales.OpenFailed(v.cx, filepath.Base(target), err.Error()))
 				v.reveal()
 				return
 			}
-			v.setCatalog(cat, i)
+			v.setCatalog(cat, 0)
+			if single {
+				v.scanFolder(cat, order)
+			}
 		})
 	}()
 }
 
+// The single-item catalog stays the owner of the read, slots and thumbnails.
+// Only replace its item list. Reopening it would discard the first decode.
+type directoryScan struct {
+	cancel context.CancelFunc
+	steps  []int
+	edge   settings.Action
+}
+
+func (v *viewer) stopScan() {
+	if v.scan != nil {
+		v.scan.cancel()
+		v.scan = nil
+	}
+}
+
+func (v *viewer) scanFolder(cat *catalog.Catalog, order catalog.Order) {
+	ctx, cancel := context.WithCancel(context.Background())
+	scan := &directoryScan{cancel: cancel}
+	v.scan = scan
+	path := cat.Items[0].Path
+	go func() {
+		defer cancel()
+		full, _, err := catalog.Open(ctx, cat.Dir, order)
+		if ctx.Err() != nil {
+			return
+		}
+		v.cx.Post(func() {
+			if v.scan != scan || v.cat != cat {
+				return
+			}
+			v.scan = nil
+			if err != nil {
+				// A readable file may live in a directory we cannot list.
+				v.flash(locales.OpenFailed(v.cx, cat.Title(), err.Error()))
+				return
+			}
+			if len(cat.Items) == 1 && cat.Items[0].Path != path {
+				// A rename can straddle the directory read. Re-enumerate
+				// using the new name without discarding the displayed image.
+				v.scanFolder(cat, order)
+				v.scan.edge, v.scan.steps = scan.edge, scan.steps
+				return
+			}
+			v.completeFolder(cat, path, full, scan)
+		})
+	}()
+}
+
+func (v *viewer) completeFolder(cat *catalog.Catalog, path string, full *catalog.Catalog, scan *directoryScan) {
+	i := full.Index(path)
+	if len(cat.Items) == 0 {
+		// A move or deletion during enumeration must not resurrect the file
+		// or leave the viewer reporting an empty folder with siblings.
+		if i >= 0 {
+			i = full.Remove(i)
+		}
+		v.setCatalog(full, max(0, i))
+		return
+	}
+	if i < 0 {
+		return // never substitute the first file for a missing target
+	}
+	full.Items[i].Path = path // preserve the exact cache key, including case
+	cat.Items = full.Items
+	v.cx.Batch(func() {
+		v.count.Set(len(cat.Items))
+		v.index.Set(i)
+	})
+	start := i
+	switch scan.edge {
+	case settings.First:
+		start = 0
+	case settings.Last:
+		start = len(cat.Items) - 1
+	}
+	// Apply in order. Opposite steps do not cancel at a non-looping edge.
+	for _, delta := range scan.steps {
+		start = cat.Step(start, delta, v.cfg.Get().Loop)
+	}
+	if start != i {
+		v.show(start)
+		return
+	}
+	if _, ready := v.cache[path]; ready {
+		v.prefetch(i)
+		v.warm()
+		if v.img.Get().cat == cat {
+			v.prefetchStrip()
+		}
+	}
+}
+
 func (v *viewer) setCatalog(cat *catalog.Catalog, i int) {
+	v.stopScan()
 	v.openSeq++
 	v.loadSeq++
 	v.cancelReads()
@@ -61,6 +159,7 @@ func (v *viewer) setCatalog(cat *catalog.Catalog, i int) {
 	v.extras.thumbAsked = map[string]bool{}
 	v.next = shown{}
 	v.direction = 1
+	v.lastStep, v.settleStep = time.Time{}, time.Time{}
 	for k := range v.slots {
 		if k != v.front.Get() {
 			v.clearSlot(k)
@@ -69,11 +168,11 @@ func (v *viewer) setCatalog(cat *catalog.Catalog, i int) {
 	v.cat = cat
 	v.cx.Batch(func() {
 		v.resetFileCache()
+		v.index.Set(-1)
 		v.count.Set(len(cat.Items))
 		v.openErr.Set("")
 		if len(cat.Items) == 0 {
 			v.openErr.Set(locales.FolderEmpty(v.cx, cat.Title()))
-			v.index.Set(-1)
 			v.commit(shown{}, v.front.Get())
 			return
 		}
@@ -92,7 +191,19 @@ func (v *viewer) show(i int) {
 	}
 	defer v.cacheChanged() // a jump can cancel neighbors while the new selection reuses an existing job
 	old := v.index.Get()
+	item := v.cat.Items[i]
 	if old >= 0 && old != i {
+		now := time.Now()
+		// Delay only if the previous selection is still pending or the
+		// strip can show the target now. Keep up with ordinary steps.
+		const repeatInterval = 40 * time.Millisecond
+		pending := v.img.Get().seq != v.loadSeq || v.rasters[v.front.Get()].preview
+		if now.Sub(v.lastStep) < repeatInterval && (pending || v.extras.thumbs[thumbKey(v.cat, item)] != nil) {
+			v.settleStep = now.Add(repeatInterval)
+		} else {
+			v.settleStep = time.Time{}
+		}
+		v.lastStep = now
 		if v.cat.Step(old, 1, v.cfg.Get().Loop) == i {
 			v.direction = 1
 		} else if v.cat.Step(old, -1, v.cfg.Get().Loop) == i || i < old {
@@ -102,9 +213,17 @@ func (v *viewer) show(i int) {
 		}
 	}
 	v.index.Set(i)
-	item := v.cat.Items[i]
 	v.loadSeq++
 	v.next = shown{}
+	if delay := time.Until(v.settleStep); delay > 0 {
+		seq := v.loadSeq
+		v.cx.AfterFunc(delay, func() {
+			if v.loadSeq == seq {
+				v.settleStep = time.Time{}
+				v.warm()
+			}
+		})
+	}
 	// Cancel queued work outside the current image and its neighbors.
 	// An already running codec finishes, but cannot change this selection.
 	wanted := map[string]bool{item.Path: true}
@@ -118,6 +237,18 @@ func (v *viewer) show(i int) {
 		}
 	}
 	for k := range v.slots {
+		if v.rasters[k].waiting {
+			if k != v.front.Get() {
+				v.clearSlot(k)
+				continue
+			}
+			// Keep the last visible thumbnail until the next commit but
+			// prevent its delayed decode from occupying a worker.
+			if v.rasters[k].preview {
+				v.rasters[k].cancel()
+				v.rasters[k].seq++
+			}
+		}
 		if k == v.front.Get() || v.ready[k] {
 			continue
 		}
@@ -185,6 +316,13 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 	v.cacheChanged()
 	cat := v.cat
 	design := v.cfg.Get().DesignPreviews
+	var launch *launchPicture
+	if selection != 0 && v.launch != nil {
+		if cat.Archive == "" && strings.EqualFold(v.launch.path, item.Path) && !(design && designpreview.Supports(item.Name)) {
+			launch = v.launch
+		}
+		v.launch = nil
+	}
 	load := func() {
 		defer cancel()
 		select {
@@ -204,7 +342,14 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 			v.cacheStats.Set(stats)
 			v.cacheChanged()
 		})
-		pic, err := readPictureWithDesign(ctx, cat, item, design)
+		var pic picture.Picture
+		var err error
+		if launch != nil {
+			<-launch.ready
+			pic, err = launch.pic, launch.err
+		} else {
+			pic, err = readPictureWithDesign(ctx, cat, item, design)
+		}
 		v.cx.Post(func() {
 			stats := v.cacheStats.GetUntracked()
 			stats.active--
@@ -218,6 +363,9 @@ func (v *viewer) read(item catalog.Item, selection uint64) {
 				v.remember(item.Path, pic)
 			}
 			if job.selection != 0 && job.selection == v.loadSeq {
+				if launch != nil && err == nil {
+					v.adoptLaunch(launch)
+				}
 				v.present(item, pic, err, false)
 				v.prefetch(v.index.Get())
 			}
@@ -588,6 +736,9 @@ func (v *viewer) trimDecoded() {
 // animation is left out so speculative work cannot populate playback frames.
 func (v *viewer) warm() {
 	v.trimDecoded()
+	if time.Now().Before(v.settleStep) || v.rasters[v.front.Get()].preview {
+		return
+	}
 	if !v.next.src.Empty() || v.img.Get().seq != v.loadSeq {
 		return
 	}
@@ -701,7 +852,7 @@ func (v *viewer) commit(s shown, k int) {
 	}
 	v.slotClock++
 	v.slotUsed[k] = v.slotClock
-	v.ready[k] = s.err == nil && !s.src.Empty()
+	v.ready[k] = s.err == nil && !s.src.Empty() && !v.rasters[k].preview
 	rot, mir := picture.OrientationTransform(s.pic.Orientation)
 	v.cx.Batch(func() {
 		if s.err != nil {
@@ -727,7 +878,10 @@ func (v *viewer) commit(s shown, k int) {
 	})
 	// Animations hand pixels to nsgo, never encoded playback sources. Leaving
 	// cancels the sole application timer while cached frames remain reusable.
-	if old != k && v.rasters[old].cancel != nil {
+	if old != k && v.rasters[old].preview {
+		// A strip thumbnail must never become a decoded-cache hit.
+		v.clearSlot(old)
+	} else if old != k && v.rasters[old].cancel != nil {
 		// A zoom refinement belongs to the displayed image; do not finish a
 		// full-resolution decode after the user has already moved away.
 		v.rasters[old].cancel()

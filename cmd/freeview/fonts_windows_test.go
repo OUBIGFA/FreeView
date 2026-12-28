@@ -52,7 +52,7 @@ func TestDirectWriteStaticWeightsAndRangeFallback(t *testing.T) {
 	}
 	defer f5.release()
 
-	var loader, builder, sysSet, set, col *dwCOM
+	var loader, builder, set, col *dwCOM
 	if int32(f5.call(44, uintptr(unsafe.Pointer(&loader)))) < 0 {
 		t.Fatal("CreateInMemoryFontFileLoader failed")
 	}
@@ -64,11 +64,6 @@ func TestDirectWriteStaticWeightsAndRangeFallback(t *testing.T) {
 		t.Fatal("CreateFontSetBuilder failed")
 	}
 	defer builder.release()
-	if int32(f5.call(35, uintptr(unsafe.Pointer(&sysSet)))) >= 0 && sysSet != nil {
-		builder.call(5, uintptr(unsafe.Pointer(sysSet)))
-		sysSet.release()
-	}
-
 	repoRoot := findRepoRoot(".")
 	if repoRoot == "" {
 		t.Fatal("cannot locate repo root")

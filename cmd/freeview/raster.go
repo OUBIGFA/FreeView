@@ -8,6 +8,7 @@ import (
 	"context"
 	"image"
 	"math"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -26,34 +27,45 @@ type rasterRequest struct {
 
 type rasterState struct {
 	request rasterRequest
+	preview bool
+	waiting bool
 	cancel  context.CancelFunc
 	seq     uint64
 }
 
 func (v *viewer) rasterRequest(pic picture.Picture, scale float64) rasterRequest {
-	if !v.cfg.Get().SmoothZoom {
+	return requestAt(pic, scale, v.cfg.Get())
+}
+
+func requestAt(pic picture.Picture, scale float64, cfg settings.Config) rasterRequest {
+	if !cfg.SmoothZoom {
 		scale = 1 // disabling smooth shrinking uses the original sampling
 	}
 	scale = math.Min(1, scale)
 	w := max(1, int(math.Ceil(float64(pic.Width)*scale)))
 	h := max(1, int(math.Ceil(float64(pic.Height)*scale)))
 	w, h = clampBitmapSize(w, h, displayBitmapLimit())
-	return rasterRequest{w, h, v.cfg.Get().ColorManagement}
+	return rasterRequest{w, h, cfg.ColorManagement}
 }
 
 // Initial requests use the next image's own dimensions and EXIF orientation,
 // not the current image's scale. This also sizes speculative decode correctly.
 func (v *viewer) initialRaster(pic picture.Picture) rasterRequest {
+	vp, ratio := v.viewport.Get(), v.ratio()
+	return fittedRequest(pic, v.cfg.Get(), float64(vp.Width)*ratio, float64(vp.Height)*ratio)
+}
+
+func fittedRequest(pic picture.Picture, cfg settings.Config, width, height float64) rasterRequest {
 	w, h := float64(pic.Width), float64(pic.Height)
 	rot, _ := picture.OrientationTransform(pic.Orientation)
 	if rot%180 != 0 {
 		w, h = h, w
 	}
-	vp, scale := v.viewport.Get(), 1.0
-	if w > 0 && h > 0 && vp.Width > 0 && vp.Height > 0 && v.cfg.Get().Fit != settings.FitOriginal {
-		scale = math.Min(float64(vp.Width)*v.ratio()/w, float64(vp.Height)*v.ratio()/h)
+	scale := 1.0
+	if w > 0 && h > 0 && width > 0 && height > 0 && cfg.Fit != settings.FitOriginal {
+		scale = math.Min(width/w, height/h)
 	}
-	return v.rasterRequest(pic, scale)
+	return requestAt(pic, scale, cfg)
 }
 
 func (v *viewer) slotMatches(k int, src core.ImageSource) bool {
@@ -75,7 +87,25 @@ func (v *viewer) startSlot(k int, pic picture.Picture, src core.ImageSource) {
 	v.slotSource[k] = src
 	v.slotBytes[k] = v.initialBytes(pic)
 	if rasterPicture(pic) {
-		v.decodeRaster(k, pic, v.initialRaster(pic), false)
+		request := v.initialRaster(pic)
+		var delay time.Duration
+		if k == v.nextSlot && !v.next.src.Empty() && pic.Scene3D == nil &&
+			max(request.w, request.h) > thumbSize && !animatedPicture(pic) {
+			delay = time.Until(v.settleStep)
+			// Explorer can rotate its thumbnails. Only borrow pixels when
+			// the display and thumbnail agree about orientation.
+			if delay > 0 && pic.Orientation == 1 {
+				if thumb := v.extras.thumbs[thumbKey(v.cat, v.next.item)]; thumb != nil {
+					v.rasters[k].preview = true
+					v.slots[k].Set(core.ImageSource{Pixels: thumb})
+				}
+			}
+		}
+		v.decodeRaster(k, pic, request, delay)
+		if v.rasters[k].preview {
+			// Commit the real file identity, so actions still use the original.
+			v.commit(v.next, k)
+		}
 	} else {
 		v.slots[k].Set(src)
 	}
@@ -85,7 +115,7 @@ func (v *viewer) startSlot(k int, pic picture.Picture, src core.ImageSource) {
 // decodeRaster bounds both navigation and zoom work to two decoders. A slot's
 // generation protects against a completed Windows call replacing another image.
 // Delayed refinements keep the previous pixels visible while zooming/resizing.
-func (v *viewer) decodeRaster(k int, pic picture.Picture, request rasterRequest, delayed bool) {
+func (v *viewer) decodeRaster(k int, pic picture.Picture, request rasterRequest, delay time.Duration) {
 	r := &v.rasters[k]
 	if r.cancel != nil {
 		r.cancel()
@@ -94,6 +124,7 @@ func (v *viewer) decodeRaster(k int, pic picture.Picture, request rasterRequest,
 	seq := r.seq
 	ctx, cancel := context.WithCancel(context.Background())
 	r.cancel, r.request = cancel, request
+	r.waiting = delay > 0
 	target := v.colorTarget()
 	design := v.cfg.Get().DesignPreviews && designpreview.Supports("image."+pic.Format)
 	speculative := k != v.front.Get() && (v.next.src.Empty() || k != v.nextSlot)
@@ -167,9 +198,10 @@ func (v *viewer) decodeRaster(k int, pic picture.Picture, request rasterRequest,
 			})
 		}()
 	}
-	if delayed {
-		v.cx.AfterFunc(settleDelay, func() {
+	if delay > 0 {
+		v.cx.AfterFunc(delay, func() {
 			if ctx.Err() == nil {
+				r.waiting = false
 				load()
 			}
 		})
@@ -184,7 +216,19 @@ func (v *viewer) finishRaster(k int, seq uint64, pixels *image.RGBA, err error) 
 		return
 	}
 	r.cancel = nil
+	preview := r.preview
+	r.preview = false
 	if err != nil {
+		if preview && k == v.front.Get() {
+			s := v.img.Get()
+			if s.seq != v.loadSeq {
+				r.preview = true // discard when the newer selection commits
+				return
+			}
+			s.err = err
+			v.commit(s, k)
+			return
+		}
 		if k == v.front.Get() {
 			v.flash(locales.LoadFailed(v.cx, v.img.Get().item.Name, err.Error()))
 		} else {
@@ -216,7 +260,7 @@ func (v *viewer) scheduleRaster() {
 	if v.rasters[k].request == request {
 		return
 	}
-	v.decodeRaster(k, s.pic, request, true)
+	v.decodeRaster(k, s.pic, request, settleDelay)
 }
 
 // Every raster shares display scheduling. Animations prepare a first frame;

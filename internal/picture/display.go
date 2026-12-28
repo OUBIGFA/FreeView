@@ -148,6 +148,11 @@ func DecodeDisplayProgress(p Picture, w, h int, decoded func(*image.RGBA)) (*ima
 		}
 		return Scale(p.Pixels, w, h), nil
 	}
+	if p.Format == "webp" && w <= p.Width && h <= p.Height {
+		if pixels := decodeWebP(p.Data, w, h); pixels != nil {
+			return pixels, nil
+		}
+	}
 	// These formats require the established composite/tone-map decoders.
 	custom := p.Format == "psd" || p.Format == "psb" || p.Format == "qoi" || p.Format == "tga" || p.Format == "hdr" || p.Format == "exr"
 	var nativeErr error

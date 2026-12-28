@@ -148,7 +148,6 @@ func readWIC(data []byte, codec Codec, outW, outH int, metadata bool) (p Picture
 	if err := call(decoder, 13, 0, uintptr(unsafe.Pointer(&frame))); err != nil { // IWICBitmapDecoder::GetFrame
 		return Picture{}, err
 	}
-	orient := orientationOf(frame)
 	source := frame
 	if raw && fullPreview(decoder, frame, &preview) {
 		source = preview
@@ -162,7 +161,7 @@ func readWIC(data []byte, codec Codec, outW, outH int, metadata bool) (p Picture
 	}
 	p = Picture{Width: int(w), Height: int(h), Orientation: 1}
 	if raw {
-		p.Orientation = orient
+		p.Orientation = orientationOf(frame)
 	}
 	if metadata {
 		return p, nil
@@ -237,14 +236,20 @@ func wicPixels(factory, source com, outW, outH int) (*image.RGBA, error) {
 		}
 		source, w, h = scaler, uint32(outW), uint32(outH)
 	}
-	if err := call(factory, 10, uintptr(unsafe.Pointer(&converter))); err != nil {
-		return nil, err
-	}
-	if err := call(converter, 8, uintptr(source), uintptr(unsafe.Pointer(&pixelFormatPRGBA)), 0, 0, 0, 0); err != nil {
-		return nil, err
+	// A scaler operating on our premultiplied input can copy straight into
+	// the output. Keep the native converter for all other pixel formats.
+	var format guid
+	if call(source, 4, uintptr(unsafe.Pointer(&format))) != nil || format != pixelFormatPRGBA {
+		if err := call(factory, 10, uintptr(unsafe.Pointer(&converter))); err != nil {
+			return nil, err
+		}
+		if err := call(converter, 8, uintptr(source), uintptr(unsafe.Pointer(&pixelFormatPRGBA)), 0, 0, 0, 0); err != nil {
+			return nil, err
+		}
+		source = converter
 	}
 	img := image.NewRGBA(image.Rect(0, 0, int(w), int(h)))
-	if err := call(converter, 7, 0, uintptr(img.Stride), uintptr(len(img.Pix)), uintptr(unsafe.Pointer(&img.Pix[0]))); err != nil { // CopyPixels
+	if err := call(source, 7, 0, uintptr(img.Stride), uintptr(len(img.Pix)), uintptr(unsafe.Pointer(&img.Pix[0]))); err != nil { // CopyPixels
 		return nil, err
 	}
 	return img, nil
