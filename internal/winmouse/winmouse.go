@@ -1,17 +1,8 @@
 //go:build windows
 
-// Package winmouse reports the middle and side mouse buttons of FreeView's
-// main window, which nsgo v0.2.0 does not pass to apps on Windows: it
-// drops WM_MBUTTON* and turns XBUTTON1 into a back press. The package
-// subclasses the window (SetWindowLongPtrW with GWLP_WNDPROC), reports
-// clicks of those buttons and lets every other message through unchanged.
-// The same subclass starts Windows' own window move for DragWindow,
-// shows the hand cursors of SetHand, reports hovering at the top of the
-// window (WatchTop) and closes without the system's animation
-// (CloseQuietly).
-//
-// The buttons are a stopgap until nsgo reports them itself; see
-// docs/roadmap.md.
+// Package winmouse handles FreeView's window-level gestures, native dragging,
+// hand cursors, title hover and quiet closing on Windows. The middle and side
+// bindings apply across views, even when a press ends outside its first view.
 package winmouse
 
 import (
@@ -23,7 +14,7 @@ import (
 	"unsafe"
 )
 
-// Button is a mouse button nsgo does not report.
+// Button identifies a window-level mouse binding.
 type Button int
 
 const (

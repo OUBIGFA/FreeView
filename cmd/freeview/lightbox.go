@@ -97,7 +97,6 @@ func (v *viewer) leaveDock() {
 
 func (v *viewer) lightboxDock(cx *core.Scope) core.Node {
 	cx.SetSubtreeAppearance(core.AppearanceDark)
-	colors := ui.ColorsOf(cx)
 	v.dockRefs = make(map[settings.Action]*core.Ref, 5)
 	button := func(id string, action settings.Action, face string, icon func() *core.SVG) ui.Button {
 		ref := &core.Ref{}
@@ -108,7 +107,7 @@ func (v *viewer) lightboxDock(cx *core.Scope) core.Node {
 	}
 	fit := button("fit", settings.ZoomFit, "", nil)
 	fit.TextFunc, fit.Style.Width, fit.TextStyle.FontSize = v.zoomText, core.Pt(60), textBody
-	position := ui.Textf(v.positionText, textSmall, ui.Regular, colors.Muted)
+	position := dynamicText(v.positionText, textSmall, ui.Regular, core.ColorTextMuted)
 	position.MaxLines = 1
 	position.Style = position.Style.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), TextAlign: core.TextAlignCenter})
 	cx.Cleanup(func() { v.dockRefs = nil; v.dockFocus.Set(false) })

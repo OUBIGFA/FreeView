@@ -229,20 +229,20 @@ func (m *exportModel) render(cx *core.Scope) core.Node {
 	}
 	sizeSelect := ui.Select[int]{TestID: "export-size", Value: m.maxSide.Get, OnChange: m.maxSide.Set,
 		Options: sizeOptions, Style: fieldStyle(170), Disabled: m.busy.Get, Label: locales.ExportSize(cx)}
-	folderTitle := ui.Textf(func() string {
+	folderTitle := dynamicText(func() string {
 		if folder := m.folder.Get(); folder != "" {
 			return folder
 		}
 		return locales.ExportFolderUnset(cx)
-	}, textSmall, ui.Regular, colors.Muted)
+	}, textSmall, ui.Regular, core.ColorTextMuted)
 	folderTitle.MaxLines = 2
 	folderTitle.TestID = "export-folder"
 	progress := core.Show{When: func() bool { return m.progress.Get().Total > 0 }, Then: func(cx *core.Scope) core.Node {
 		return core.View{Style: core.Style{Gap: 6}, Children: []core.Node{
-			ui.Tabular(ui.Textf(func() string {
+			tabular(dynamicText(func() string {
 				p := m.progress.Get()
 				return locales.ExportProgress(cx, fmt.Sprint(p.Done), fmt.Sprint(p.Total))
-			}, textSmall, ui.Regular, colors.Muted)),
+			}, textSmall, ui.Regular, core.ColorTextMuted)),
 			ui.Progress{TestID: "export-progress", Label: locales.ExportWorking(cx),
 				Value: func() float32 {
 					p := m.progress.Get()
@@ -275,8 +275,8 @@ func (m *exportModel) render(cx *core.Scope) core.Node {
 				smallButton("export-current", locales.ExportCurrent(cx), m.selectCurrent),
 				smallButton("export-all", locales.ExportAll(cx), m.selectAll),
 			}},
-			ui.Tabular(ui.Textf(func() string { return locales.ExportSelectedCount(cx, fmt.Sprint(m.selectedCount())) },
-				textSmall, ui.Regular, colors.Muted)),
+			tabular(dynamicText(func() string { return locales.ExportSelectedCount(cx, fmt.Sprint(m.selectedCount())) },
+				textSmall, ui.Regular, core.ColorTextMuted)),
 			selectedList,
 		}},
 		workVerticalLine(cx),
@@ -298,7 +298,7 @@ func (m *exportModel) render(cx *core.Scope) core.Node {
 				return core.View{Style: core.Style{Gap: 6}, Children: []core.Node{
 					core.View{Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween}, Children: []core.Node{
 						workLabel(cx, locales.EditorQuality(cx)),
-						ui.Tabular(ui.Textf(func() string { return fmt.Sprint(m.quality.Get()) }, textSmall, ui.Regular, colors.Muted)),
+						tabular(dynamicText(func() string { return fmt.Sprint(m.quality.Get()) }, textSmall, ui.Regular, core.ColorTextMuted)),
 					}},
 					ui.Slider{TestID: "export-quality", Label: locales.EditorQuality(cx), Min: 40, Max: 100, Step: 1,
 						Value:    func() float64 { return float64(m.quality.Get()) },
@@ -306,7 +306,7 @@ func (m *exportModel) render(cx *core.Scope) core.Node {
 						OnChange: func(value float64) { m.quality.Set(int(math.Round(value))) }},
 				}}
 			}},
-			core.Text{Content: locales.ExportNote(cx), Style: core.Style{FontSize: textSmall, LineHeight: 20}, StyleFunc: ui.Colored(colors.Muted)},
+			core.Text{Content: locales.ExportNote(cx), Style: core.Style{FontSize: textSmall, LineHeight: 20, Color: core.ColorTextMuted}},
 			progress,
 			core.Show{When: func() bool { return m.status.Get().Text != "" }, Then: func(cx *core.Scope) core.Node {
 				return core.Text{TestID: "export-status", ContentFunc: func() string { return m.status.Get().Text },

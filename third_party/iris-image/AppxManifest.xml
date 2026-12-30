@@ -51,6 +51,7 @@
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type=".png"><desktop5:Verb Id="FreeViewConvert" Clsid="74A1A8F3-92CD-4788-A05E-5DA8DF5F5610" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".apng"><desktop5:Verb Id="FreeViewConvert" Clsid="74A1A8F3-92CD-4788-A05E-5DA8DF5F5610" /></desktop5:ItemType>
             <desktop5:ItemType Type=".jpg"><desktop5:Verb Id="FreeViewConvert" Clsid="74A1A8F3-92CD-4788-A05E-5DA8DF5F5610" /></desktop5:ItemType>
             <desktop5:ItemType Type=".jpeg"><desktop5:Verb Id="FreeViewConvert" Clsid="74A1A8F3-92CD-4788-A05E-5DA8DF5F5610" /></desktop5:ItemType>
             <desktop5:ItemType Type=".jpe"><desktop5:Verb Id="FreeViewConvert" Clsid="74A1A8F3-92CD-4788-A05E-5DA8DF5F5610" /></desktop5:ItemType>

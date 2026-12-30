@@ -7,7 +7,6 @@ import (
 	"errors"
 	"image"
 	"image/jpeg"
-	"image/png"
 	"math"
 	"path/filepath"
 	"strings"
@@ -304,9 +303,7 @@ func Encode(src *image.RGBA, format string, quality int) ([]byte, error) {
 	var out bytes.Buffer
 	switch strings.ToLower(format) {
 	case "png":
-		if err := (&png.Encoder{CompressionLevel: png.DefaultCompression}).Encode(&out, src); err != nil {
-			return nil, err
-		}
+		return encodePNG(src)
 	case "jpeg", "jpg":
 		if quality <= 0 {
 			quality = 90

@@ -46,9 +46,8 @@ func (v *viewer) keyBindings() core.Node {
 	})
 }
 
-// attachMouse reports the middle and side buttons, which nsgo does not
-// pass to apps on Windows, as gestures, and watches hovering at the top
-// of the window.
+// Keep window-level middle and side bindings even over hosted content.
+// OnAuxClick only covers clicks completed within the same view.
 func attachMouse(v *viewer) {
 	winmouse.WatchTop(func(over bool) { v.cx.Post(func() { v.hoverTop(over) }) })
 	onButton := func(b winmouse.Button) {

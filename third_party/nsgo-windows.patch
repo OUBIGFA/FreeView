@@ -29,13 +29,13 @@
 -	}
 --- a/internal/platform/windows/text.go
 +++ b/internal/platform/windows/text.go
-@@ -152,4 +152 @@
+@@ -155,4 +155 @@
 -	fonts := fontCollection()
 -	if fonts != nil {
 -		defer fonts.release()
 -	}
 +	// FreeView: preserve list priority across private and installed families.
-@@ -157,7 +154,17 @@
+@@ -160,7 +157,17 @@
 -	targets := make([]*uint16, len(names))
 -	for i, name := range names {
 -		targets[i] = wide(name)
@@ -60,7 +60,7 @@
 +			uintptr(unsafe.Pointer(&targets[0])), uintptr(len(targets)), fonts.ptr(), 0, 0, f32(1))) {
 +			return nil
 +		}
-@@ -274,11 +281,6 @@
+@@ -277,11 +284,6 @@
 -		if c := systemFonts(); c != nil {
 -			defer c.release()
 -			for _, n := range names {
@@ -78,7 +78,7 @@
 +			if hasFamily(private, n) || hasFamily(theSystemFonts(), n) {
 +				name = n
 +				break
-@@ -306,3 +308,21 @@
+@@ -309,3 +311,21 @@
 -// systemFonts is the font collection text looks families up in, held for
 -// the caller, which releases it: the system's, with the app's fonts when
 -// it registered any, or nil.
@@ -103,21 +103,21 @@
 +	return systemFonts()
 +}
 +
-@@ -310,3 +329,0 @@
+@@ -313,3 +332,0 @@
 -	if c := fontCollection(); c != nil {
 -		return c
 -	}
-@@ -330 +347 @@
+@@ -333 +350 @@
 -	if c := systemFonts(); c != nil {
 +	if c := collectionFor(key.family); c != nil {
-@@ -461 +478,2 @@
+@@ -464 +481,2 @@
 -	fonts := fontCollection()
 +	name := fontName(font.Family)
 +	fonts := collectionFor(name)
-@@ -466 +484 @@
+@@ -469 +487 @@
 -	if failed(f.callF(dwCreateTextFormat, 1<<5, uintptr(unsafe.Pointer(wide(fontName(font.Family)))), fonts.ptr(),
 +	if failed(f.callF(dwCreateTextFormat, 1<<5, uintptr(unsafe.Pointer(wide(name))), fonts.ptr(),
-@@ -771 +789,6 @@
+@@ -784 +802,6 @@
 -			name := wide(fontName(f.Family))
 +			family := fontName(f.Family)
 +			collection := collectionFor(family)
@@ -127,19 +127,21 @@
 +			name := wide(family)
 --- a/internal/platform/windows/systemfonts.go
 +++ b/internal/platform/windows/systemfonts.go
-@@ -35 +35,5 @@
+@@ -39 +39,5 @@
 -	c := systemFonts()
 +	// FreeView: keep the font picker complete without merging font sets.
 +	return driver.NormalizeSystemFonts(append(listFamilies(systemFonts()), listFamilies(fontCollection())...))
 +}
 +
 +func listFamilies(c *comObject) []driver.SystemFontFamily {
-@@ -77 +81 @@
+@@ -84 +88 @@
 -	return driver.NormalizeSystemFonts(out)
 +	return out
 --- a/internal/platform/windows/windows.go
 +++ b/internal/platform/windows/windows.go
-@@ -846,0 +847,6 @@
+@@ -984 +984,7 @@
+-	undo = append(undo, func() { single.close() })
++	undo = append(undo, func() { single.close() })
 +	// FreeView: overlap D3D creation with fonts and HWND setup only after
 +	// claiming this instance. The first GPU probe consumes the same device.
 +	if mainGfx == nil {
@@ -148,12 +150,12 @@
 +	}
 --- a/internal/platform/windows/gfx.go
 +++ b/internal/platform/windows/gfx.go
-@@ -63 +63,3 @@
+@@ -72 +72,3 @@
 -	g, err := newGfx()
 +	first := pendingD3D
 +	pendingD3D = nil
 +	g, err := initGfx(first)
-@@ -95,3 +97,31 @@
+@@ -106,3 +108,31 @@
 -func newGfx() (*gfx, error) {
 -	d3d, err := createD3D(d3dDriverHardware)
 -	if err != nil {

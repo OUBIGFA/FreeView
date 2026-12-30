@@ -32,15 +32,15 @@ FreeView 没有复制或翻译 qView 源码，只参考它的功能和交互。G
 
 ## 编译进应用的 Go 模块
 
-清单来自 `go version -m FreeView.exe`（nsgo v0.7.0，2026-12-18）。许可按各模块自带的许可文件判断；nsgo v0.7.0 的 LICENSE 与此前相同，NOTICE 已按 v0.7.0 原文更新。
+清单来自 `go version -m FreeView.exe`。2026-12-30 已核对 nsgo v0.8.0，仓库保存的 LICENSE 和 NOTICE 与该版本逐字节一致。
 
-[FreeView 的 Windows 补丁](nsgo-windows.patch) 基于 [nsgo v0.7.0](https://github.com/nsgo-dev/nsgo/tree/v0.7.0/internal/platform/windows)，沿用其 Apache-2.0 许可与 NOTICE。修改 `fonts.go`、`systemfonts.go`、`text.go`、`fonts_test.go` 的应用私有字体集、系统字体查找与回退，修改 `windows.go`、`gfx.go` 的 Direct3D 设备创建时机。`tools/prepare_nsgo.py` 从 Go 校验过的模块包创建私有副本，不修改共享模块缓存。升级时须复核补丁。安装包的补充声明列出这些修改。
+[FreeView 的 Windows 补丁](nsgo-windows.patch) 基于 [nsgo v0.8.0](https://github.com/nsgo-dev/nsgo/tree/v0.8.0/internal/platform/windows)，沿用其 Apache-2.0 许可与 NOTICE。修改 `fonts.go`、`systemfonts.go`、`text.go`、`fonts_test.go` 的应用私有字体集、系统字体查找与回退，修改 `windows.go`、`gfx.go` 的 Direct3D 设备创建时机。`tools/prepare_nsgo.py` 从 Go 校验过的模块包创建私有副本，不修改共享模块缓存。升级时须复核补丁。安装包的补充声明列出这些修改。
 
 nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因见[界面设计规范](../docs/ui-design.md#2026-11-28-验证与依赖记录)。v0.5.0 已修复，2026-12-09 升级后私有桌面验收通过。
 
 | 模块 | 版本 | 许可 | 引入原因 |
 | --- | --- | --- | --- |
-| github.com/nsgo-dev/nsgo | v0.7.0 | Apache-2.0（[正文](licenses/nsgo-Apache-2.0.txt)、[NOTICE](notices/nsgo-NOTICE.txt)） | 原生界面引擎 |
+| github.com/nsgo-dev/nsgo | v0.8.0 | Apache-2.0（[正文](licenses/nsgo-Apache-2.0.txt)、[NOTICE](notices/nsgo-NOTICE.txt)） | 原生界面引擎 |
 | github.com/mholt/archives | v0.1.5 | MIT | 读取压缩包 |
 | github.com/gen2brain/heic | v0.7.2 | MIT；内嵌的 HEIC 解码器（Rust crate `heic` 0.1.6）为 AGPL-3.0-only，其余 Rust 依赖为 MIT/Apache-2.0/Zlib（[清单与正文](licenses/heic-wasm-notices.txt)） | Windows 缺少 HEIF/HEVC 扩展时解码 HEIC |
 | github.com/gen2brain/jpegxl | v0.6.0 | MIT；内嵌 libjxl v0.11.2（BSD-3-Clause 及专利授权）和 Highway（Apache-2.0 或 BSD-3-Clause）（[正文](licenses/jpegxl-wasm-notices.txt)） | Windows 缺少 JPEG XL 扩展时解码 JPEG XL |
@@ -95,21 +95,20 @@ JPEG、PNG、BMP、TIFF、静态 GIF、ICO、DDS、JPEG XR、HEIF/HEIC、AVIF、
 
 主程序的 `FreeViewWebP.dll` 复用同一份 [libwebp v1.6.0](https://github.com/webmproject/libwebp/tree/v1.6.0) 静态库，源码摘要见 [构建脚本](../tools/prepare_image_conversion.py)，许可与专利授权见 [组件声明](iris-image/THIRD-PARTY-NOTICES.md)。[显示入口](../tools/display_webp.c) 直接输出指定尺寸的预乘 RGBA，不依赖右键转换组件注册。缺少该 DLL 或解码失败时沿用 WIC 和 Go 后备路径。动态 WebP 和需要 ICC 转换的图片沿用专用流程。
 
-2026-12-12 起转换组件提供可选压缩（默认关闭），为此静态链接以下编码库，许可正文见 [THIRD-PARTY-NOTICES.md](iris-image/THIRD-PARTY-NOTICES.md)：
+转换组件的可选压缩默认关闭。jpegli 和 Highway 静态链接，FinPNG 作为单独的命令行程序随包提供。见[组件声明](iris-image/THIRD-PARTY-NOTICES.md)。
 
 | 来源 | 用途 | 固定依据 | 许可 |
 | --- | --- | --- | --- |
 | [jpegli](https://github.com/google/jpegli) | JPG 编码 | 无正式发布版，固定提交 `c7d342c25d3587ac0110c915989ad94f414b6c8d`，归档 SHA-256 `ba9ffab3d55b75c853c385b01ec1b1537845263267ca3094f3ecc8e86c5d0c32` | BSD-3-Clause 及 Google 专利授权 |
 | [Highway](https://github.com/google/highway) | jpegli 的 SIMD 库 | 按 jpegli `deps.sh` 固定提交 `271a9a0ed9de1232d9117f1572c3fe28f8542ec1`，归档 SHA-256 `c42bcfe44d100223ea0043acb3da6de703103ca44bfb1d46b577c90939177f5f` | Apache-2.0 或 BSD-3-Clause |
 | [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) 头文件 | jpegli 使用的 libjpeg 结构定义 | 2.1.5.1，提交 `8ecba3647edb6dd940463fedf38ca33a8e2a73d1`，归档 SHA-256 `ed729127097af5000bfeddc6b3e679c4363bb1618ebfc07efb6b47f576471b4b` | IJG、BSD-3-Clause、zlib |
-| [libimagequant](https://github.com/ImageOptim/libimagequant) | PNG 调色板量化 | crate 4.4.1，`iris-image/png/Cargo.lock` | GPL-3.0-or-later；因此转换程序整体按 FreeView 的 GPL-3.0 分发 |
-| [oxipng](https://github.com/oxipng/oxipng) | PNG 无损重编码 | crate 10.2.1，同上 | MIT |
-| libdeflate / libdeflater | oxipng 的 DEFLATE | crate 1.27.0，同上 | MIT / Apache-2.0 |
-| 其余 Rust crate 与标准库 1.100.1 | 运行时依赖 | 同上 | MIT（可选 Apache-2.0） |
+| [FinPNG](https://github.com/Moonvy/FinPNG/releases/tag/v0.2.0) | PNG 压缩和 ICO 内的 PNG 图层 | 官方 `finpng-0.2.0-windows-x64.zip`，SHA-256 `42fe940090611423abc8d9a00b406d3edbb37e967080afcd85a25e67a5051ec2` | AGPL-3.0-only，原始许可随 `finpng.exe` 保存为 `FinPNG-LICENSE.txt` |
 
-构建工具 Rust 1.100.1（rustup 1.29.3）只在本地构建时下载并校验 SHA-256，不分发。
+主程序的编辑器和批量导出使用 `image-conversion/finpng.exe`。独立 MSIX 携带同一归档中的程序和许可。两份程序均未修改，构建时校验归档及打包内容。
 
-`tools/prepare_image_conversion.py` 只构建独立 MSIX，不在开发机注册；用户在设置中启用后，Windows 管理组件本体及卸载。转换独立于看图进程，默认关闭，最多两个低优先级线程。当前组件未签名，启用需要管理员确认。
+**正式分发前待核实**　2026-12-30 检查 [FinPNG v0.2.0 对应提交](https://github.com/Moonvy/FinPNG/tree/3b21659d1acfb28c94c0cd87ef78c82ebae45f6e)，只看到文档和说明，没有找到可构建该程序的 Zig 源码。发布含该二进制的安装器前，需确认对应源码的获取和提供方式。
+
+`tools/prepare_image_conversion.py` 准备 FinPNG 并构建独立 MSIX，不在开发机注册；用户在设置中启用后，Windows 管理组件本体及卸载。转换独立于看图进程，默认关闭，最多两个低优先级线程。当前组件未签名，启用需要管理员确认。
 
 ### ai-psd-thumbnails
 

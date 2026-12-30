@@ -28,7 +28,7 @@ struct Alias {
 };
 
 constexpr Alias kExtensionAliases[] = {
-    {L"png", Format::Png},   {L"jpg", Format::Jpeg},  {L"jpeg", Format::Jpeg},
+    {L"png", Format::Png},   {L"apng", Format::Png},  {L"jpg", Format::Jpeg},  {L"jpeg", Format::Jpeg},
     {L"jpe", Format::Jpeg},  {L"jfif", Format::Jpeg}, {L"webp", Format::WebP},
     {L"bmp", Format::Bmp},   {L"dib", Format::Bmp},   {L"gif", Format::Gif},
     {L"tif", Format::Tiff},  {L"tiff", Format::Tiff}, {L"ico", Format::Ico},

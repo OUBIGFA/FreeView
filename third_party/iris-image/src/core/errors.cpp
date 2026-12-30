@@ -23,6 +23,8 @@ std::wstring DescribeError(HRESULT hr) {
         case WINCODEC_ERR_COMPONENTNOTFOUND:
         case WINCODEC_ERR_UNKNOWNIMAGEFORMAT:
             return zh ? L"不支持此图片格式" : L"The file is not a supported image";
+        case kErrorFinPng:
+            return zh ? L"FinPNG 无法压缩或验证图片" : L"FinPNG could not compress or verify the image";
         case kErrorNoFreeName:
             return zh ? L"无法为转换结果生成新文件名" : L"No free file name was found for the converted image";
         case HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND):

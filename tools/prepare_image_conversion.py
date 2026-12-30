@@ -35,11 +35,9 @@ HIGHWAY = (f"highway-{HIGHWAY_COMMIT[:12]}.tar.gz", f"https://github.com/google/
 TURBO = (f"libjpeg-turbo-{TURBO_COMMIT[:12]}.tar.gz",
          f"https://github.com/libjpeg-turbo/libjpeg-turbo/archive/{TURBO_COMMIT}.tar.gz",
          "ed729127097af5000bfeddc6b3e679c4363bb1618ebfc07efb6b47f576471b4b")
-RUSTUP = ("rustup-init.exe", "https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-pc-windows-msvc/rustup-init.exe",
-          "38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db")
-RUST = "1.100.1"
-# Windows libraries the Rust standard library needs (rustc --print native-static-libs).
-RUST_SYSTEM_LIBS = ["ntdll.lib", "userenv.lib", "ws2_32.lib", "dbghelp.lib", "synchronization.lib"]
+FINPNG = ("finpng-0.2.0-windows-x64.zip",
+          "https://github.com/Moonvy/FinPNG/releases/download/v0.2.0/finpng-0.2.0-windows-x64.zip",
+          "42fe940090611423abc8d9a00b406d3edbb37e967080afcd85a25e67a5051ec2")
 
 
 def run(args, **kwargs):
@@ -161,31 +159,23 @@ def package_version(digest):
     return f"1.0.{value >> 16}.{value & 0xFFFF}"
 
 
-def rust_png(env):
-    """Builds third_party/iris-image/png with a pinned local Rust toolchain."""
-    home = CACHE / "rust"
-    rust_env = dict(env, RUSTUP_HOME=str(home / "rustup"), CARGO_HOME=str(home / "cargo"))
-    if not (home / "cargo/bin/rustup.exe").exists():
-        run([fetch(*RUSTUP), "-y", "--no-modify-path", "--profile", "minimal", "--default-toolchain", RUST], env=rust_env)
-    if not any((home / "rustup/toolchains").glob(f"{RUST}-*")):
-        run([home / "cargo/bin/rustup.exe", "toolchain", "install", RUST, "--profile", "minimal"], env=rust_env)
-    rust_env["CFLAGS_x86_64_pc_windows_msvc"] = "/std:c17"  # libdeflate uses C11 atomics.
-    # Same static CRT and control flow guard as the C++ code.
-    rust_env["RUSTFLAGS"] = "-C target-feature=+crt-static -C control-flow-guard"
-    target = CACHE / "target-png"
-    run([home / "cargo/bin/cargo.exe", f"+{RUST}", "build", "--release", "--locked", "--manifest-path",
-         SOURCE / "png/Cargo.toml", "--target-dir", target], env=rust_env)
-    return target / "release/freeview_png.lib"
-
-
 def build(test=False):
     CACHE.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(exist_ok=True)
     env, libsource = toolchain(), webp()
     jpeg_include, jpeg_lib = jpegli(env)
-    png_lib = rust_png(env)
+    # Keep the upstream CLI separate. Read the two files from the verified
+    # archive on every build so a stale local extraction cannot enter the MSIX.
+    with ZipFile(fetch(*FINPNG)) as archive:
+        prefix = Path(FINPNG[0]).stem
+        finpng = {"finpng.exe": archive.read(f"{prefix}/finpng.exe"),
+                  "FinPNG-LICENSE.txt": archive.read(f"{prefix}/LICENSE")}
+    for name, data in finpng.items():
+        path = OUT / name
+        if not path.is_file() or path.read_bytes() != data:
+            path.write_bytes(data)
     inputs = sorted(p for p in SOURCE.rglob("*") if p.is_file() and
-                    (p.suffix in {".cpp", ".h", ".rc", ".def", ".manifest", ".xml", ".rs", ".toml", ".lock"} or
+                    (p.suffix in {".cpp", ".h", ".rc", ".def", ".manifest", ".xml"} or
                      p.name in {"LICENSE", "THIRD-PARTY-NOTICES.md"}))
     digest = hashlib.sha256(Path(__file__).read_bytes())
     for p in inputs:
@@ -224,7 +214,7 @@ def build(test=False):
         run(["rc.exe", "/nologo", f"/fo{OUT / 'shell.res'}", SOURCE / "src/shell/IrisShell.rc"], env=env)
         link = ["link.exe", "/nologo", "/OPT:REF", "/OPT:ICF", "/guard:cf", "/DYNAMICBASE", "/NXCOMPAT", "/CETCOMPAT", "/MANIFEST:NO"]
         system = ["windowscodecs.lib", "ole32.lib", "shell32.lib", "shlwapi.lib", "user32.lib", "propsys.lib"]
-        codecs = [lib, jpeg_lib, png_lib, *RUST_SYSTEM_LIBS]
+        codecs = [lib, jpeg_lib]
         run([*link, "/SUBSYSTEM:WINDOWS", f"/OUT:{OUT / 'FreeViewConvert.exe'}", *app, OUT / "app.res", *core, *codecs, *system], env=env)
         run([*link, "/DLL", f"/DEF:{SOURCE / 'src/shell/IrisShell.def'}", f"/OUT:{OUT / 'FreeViewConvertShell.dll'}",
              *shell, OUT / "shell.res", "ole32.lib", "shell32.lib", "shlwapi.lib", "user32.lib", "runtimeobject.lib",
@@ -232,11 +222,10 @@ def build(test=False):
         run([*link, "/SUBSYSTEM:CONSOLE", f"/OUT:{OUT / 'ConversionTests.exe'}", *tests, *core, *codecs, *system, "advapi32.lib"], env=env)
         layout = OUT / "package"
         (layout / "Assets").mkdir(parents=True, exist_ok=True)
-        for filename in ["FreeViewConvert.exe", "FreeViewConvertShell.dll"]:
+        for filename in ["FreeViewConvert.exe", "FreeViewConvertShell.dll", *finpng]:
             shutil.copyfile(OUT / filename, layout / filename)
         for filename in ["LICENSE", "THIRD-PARTY-NOTICES.md"]:
             shutil.copyfile(SOURCE / filename, layout / filename)
-        # libimagequant is GPL-3.0-or-later, so the worker as a whole ships under FreeView's GPL-3.0.
         shutil.copyfile(ROOT / "LICENSE", layout / "COPYING")
         manifest, count = re.subn(r'(<Identity\b[^>]*?\bVersion=")[^"]*"', rf'\g<1>{version}"',
                                   (SOURCE / "AppxManifest.xml").read_text(encoding="utf-8"))
@@ -249,16 +238,20 @@ def build(test=False):
         run(["makeappx.exe", "pack", "/o", "/d", layout, "/p", package], env=env)
         stamp.write_text(digest.hexdigest(), encoding="ascii")
     if test:
-        run([os.sys.executable, ROOT / "tools/run_private.py", OUT / "ConversionTests.exe", OUT / "FreeViewConvert.exe"])
+        private = [os.sys.executable, ROOT / "tools/run_private.py"]
+        run([*private, OUT / "ConversionTests.exe", OUT / "FreeViewConvert.exe"])
+        run([*private, os.sys.executable, ROOT / "tests/desktop/finpng.py", OUT / "FreeViewConvert.exe"])
     with ZipFile(package) as archive:
-        for name in ["FreeViewConvert.exe", "FreeViewConvertShell.dll"]:
+        for name in ["FreeViewConvert.exe", "FreeViewConvertShell.dll", *finpng]:
             if archive.read(name) != (OUT / name).read_bytes():
                 raise RuntimeError(f"MSIX has a stale {name}")
         if f'Version="{version}"' not in archive.read("AppxManifest.xml").decode("utf-8"):
             raise RuntimeError("MSIX does not carry the version of its sources")
         if archive.testzip() is not None:
             raise RuntimeError("MSIX checksum failure")
-    return {"image-conversion/FreeView.ImageConversion.msix": package.read_bytes()}
+    # Editor and batch export must also work without registering the MSIX.
+    return {"image-conversion/FreeView.ImageConversion.msix": package.read_bytes(),
+            **{f"image-conversion/{name}": data for name, data in finpng.items()}}
 
 
 if __name__ == "__main__":

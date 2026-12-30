@@ -27,8 +27,8 @@ github.com/Masterminds/semver/v3 v3.5.0 h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAw
 github.com/Masterminds/semver/v3 v3.5.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/MoeForge/moego v0.1.0-alpha.3 h1:sn8Kg4qY/gqGXU4CCJWfgzouaim6alkvXcob0uFDohg=
 github.com/MoeForge/moego v0.1.0-alpha.3/go.mod h1:SBNiQjCpWC3IEBMKFBOwOyhhQ3jywMrISqCwJTdr4aA=
-github.com/MoeForge/moejs v0.1.1 h1:JwZrwHU9kOzUguJiQ9xJULfDnMXxxarhgb3ADyjfkoQ=
-github.com/MoeForge/moejs v0.1.1/go.mod h1:pSDJ4TPDgzTiTYIe9qXRPdUceGZ0vdwgQwSvGl7fJD0=
+github.com/MoeForge/moejs v0.2.0-alpha.5 h1:JsiQD7Dh2Fp+XjqHK1FW2hUnpWTWevt9UGmq3EKY1yQ=
+github.com/MoeForge/moejs v0.2.0-alpha.5/go.mod h1:pSDJ4TPDgzTiTYIe9qXRPdUceGZ0vdwgQwSvGl7fJD0=
 github.com/ProtonMail/go-crypto v1.5.2 h1:cucYnvqcY7UOXVD//mSyjeaPY0SSN3v5cDkYPxumINk=
 github.com/ProtonMail/go-crypto v1.5.2/go.mod h1:/RaSu30DaKO4RY+XdV/ACcCcZkGr7AhUIduq5sjzzCo=
 github.com/STARRY-S/zip v0.2.3 h1:luE4dMvRPDOWQdeDdUxUoZkzUIpTccdKdhHHsQJ1fm4=
@@ -181,8 +181,8 @@ github.com/mrjoshuak/go-jpeg2000 v1.5.6 h1:FG6py7z3ULfSziUWSy8kX7EBueRcU4jONgDGV
 github.com/mrjoshuak/go-jpeg2000 v1.5.6/go.mod h1:Zvb2bdmP52/rpmJOuzMo1HQR75zex//CvqEvopdTweo=
 github.com/mrjoshuak/go-openexr v1.4.38 h1:tFC/cMWMpmKW4b+nMroFAwcasVr3bXIzlO7KqcMOOik=
 github.com/mrjoshuak/go-openexr v1.4.38/go.mod h1:/OABAo/5v+coWJt4icUsUSCpi+qTm1Ns0I5Qmwf/wWc=
-github.com/nsgo-dev/nsgo v0.7.0 h1:FgBxBdPpr+Z5nFxN3E5vl4V5QCkBqwCcBAXb/o/Orb8=
-github.com/nsgo-dev/nsgo v0.7.0/go.mod h1:GQeiXjTPsaFQgaF7vIx87dJ0ZiMo9BqyQzcTAcYko0A=
+github.com/nsgo-dev/nsgo v0.8.0 h1:dUFJDvkKytMmQjH/sy3ef6+VFCi/T0F8J/ID4qN+3ww=
+github.com/nsgo-dev/nsgo v0.8.0/go.mod h1:fO9Hctbnex4V7bXeKrV0r/VJHnMIovZFUjVlINpok6c=
 github.com/nwaples/rardecode/v2 v2.2.0 h1:4ufPGHiNe1rYJxYfehALLjup4Ls3ck42CWwjKiOqu0A=
 github.com/nwaples/rardecode/v2 v2.2.0/go.mod h1:7uz379lSxPe6j9nvzxUZ+n7mnJNgjsRNb6IbvGVHRmw=
 github.com/oov/psd v0.0.0-20260818185439-a5d50ec0acac h1:fC+EOwHfg8tfu5ZsybZZMr+g4rpGxw5pPhbob9k7ThY=

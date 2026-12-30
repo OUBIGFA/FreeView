@@ -154,9 +154,9 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	reset := base.Button{Label: locales.PrefsReset(cx), TestID: "reset",
 		Style: buttonStyle().Merge(core.Style{Width: core.Pct(100), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Padding: core.Symmetric(0, 6)}),
 		StyleFunc: func() core.Style {
-			return core.Style{Hover: &core.Style{Background: colors.Hover()}, Active: &core.Style{Background: colors.Pressed()}, FocusVisible: ui.FocusRing(cx, 2)}
+			return core.Style{Hover: &core.Style{Background: colors.Hover()}, Active: &core.Style{Background: colors.Pressed()}, FocusVisible: ui.FocusRing(2)}
 		},
-		Children: []core.Node{ui.Icon(solar.Restart, 20, colors.Muted), ui.Text(locales.PrefsReset(cx), textBody, ui.Regular, colors.Text)},
+		Children: []core.Node{panelIcon(solar.Restart, 20, core.ColorTextMuted), labelText(locales.PrefsReset(cx), textBody, ui.Regular, core.ColorText)},
 		OnPress: func(core.PressEvent) {
 			v.showAlert(core.AlertConfig{Title: locales.PrefsResetTitle(cx), Message: locales.PrefsResetHint(cx), Cancelable: true,
 				Actions: []core.AlertAction{{Label: locales.PrefsReset(cx), Role: core.AlertDestructive}, {Label: locales.Cancel(cx), Role: core.AlertCancel}}}, func(i int) {
@@ -171,7 +171,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 	catalog := core.Untracked(cx, func() []ui.SettingsCategory { return tipSearch(p.categories(cx)) })
 	var nav []ui.SidebarItem
 	for _, c := range catalog {
-		label := ui.Text(c.Title, textBody, ui.Regular, colors.Text)
+		label := labelText(c.Title, textBody, ui.Regular, core.ColorText)
 		label.StyleFunc = func() core.Style {
 			if category.Get() == c.ID && strings.TrimSpace(query.Get()) == "" {
 				return core.Style{Color: colors.Text(), FontWeight: ui.Semibold}
@@ -180,7 +180,7 @@ func (p preferences) Render(cx *core.Scope) core.Node {
 		}
 		nav = append(nav, ui.SidebarItem{ID: c.ID, Text: c.Title, TestID: "settings-nav-" + c.ID,
 			Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(40)},
-				Children: []core.Node{ui.Icon(c.Icon, 20, colors.Muted), label}}})
+				Children: []core.Node{panelIcon(c.Icon, 20, core.ColorTextMuted), label}}})
 	}
 	page := core.Dynamic(func(cx *core.Scope) core.Node {
 		resets.Get()
@@ -282,9 +282,8 @@ type headingTip struct{ core.Node }
 // groupHeading is a group's title, its info button and, at the right end,
 // its other actions.
 func groupHeading(cx *core.Scope, title string, actions ...core.Node) core.Node {
-	colors := ui.ColorsOf(cx)
 	children := []core.Node{core.Text{Content: title, Role: core.RoleHeader,
-		Style: core.Style{FontSize: textTitle, LineHeight: 24, FontWeight: ui.Semibold, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, StyleFunc: ui.Colored(colors.Text)}}
+		Style: core.Style{FontSize: textTitle, LineHeight: 24, FontWeight: ui.Semibold, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText}}}
 	var end []core.Node
 	for _, action := range actions {
 		if tip, ok := action.(headingTip); ok {
@@ -323,13 +322,12 @@ func prefsPanel(cx *core.Scope, rows []core.Node) core.Node {
 // one muted value line on the left, and the control at the panel's right
 // edge; Stacked controls go below.
 func settingRow(cx *core.Scope, id string, item ui.SettingsItem) core.Node {
-	colors := ui.ColorsOf(cx)
 	extras, _ := item.Control.(rowExtras)
 	if extras.control != nil {
 		item.Control = extras.control
 	}
 	item.Control = namedSettingControl(item.Control, item.Title)
-	title := ui.Text(item.Title, textBody, ui.Regular, colors.Text)
+	title := labelText(item.Title, textBody, ui.Regular, core.ColorText)
 	title.Style.LineHeight, title.Style.FlexShrink, title.Style.MinWidth = 20, core.Shrink(1), core.Pt(0)
 	if item.Leading != nil {
 		title.Style.FontSize, title.Style.FontWeight, title.Style.LineHeight = textHeading, ui.Semibold, 36
@@ -340,12 +338,12 @@ func settingRow(cx *core.Scope, id string, item ui.SettingsItem) core.Node {
 	}
 	labels := []core.Node{core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, MinHeight: core.Pt(24)}, Children: heading}}
 	if item.Description != "" {
-		labels = append(labels, core.Text{Content: item.Description, Style: core.Style{FontSize: textSmall, LineHeight: 20}, StyleFunc: ui.Colored(colors.Muted)})
+		labels = append(labels, core.Text{Content: item.Description, Style: core.Style{FontSize: textSmall, LineHeight: 20, Color: core.ColorTextMuted}})
 	}
 	if value := extras.value; value != nil {
 		labels = append(labels, core.Show{When: func() bool { return value() != "" }, Then: func(*core.Scope) core.Node {
 			return core.Text{TestID: id + "-value", ContentFunc: value, MaxLines: 2,
-				Style: core.Style{FontSize: textSmall, LineHeight: 20, MinWidth: core.Pt(0)}, StyleFunc: ui.Colored(colors.Muted)}
+				Style: core.Style{FontSize: textSmall, LineHeight: 20, MinWidth: core.Pt(0), Color: core.ColorTextMuted}}
 		}})
 	}
 	var children []core.Node
@@ -404,7 +402,7 @@ func (p preferences) prefsRows(cx *core.Scope, categories []ui.SettingsCategory,
 		sections = append(sections, core.View{Style: core.Style{Gap: prefsGroupGap}, Children: groups})
 	}
 	if len(sections) == 0 {
-		sections = append(sections, ui.Text(locales.PrefsEmpty(cx), textBody, ui.Regular, ui.ColorsOf(cx).Muted))
+		sections = append(sections, labelText(locales.PrefsEmpty(cx), textBody, ui.Regular, core.ColorTextMuted))
 	}
 	return core.View{Style: core.Style{Gap: prefsGroupGap, Padding: core.Edges{Top: 24, Bottom: 48}}, Children: sections}
 }
@@ -441,7 +439,7 @@ func searchField(cx *core.Scope, query *core.Signal[string]) core.Node {
 		return ui.FinOf(cx).Field().Over(core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Height: core.Pt(controlHeight),
 			Padding: core.Symmetric(0, 12), CornerRadius: 8, BorderWidth: 1, BorderColor: colors.FieldBorder(), Background: colors.Field()})
 	}, Children: []core.Node{
-		ui.Icon(solar.Magnifier, 16, colors.Muted),
+		panelIcon(solar.Magnifier, 16, core.ColorTextMuted),
 		base.Input{Value: query.Get, OnChange: query.Set, Placeholder: locales.PrefsSearch(cx), Label: locales.PrefsSearch(cx), TestID: "settings-search",
 			Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontSize: textBody},
 			StyleFunc: func() core.Style {
@@ -483,8 +481,8 @@ func bottomTrigger(cx *core.Scope, v *viewer) core.Node {
 		ui.Slider{TestID: "bottom-trigger", Label: locales.PrefsBottomTrigger(cx), Min: settings.MinBottomTrigger, Max: settings.MaxBottomTrigger, Step: 4,
 			Value: value, OnChange: func(x float64) { v.update(func(c *settings.Config) { c.BottomTrigger = int(x) }) },
 			Style: core.Style{Width: core.Pt(180), FlexShrink: core.Shrink(1)}},
-		ui.Tabular(core.Text{ContentFunc: func() string { return strconv.Itoa(int(value())) + " px" },
-			Style: core.Style{FontSize: textBody, LineHeight: 20, MinWidth: core.Pt(48), TextAlign: core.TextAlignRight}, StyleFunc: ui.Colored(ui.ColorsOf(cx).Muted)}),
+		tabular(core.Text{ContentFunc: func() string { return strconv.Itoa(int(value())) + " px" },
+			Style: core.Style{FontSize: textBody, LineHeight: 20, MinWidth: core.Pt(48), TextAlign: core.TextAlignRight, Color: core.ColorTextMuted}}),
 	}}
 }
 
@@ -594,12 +592,12 @@ func pathSetting(cx *core.Scope, v *viewer, id, tip string, get func(settings.Co
 		}
 		return locales.PrefsNotSet(cx)
 	}
-	return withValue(tip, value, ui.HStack{Gap: 8, Children: []core.Node{
+	return withValue(tip, value, core.HStack(core.Style{Gap: 8},
 		core.Show{When: func() bool { return get(v.cfg.Get()) != "" }, Then: func(*core.Scope) core.Node {
 			return ui.Button{TestID: id + "-clear", Variant: ui.ButtonGhost, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, Text: locales.PrefsClear(cx), OnPress: func() { v.update(func(c *settings.Config) { set(c, "") }) }}
 		}},
 		ui.Button{TestID: id + "-choose", Variant: ui.ButtonOutline, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody}, Text: locales.PrefsChoose(cx), OnPress: func() { choose(func(path string) { v.update(func(c *settings.Config) { set(c, path) }) }) }},
-	}})
+	))
 }
 
 func (p preferences) mouseGroups(cx *core.Scope) []ui.SettingsGroup {
@@ -702,7 +700,7 @@ func (f shortcutField) Render(cx *core.Scope) core.Node {
 		keys := v.cfg.Get().Keys[a]
 		var children []core.Node
 		if len(keys) == 0 {
-			children = append(children, ui.Text(locales.PrefsNotSet(cx), textSmall, ui.Regular, colors.Muted))
+			children = append(children, labelText(locales.PrefsNotSet(cx), textSmall, ui.Regular, core.ColorTextMuted))
 		}
 		for i, key := range keys {
 			label := keyLabel(key)
@@ -710,7 +708,7 @@ func (f shortcutField) Render(cx *core.Scope) core.Node {
 				return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 2, Height: core.Pt(28), Padding: core.Edges{Left: 10, Right: 2},
 					CornerRadius: radiusControl, BorderWidth: 1, BorderColor: colors.FieldBorder(), Background: colors.Field()}
 			}, Children: []core.Node{
-				core.Text{Content: label, Style: core.Style{FontSize: textSmall, LineHeight: 20}, StyleFunc: ui.Colored(colors.Text)},
+				core.Text{Content: label, Style: core.Style{FontSize: textSmall, LineHeight: 20, Color: core.ColorText}},
 				ui.IconButton{TestID: "key-remove-" + string(a) + "-" + strconv.Itoa(i), Icon: solar.CloseCircle, Variant: ui.IconButtonGhost, Size: 24, IconSize: 14, Tint: colors.Muted,
 					Label: locales.PrefsRemoveKey(cx, label), OnPress: func() {
 						set(append(append([]string{}, keys[:i]...), keys[i+1:]...))

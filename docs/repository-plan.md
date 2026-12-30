@@ -22,9 +22,10 @@
 | 来源 | 固定依据 | 用途 | 许可 |
 | --- | --- | --- | --- |
 | [qView](https://github.com/jurplel/qView) | `b8b993a5e0433ba7fa066e68d2346cc7dd1a7a8c` | 功能和交互参考 | GPL-3.0 |
-| [nsgo](https://github.com/nsgo-dev/nsgo) | 正式版 v0.7.0（`go.mod`） | 原生界面引擎 | Apache-2.0 |
+| [nsgo](https://github.com/nsgo-dev/nsgo) | 正式版 v0.8.0（`go.mod`） | 原生界面引擎 | Apache-2.0 |
+| [FinPNG](https://github.com/Moonvy/FinPNG/releases/tag/v0.2.0) | Windows x64 正式版 v0.2.0，见[归档校验与分发限制](../third_party/README.md#iris-image-图片转换组件) | PNG 无损压缩 | AGPL-3.0-only |
 
-2026-12-18 核对 Go 最新稳定版为 1.27.5，nsgo 最新正式版为 [v0.7.0](https://github.com/nsgo-dev/nsgo/releases/tag/v0.7.0)。已适配 `RegisterFont` 返回值并更新 NOTICE。
+2026-12-30 核对 Go 1.27.5、[nsgo v0.8.0](https://github.com/nsgo-dev/nsgo/releases/tag/v0.8.0)、Three.js r188 和 FinPNG v0.2.0。已迁移 nsgo 的文字、图标、布局、焦点和滚轮接口，并按新版 Windows 启动顺序调整项目补丁。
 
 ## 跟踪边界
 

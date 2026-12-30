@@ -154,7 +154,7 @@ func (a *defaultApps) controls(cx *core.Scope, matches []ui.SettingsItem) core.N
 	colors := ui.ColorsOf(cx)
 	count := core.Text{TestID: "default-apps-count", ContentFunc: func() string {
 		return locales.PrefsDefaultAppsSelected(cx, strconv.Itoa(len(a.selected.Get())))
-	}, Style: core.Style{FontSize: textSmall, LineHeight: 20}, StyleFunc: ui.Colored(colors.Muted)}
+	}, Style: core.Style{FontSize: textSmall, LineHeight: 20, Color: core.ColorTextMuted}}
 	status := core.Text{TestID: "default-apps-status", ContentFunc: func() string {
 		if message := a.message.Get(); message != "" {
 			return message
@@ -212,7 +212,6 @@ func (a *defaultApps) rows(cx *core.Scope, items []ui.SettingsItem) []ui.Setting
 		apps = append(apps, unset)
 	}
 	var rows []ui.SettingsItem
-	colors := ui.ColorsOf(cx)
 	for _, app := range apps {
 		exts := byApp[app]
 		slices.Sort(exts)
@@ -225,7 +224,7 @@ func (a *defaultApps) rows(cx *core.Scope, items []ui.SettingsItem) []ui.Setting
 				OnChange: func(on bool) { a.selectTypes([]string{ext}, on) },
 			})
 		}
-		name := core.Text{Content: app, Style: core.Style{FontSize: textBody, FontWeight: ui.Semibold, LineHeight: 20}, StyleFunc: ui.Colored(colors.Text)}
+		name := core.Text{Content: app, Style: core.Style{FontSize: textBody, FontWeight: ui.Semibold, LineHeight: 20, Color: core.ColorText}}
 		count := workLabel(cx, locales.PrefsDefaultAppsCount(cx, strconv.Itoa(len(exts))))
 		text := core.View{Style: core.Style{Gap: 4, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}, Children: []core.Node{name, count}}
 		var label core.Node

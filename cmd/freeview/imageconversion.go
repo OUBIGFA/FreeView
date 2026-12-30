@@ -114,7 +114,7 @@ func (p preferences) conversionItem(cx *core.Scope) ui.SettingsItem {
 		update := ui.Button{TestID: "image-conversion-update", Text: locales.ConversionUpdate(cx), Variant: ui.ButtonOutline,
 			TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(), Disabled: v.conversionBusy.Get,
 			OnPress: func() { v.setConversion(true) }}
-		return ui.HStack{Gap: 8, Children: []core.Node{update, toggle}}
+		return core.HStack(core.Style{Gap: 8}, update, toggle)
 	})
 	return ui.SettingsItem{ID: "image-conversion", Title: locales.ConversionTitle(cx),
 		Control: withValue(locales.ConversionHint(cx), value, controls)}

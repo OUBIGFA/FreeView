@@ -33,9 +33,9 @@ type state3D struct {
 	layerRev     *core.Signal[int]
 	camRev       *core.Signal[int]
 
-	camera       scene3d.OrbitCamera
-	renderer     *scene3d.Renderer
-	renderScene  *scene3d.Scene
+	camera         scene3d.OrbitCamera
+	renderer       *scene3d.Renderer
+	renderScene    *scene3d.Scene
 	lastPan        core.Point
 	panActive      bool
 	panShift       bool
@@ -378,12 +378,13 @@ func (v *viewer) render3DGPUViewport(cx *core.Scope) core.Node {
 					v.endViewportDrag()
 				}
 			},
-			OnWheel: func(e core.WheelEvent) {
+			OnWheel: func(e core.WheelEvent) bool {
 				if e.Delta.Y == 0 {
-					return
+					return false
 				}
 				// Plain wheel zooms 3D camera smoothly; use keyboard/side-buttons/bottom bar to step files.
 				v.zoom3D(e.Delta.Y > 0)
+				return true
 			},
 			OnPress: func(e core.PressEvent) {
 				if e.Clicks == 2 {
@@ -413,7 +414,6 @@ func (v *viewer) render3DGPUViewport(cx *core.Scope) core.Node {
 
 func (v *viewer) render3DGallery(cx *core.Scope) core.Node {
 	cx.SetSubtreeAppearance(core.AppearanceDark)
-	colors := ui.ColorsOf(cx)
 	return core.View{
 		TestID: "gallery-3d",
 		Style: core.Style{
@@ -438,7 +438,7 @@ func (v *viewer) render3DGallery(cx *core.Scope) core.Node {
 							return core.View{
 								Style: core.Style{Padding: core.All(32), AlignItems: core.AlignCenter},
 								Children: []core.Node{
-									ui.Text(locales.Panel3DNoGallery(cx), textBody, ui.Regular, colors.Muted),
+									labelText(locales.Panel3DNoGallery(cx), textBody, ui.Regular, core.ColorTextMuted),
 								},
 							}
 						}
@@ -549,7 +549,7 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 	}
 
 	return core.View{
-		TestID: "bar-3d",
+		TestID:   "bar-3d",
 		OnLayout: func(b core.Bounds) { v.view3d.barHeight.Set(b.Size.Height) },
 		StyleFunc: func() core.Style {
 			return panelStyle().Merge(core.Style{
@@ -648,7 +648,6 @@ func (v *viewer) render3DModeBar(cx *core.Scope) core.Node {
 // - Cinema 4D tex/ & Blender external file reference audit list
 func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 	cx.SetSubtreeAppearance(core.AppearanceDark)
-	colors := ui.ColorsOf(cx)
 	return core.View{
 		TestID: "inspector-3d",
 		StyleFunc: func() core.Style {
@@ -683,9 +682,9 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 							header = sc.Version
 						}
 						sections = append(sections,
-							ui.Text(header, textTitle, ui.Semibold, colors.Text),
-							ui.Text(locales.Panel3DStats(cx, strconv.Itoa(sc.Stats.MeshCount), strconv.Itoa(sc.Stats.VertexCount), strconv.Itoa(sc.Stats.TriangleCount)), textSmall, ui.Regular, colors.Muted),
-							ui.Text(locales.Panel3DHint(cx), textSmall, ui.Regular, colors.Muted),
+							labelText(header, textTitle, ui.Semibold, core.ColorText),
+							labelText(locales.Panel3DStats(cx, strconv.Itoa(sc.Stats.MeshCount), strconv.Itoa(sc.Stats.VertexCount), strconv.Itoa(sc.Stats.TriangleCount)), textSmall, ui.Regular, core.ColorTextMuted),
+							labelText(locales.Panel3DHint(cx), textSmall, ui.Regular, core.ColorTextMuted),
 						)
 
 						// 1. ZBrush Sculpt Layers sliders
@@ -700,8 +699,8 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 										core.View{
 											Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween},
 											Children: []core.Node{
-												ui.Text(layer.Name, textSmall, ui.Regular, colors.Text),
-												ui.Text(fmt.Sprintf("%.0f%%", layer.Intensity*100), textSmall, ui.Regular, colors.Muted),
+												labelText(layer.Name, textSmall, ui.Regular, core.ColorText),
+												labelText(fmt.Sprintf("%.0f%%", layer.Intensity*100), textSmall, ui.Regular, core.ColorTextMuted),
 											},
 										},
 										ui.Slider{
@@ -720,13 +719,13 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 							}
 						}
 						if len(layerNodes) > 0 {
-							sections = append(sections, hairline(cx), ui.Text(locales.Panel3DLayers(cx), textBody, ui.Semibold, colors.Text))
+							sections = append(sections, hairline(cx), labelText(locales.Panel3DLayers(cx), textBody, ui.Semibold, core.ColorText))
 							sections = append(sections, layerNodes...)
 						}
 
 						// 2. Texture Sets / SubTool visibility switches
 						if len(sc.TextureSets) > 0 {
-							sections = append(sections, hairline(cx), ui.Text(locales.Panel3DTextureSets(cx), textBody, ui.Semibold, colors.Text))
+							sections = append(sections, hairline(cx), labelText(locales.Panel3DTextureSets(cx), textBody, ui.Semibold, core.ColorText))
 							limit := min(len(sc.TextureSets), v.view3d.groupLimit.Get())
 							for i := range limit {
 								ts := sc.TextureSets[i]
@@ -736,9 +735,9 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 									Children: []core.Node{
 										core.Text{Content: groupName, MaxLines: 1, Style: core.Style{Color: core.RGB(overlayTextColor), FontSize: textSmall, FlexShrink: core.Shrink(1)}},
 										ui.Switch{
-											TestID:  fmt.Sprintf("toggle-3d-group-%d", i),
-											Label:   groupName,
-											Checked: func() bool { return !v.view3d.hiddenGroups.Get()[groupName] },
+											TestID:   fmt.Sprintf("toggle-3d-group-%d", i),
+											Label:    groupName,
+											Checked:  func() bool { return !v.view3d.hiddenGroups.Get()[groupName] },
 											OnChange: func(bool) { v.toggle3DGroup(groupName) },
 										},
 									},
@@ -760,7 +759,7 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 
 						// 3. Blender Scene Cameras
 						if len(sc.Cameras) > 0 {
-							sections = append(sections, hairline(cx), ui.Text(locales.Panel3DCameras(cx), textBody, ui.Semibold, colors.Text))
+							sections = append(sections, hairline(cx), labelText(locales.Panel3DCameras(cx), textBody, ui.Semibold, core.ColorText))
 							camLimit := min(len(sc.Cameras), inspectorPageSize)
 							for i := range camLimit {
 								camPreset := sc.Cameras[i]
@@ -781,7 +780,7 @@ func (v *viewer) render3DInspector(cx *core.Scope) core.Node {
 
 						// 4. External Texture / Library Reference Audit (C4D tex/ & Blender)
 						if len(sc.ExternalRefs) > 0 {
-							sections = append(sections, hairline(cx), ui.Text(locales.Panel3DExternalRefs(cx), textBody, ui.Semibold, colors.Text))
+							sections = append(sections, hairline(cx), labelText(locales.Panel3DExternalRefs(cx), textBody, ui.Semibold, core.ColorText))
 							refLim := min(len(sc.ExternalRefs), v.view3d.refLimit.Get())
 							for i := range refLim {
 								ref := sc.ExternalRefs[i]

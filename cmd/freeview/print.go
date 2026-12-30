@@ -290,12 +290,12 @@ func (m *printModel) previewNode(cx *core.Scope) core.Node {
 		core.Show{When: m.loading.Get, Then: func(cx *core.Scope) core.Node {
 			return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Top: core.Pt(0), Bottom: core.Pt(0),
 				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, Children: []core.Node{
-				ui.Text(locales.PrintLoading(cx), textBody, ui.Regular, func() core.Color { return core.RGB(overlayTextColor) })}}
+				labelText(locales.PrintLoading(cx), textBody, ui.Regular, core.RGB(overlayTextColor))}}
 		}},
 		core.Show{When: func() bool { return m.previewErr.Get() != "" }, Then: func(cx *core.Scope) core.Node {
 			return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Top: core.Pt(0), Bottom: core.Pt(0),
 				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32)}, Children: []core.Node{
-				ui.Textf(func() string { return m.previewErr.Get() }, textBody, ui.Regular, func() core.Color { return core.RGB(overlayTextColor) })}}
+				dynamicText(func() string { return m.previewErr.Get() }, textBody, ui.Regular, core.RGB(overlayTextColor))}}
 		}},
 	}}
 }
@@ -348,9 +348,9 @@ func (m *printModel) render(cx *core.Scope) core.Node {
 				smallButton("print-current", locales.ExportCurrent(cx), m.selectCurrent),
 				smallButton("print-all", locales.ExportAll(cx), m.selectAll),
 			}},
-			ui.Tabular(ui.Textf(func() string {
+			tabular(dynamicText(func() string {
 				return locales.PrintCount(cx, fmt.Sprint(m.selectedCount()))
-			}, textSmall, ui.Regular, colors.Muted)),
+			}, textSmall, ui.Regular, core.ColorTextMuted)),
 			list,
 		}},
 		workVerticalLine(cx),
@@ -361,7 +361,7 @@ func (m *printModel) render(cx *core.Scope) core.Node {
 					progress,
 					core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
 						pageButton("print-previous", locales.PrintPrevious(cx), -1),
-						ui.Tabular(ui.Textf(func() string { return fmt.Sprintf("%d / %d", m.pageNumber(), m.selectedCount()) }, textSmall, ui.Regular, colors.Text)),
+						tabular(dynamicText(func() string { return fmt.Sprintf("%d / %d", m.pageNumber(), m.selectedCount()) }, textSmall, ui.Regular, core.ColorText)),
 						pageButton("print-next", locales.PrintNext(cx), 1),
 					}},
 				}},
@@ -380,8 +380,7 @@ func (m *printModel) render(cx *core.Scope) core.Node {
 			m.previewNode(cx),
 			core.View{Style: core.Style{Padding: core.Edges{Top: 14, Right: 24, Bottom: 16, Left: 24}, Gap: 10}, Children: []core.Node{
 				core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 16}, Children: []core.Node{
-					core.Text{Content: locales.PrintPrinterHint(cx), Style: core.Style{FontSize: textSmall, LineHeight: 20, FlexShrink: core.Shrink(1)},
-						StyleFunc: ui.Colored(colors.Muted)},
+					core.Text{Content: locales.PrintPrinterHint(cx), Style: core.Style{FontSize: textSmall, LineHeight: 20, FlexShrink: core.Shrink(1), Color: core.ColorTextMuted}},
 					ui.Button{TestID: "print-start", Text: locales.PrintAction(cx), Variant: ui.ButtonPrimary,
 						Busy: m.busy.Get, BusyLabelFunc: func() string { return locales.PrintWorking(cx) },
 						Disabled: m.cannotPrint,

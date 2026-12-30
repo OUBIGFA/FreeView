@@ -72,10 +72,10 @@ func TestDirectWriteStaticWeightsAndRangeFallback(t *testing.T) {
 	for _, f := range bundledFontNames {
 		var data []byte
 		var err error
-		if f.embedded != "" {
-			data, err = embeddedUIFonts.ReadFile(f.embedded)
+		if f.embedded {
+			data, err = embeddedUIFonts.ReadFile(f.resource)
 		} else {
-			data, err = os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(f.devRel)))
+			data, err = os.ReadFile(filepath.Join(repoRoot, ".local", filepath.FromSlash(f.resource)))
 			if err != nil {
 				hasCJK = false
 				continue
@@ -197,6 +197,33 @@ func TestDirectWriteStaticWeightsAndRangeFallback(t *testing.T) {
 			if exists != 0 {
 				t.Fatalf("private font %q must not be installed in Windows system fonts", famName)
 			}
+		}
+	}
+}
+
+func TestFontResourcesStayInsideExecutableDirectory(t *testing.T) {
+	dir := t.TempDir()
+	// A development executable is often built outside the resource tree.
+	// Even with the repository as cwd, nsgo must never receive ../ paths.
+	if got := fontResources(dir); len(got) != 0 {
+		t.Fatalf("unexpected resources outside the executable directory: %v", got)
+	}
+	for _, f := range bundledFontNames {
+		path := filepath.Join(dir, filepath.FromSlash(f.resource))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	paths := fontResources(dir)
+	if len(paths) != 12 {
+		t.Fatalf("got %d packaged font paths, want 12", len(paths))
+	}
+	for _, path := range paths {
+		if !filepath.IsLocal(path) || filepath.ToSlash(path) != path {
+			t.Fatalf("invalid nsgo resource: %q", path)
 		}
 	}
 }

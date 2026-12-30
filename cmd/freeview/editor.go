@@ -335,7 +335,7 @@ func (m *editorModel) previewNode(cx *core.Scope) core.Node {
 			core.Show{When: m.loading.Get, Then: func(cx *core.Scope) core.Node {
 				return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Top: core.Pt(0), Bottom: core.Pt(0),
 					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, Children: []core.Node{
-					ui.Text(locales.EditorLoading(cx), textBody, ui.Regular, func() core.Color { return core.RGB(overlayTextColor) })}}
+					labelText(locales.EditorLoading(cx), textBody, ui.Regular, core.RGB(overlayTextColor))}}
 			}},
 		}}
 }
@@ -349,9 +349,9 @@ func (m *editorModel) adjustment(cx *core.Scope, id, label string, get func(imag
 	return core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
 		core.View{Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignCenter}, Children: []core.Node{
 			workLabel(cx, label),
-			ui.Tabular(ui.Textf(func() string {
+			tabular(dynamicText(func() string {
 				return fmt.Sprintf("%+.0f", get(m.options.Get()))
-			}, textSmall, ui.Regular, ui.ColorsOf(cx).Muted)),
+			}, textSmall, ui.Regular, core.ColorTextMuted)),
 		}},
 		slider,
 	}}
@@ -375,7 +375,7 @@ func (m *editorModel) render(cx *core.Scope) core.Node {
 		return core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween}, Children: []core.Node{
 				workLabel(cx, locales.EditorQuality(cx)),
-				ui.Tabular(ui.Textf(func() string { return fmt.Sprintf("%d", m.quality.Get()) }, textSmall, ui.Regular, colors.Muted)),
+				tabular(dynamicText(func() string { return fmt.Sprintf("%d", m.quality.Get()) }, textSmall, ui.Regular, core.ColorTextMuted)),
 			}},
 			ui.Slider{TestID: "editor-quality", Label: locales.EditorQuality(cx), Min: 40, Max: 100, Step: 1,
 				Value: func() float64 { return float64(m.quality.Get()) }, OnChange: func(value float64) {
@@ -391,7 +391,7 @@ func (m *editorModel) render(cx *core.Scope) core.Node {
 	}, Children: []core.Node{
 		core.View{Style: core.Style{Padding: core.Edges{Top: 20, Right: 20, Bottom: 14, Left: 20}, Gap: 4}, Children: []core.Node{
 			workHeading(cx, locales.EditorTitle(cx)),
-			core.Text{Content: m.source.label(), MaxLines: 1, Style: core.Style{FontSize: textSmall}, StyleFunc: ui.Colored(colors.Muted)},
+			core.Text{Content: m.source.label(), MaxLines: 1, Style: core.Style{FontSize: textSmall, Color: core.ColorTextMuted}},
 		}},
 		hairline(cx),
 		core.Scroll{Style: ui.FillRest, Children: []core.Node{core.View{Style: core.Style{Padding: core.All(20), Gap: 22}, Children: []core.Node{
@@ -436,12 +436,12 @@ func (m *editorModel) render(cx *core.Scope) core.Node {
 							}, false)
 						}},
 				}},
-				ui.Tabular(ui.Textf(func() string {
+				tabular(dynamicText(func() string {
 					crop := m.options.Get().Crop
 					return locales.EditorCropSize(cx,
 						fmt.Sprintf("%.0f%%", (crop.Right-crop.Left)*100),
 						fmt.Sprintf("%.0f%%", (crop.Bottom-crop.Top)*100))
-				}, textSmall, ui.Regular, colors.Muted)),
+				}, textSmall, ui.Regular, core.ColorTextMuted)),
 			}},
 			core.View{Style: core.Style{Gap: 12}, Children: []core.Node{
 				workHeading(cx, locales.EditorColor(cx)),

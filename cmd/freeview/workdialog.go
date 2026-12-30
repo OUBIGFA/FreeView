@@ -18,11 +18,11 @@ func workRootStyle(cx *core.Scope, v *viewer) core.Style {
 }
 
 func workHeading(cx *core.Scope, text string) core.Text {
-	return ui.Text(text, textTitle, ui.Semibold, ui.ColorsOf(cx).Text)
+	return labelText(text, textTitle, ui.Semibold, core.ColorText)
 }
 
 func workLabel(cx *core.Scope, text string) core.Text {
-	return ui.Text(text, textSmall, ui.Regular, ui.ColorsOf(cx).Muted)
+	return labelText(text, textSmall, ui.Regular, core.ColorTextMuted)
 }
 
 func workVerticalLine(cx *core.Scope) core.View {

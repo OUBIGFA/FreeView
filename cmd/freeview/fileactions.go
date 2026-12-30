@@ -255,7 +255,7 @@ func (v *viewer) renameBox(cx *core.Scope) core.Node {
 					Gap: pick[core.Points](v.compactPanels(), 8, 12), Width: core.Pct(100), MaxWidth: core.Pt(460)})
 			},
 			Children: []core.Node{
-				ui.Text(locales.ActionRename(cx), textTitle, ui.Semibold, ui.ColorsOf(cx).Text),
+				labelText(locales.ActionRename(cx), textTitle, ui.Semibold, core.ColorText),
 				core.Text{Content: locales.RenameHint(cx, filepath.Ext(path)), Style: core.Style{Color: core.RGB(overlayMutedColor), FontSize: textSmall, LineHeight: 20}},
 				ui.Input{TestID: "rename-input", Label: locales.ActionRename(cx), Value: draft.Get, OnChange: draft.Set, AutoFocus: true, OnSubmit: v.rename,
 					Style: core.Style{FontSize: textBody, Height: core.Pt(controlHeight), CornerRadius: radiusControl}},

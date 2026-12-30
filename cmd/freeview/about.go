@@ -97,7 +97,7 @@ func aboutGroups(cx *core.Scope, v *viewer) []ui.SettingsGroup {
 						if st.phase == updateStaged {
 							installBtn := ui.Button{Text: locales.UpdateInstallNow(cx), Variant: ui.ButtonPrimary, Style: buttonStyle(), TextStyle: core.Style{FontSize: textBody},
 								TestID: "about-install-update", OnPress: v.installStagedNow}
-							return ui.HStack{Gap: 8, Children: []core.Node{checkBtn, installBtn}}
+							return core.HStack(core.Style{Gap: 8}, checkBtn, installBtn)
 						}
 						return checkBtn
 					}))},

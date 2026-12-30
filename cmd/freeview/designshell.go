@@ -52,9 +52,9 @@ func providerLabel(cx *core.Scope, provider designpreview.ShellProvider) string 
 func (p preferences) shellProviders(cx *core.Scope) core.Node {
 	v := p.v
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		state, colors := v.shellState.Get(), ui.ColorsOf(cx)
+		state := v.shellState.Get()
 		note := func(text string) core.Node {
-			return core.View{Style: core.Style{Padding: core.Symmetric(20, 0)}, Children: []core.Node{ui.Text(text, textBody, ui.Regular, colors.Muted)}}
+			return core.View{Style: core.Style{Padding: core.Symmetric(20, 0)}, Children: []core.Node{labelText(text, textBody, ui.Regular, core.ColorTextMuted)}}
 		}
 		if !state.loaded {
 			return note(locales.DesignChecking(cx))
@@ -63,17 +63,17 @@ func (p preferences) shellProviders(cx *core.Scope) core.Node {
 			return note(locales.DesignInstallFailed(cx, state.err.Error()))
 		}
 		cell := func(text string, header bool, grow float32) core.Node {
-			size, color := textBody, colors.Text
+			size, color := textBody, core.ColorText
 			if header {
-				size, color = textSmall, colors.Muted
+				size, color = textSmall, core.ColorTextMuted
 			}
-			style := core.Style{FontSize: size, LineHeight: 20, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}
+			style := core.Style{Color: color, FontSize: size, LineHeight: 20, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}
 			if grow > 0 {
 				style.FlexGrow, style.FlexBasis = grow, core.Pt(0)
 			} else {
 				style.Width = core.Pt(56)
 			}
-			return core.Text{Content: text, Style: style, StyleFunc: ui.Colored(color)}
+			return core.Text{Content: text, Style: style}
 		}
 		line := func(format, thumbnail, preview string, header bool) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, Gap: 16}, Children: []core.Node{
@@ -88,7 +88,7 @@ func (p preferences) shellProviders(cx *core.Scope) core.Node {
 			if format.Error != "" {
 				// Indent past the format column so the error reads as part of its row.
 				row.Children = append(row.Children, core.Text{Content: locales.DesignInstallFailed(cx, format.Error),
-					Style: core.Style{FontSize: textSmall, LineHeight: 20, Margin: core.Edges{Left: 72}}, StyleFunc: ui.Colored(colors.Muted)})
+					Style: core.Style{FontSize: textSmall, LineHeight: 20, Margin: core.Edges{Left: 72}, Color: core.ColorTextMuted}})
 			}
 			rows = append(rows, hairline(cx), row)
 		}
@@ -106,7 +106,7 @@ func (p preferences) shellOverlays(cx *core.Scope) core.Node {
 		var rows []core.Node
 		if snapshot.loaded && !snapshot.state.ShowIcons {
 			rows = append(rows, core.View{Style: core.Style{Padding: core.Symmetric(16, 0)}, Children: []core.Node{
-				ui.Text(locales.DesignOverlaysDisabled(cx), textBody, ui.Regular, ui.ColorsOf(cx).Muted)}})
+				labelText(locales.DesignOverlaysDisabled(cx), textBody, ui.Regular, core.ColorTextMuted)}})
 		}
 		for _, ext := range []string{".psd", ".psb", ".svg"} {
 			var state designpreview.ShellFormat
@@ -132,7 +132,7 @@ func (p preferences) shellOverlays(cx *core.Scope) core.Node {
 				rows = append(rows, hairline(cx))
 			}
 			rows = append(rows, settingRow(cx, "design-overlay-row-"+id, ui.SettingsItem{ID: id, Title: strings.ToUpper(id),
-				Control: ui.HStack{Gap: 12, Children: controls}}))
+				Control: core.HStack(core.Style{Gap: 12}, controls...)}))
 		}
 		return core.View{Children: rows}
 	})

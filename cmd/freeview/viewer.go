@@ -602,7 +602,7 @@ func (v *viewer) renderEmpty(cx *core.Scope) core.Node {
 			Padding: core.All(24), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 20},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
-				ui.Icon(solar.Gallery, 32, ui.Fixed(core.RGB(overlayTextColor))),
+				panelIcon(solar.Gallery, 32, core.RGB(overlayTextColor)),
 				core.Text{Content: locales.AppName(cx), Role: core.RoleHeader, Style: core.Style{Color: core.RGB(overlayTextColor), FontSize: textHeading, FontWeight: ui.Semibold, LineHeight: 36}},
 			}},
 			core.Text{Content: locales.Empty3DTitle(cx), Style: core.Style{Color: core.RGB(overlayMutedColor),
@@ -617,19 +617,19 @@ func (v *viewer) renderEmpty(cx *core.Scope) core.Node {
 
 // wheel turns wheel notches, and touchpad scrolls in steps, into the
 // gestures bound to them.
-func (v *viewer) wheel(e core.WheelEvent) {
+func (v *viewer) wheel(e core.WheelEvent) bool {
 	v.pointer = e.Position
 	v.updateHand()
 	dy := e.Delta.Y
 	if e.Touchpad {
 		v.touchpad += dy
 		if v.touchpad > -touchpadStep && v.touchpad < touchpadStep {
-			return
+			return true // Keep the rest of this touchpad gesture, even before the first step.
 		}
 		dy, v.touchpad = v.touchpad, 0
 	}
 	if dy == 0 {
-		return
+		return false
 	}
 	// Delta is how far the content moves: turning the wheel away from the
 	// user scrolls content down, so negative is "wheel down".
@@ -646,6 +646,7 @@ func (v *viewer) wheel(e core.WheelEvent) {
 		g = pick(down, settings.WheelDown, settings.WheelUp)
 	}
 	v.gesture(g, &e.Position)
+	return true
 }
 
 func pick[T any](cond bool, a, b T) T {

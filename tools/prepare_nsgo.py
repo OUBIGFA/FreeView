@@ -18,7 +18,7 @@ def build_flags():
     module = json.loads(subprocess.check_output(
         ["go", "mod", "download", "-json", MODULE], cwd=ROOT, env=env))
     version = module["Version"]
-    if version != "v0.7.0":
+    if version != "v0.8.0":
         raise RuntimeError(f"Review {PATCH.name} for nsgo {version}")
     mod, sums = ROOT / "go.mod", ROOT / "go.sum"
     key = hashlib.sha256(PATCH.read_bytes() + module["Sum"].encode() +

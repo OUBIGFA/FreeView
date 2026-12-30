@@ -64,7 +64,7 @@ func (v *viewer) filmstrip(cx *core.Scope) core.Node {
 							border = core.RGB(darkFocus)
 						}
 						return core.Style{Width: core.Pt(core.Points(cell - 8)), Height: core.Pt(core.Points(cell - 8)), CornerRadius: radiusControl, BorderWidth: 2, BorderColor: border,
-							FocusVisible: ui.FocusRing(cx, -4),
+							FocusVisible: ui.FocusRing(-4),
 							AlignItems:   core.AlignCenter, JustifyContent: core.JustifyCenter, Overflow: core.Hidden}
 					},
 					Children: []core.Node{core.Image{ResizeMode: core.Contain, SourceFunc: func() core.ImageSource {

@@ -11,6 +11,7 @@ inline constexpr HRESULT kErrorImageTooLarge = MAKE_HRESULT(SEVERITY_ERROR, FACI
 inline constexpr HRESULT kErrorTooLargeForWebP = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x0202);
 inline constexpr HRESULT kErrorCorruptImage = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x0203);
 inline constexpr HRESULT kErrorNoFreeName = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x0204);
+inline constexpr HRESULT kErrorFinPng = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x0205);
 
 // Short, user-facing description of a conversion failure.
 std::wstring DescribeError(HRESULT hr);

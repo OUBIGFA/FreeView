@@ -14,14 +14,14 @@ FreeView 是一个 Go/nsgo Windows 应用。界面线程持有可变状态，后
 | 动图 | `animation.go`、`internal/anim/` | 界面负责播放时钟；内部模块负责解码、合成、内存预算 |
 | 鸟瞰图与缩略图 | `navigator.go`、`filmstrip.go`、`internal/thumbs/` | 鸟瞰图随显示图片失效，缩略图请求随目录失效 |
 | 信息 | `details.go`、`internal/meta/`、`internal/livephoto/` | 打开信息层后才读取 EXIF、PNG 文本和 XMP。仅在用户点击时用已校验的坐标打开 OpenStreetMap。LIVP 看图只取静态图，导出时才取视频 |
-| 编辑、批量导出和打印 | `imagework.go`、`editor.go`、`export.go`、`print*.go`、`internal/imageedit/` | 独立窗口绑定打开时的目录和文件。编辑器保留原始字节，保存时按原尺寸解码。批量导出逐张写入新文件。打印预览单独缩放，实际打印逐页读取原图，在同一 Windows 打印任务内切换方向 |
+| 编辑、批量导出和打印 | `imagework.go`、`editor.go`、`export.go`、`print*.go`、`internal/imageedit/` | 独立窗口绑定打开时的目录和文件。编辑器保留原始字节，保存时按原尺寸解码。批量导出逐张写入新文件。两者另存 PNG 时由 `internal/imageedit` 将像素写入临时 PNG，再调用主程序自带的 FinPNG 无损压缩并自检，无需启用右键组件。打印预览单独缩放，实际打印逐页读取原图，在同一 Windows 打印任务内切换方向 |
 | 默认应用 | `preferences.go`、`defaultapps.go`、`internal/associations/`、`tools/build_installer.py` | 安装器为当前用户登记打开方式。首次进入分类或搜索时在后台查询关联，按应用分组。设置窗口按扩展名保留勾选。后台逐项核对 Windows 的有效 ProgID，跳过已关联 FreeView 的格式。每次只打开一个系统选择框，确认生效后才继续。取消、选择其他应用或出错时停止并刷新，关闭设置窗口后不再发起下一项。不写入 UserChoice |
 | 文件操作 | `fileactions.go`、`internal/fileops/` | 操作绑定发起时的文件和目录；结束后不改变另一个目录；不覆盖已有目标 |
 | 设置 | `preferences.go`、`internal/settings/` | 界面按事件顺序保存快照；存储层串行替换并使用独立临时文件 |
 | 设计文件预览 | `designpreview.go`、`internal/designpreview/`、`internal/thumbs/provider_windows.go` | 应用预览默认关闭；子进程复用固定上游 DLL，受两线程后台队列与取消控制；原版 MSI、Ghostscript 仅由安装按钮启动 |
 | 3D 场景预览 | `view3d.go`、`view3d_three.go`、`internal/scene3d/` | 默认开启；主流 3D 场景、网格、体素、CAD/BIM（STEP/IGES/BREP/FreeCAD、IFC、DXF、CityGML、OFF）、3D 高斯泼溅（`.splat`/`.spz`/`.ksplat`/3DGS `.ply`/glTF `KHR_gaussian_splatting`）、激光雷达与点云（PCD/XYZ/PTS/PTX/LAS/LAZ）以及体数据/科学医学格式（OpenVDB `.vdb`、VTK/VTK XML、NRRD/NHDR、MetaIO `.mhd`/`.mha`、DICOM `.dcm`、NetCDF `.nc`/`.cdf`/`.ncdf`）由按需挂载的 `core.WebView`（DirectComposition WebView2 + 本地隔离 `freeview3d://` 协议，阻断一切外部网络访问）加载固定官方 Three.js r188（WebGPU 优先、自动回退 WebGL2）及轻量离线解析/路径追踪/OIDN 降噪组件（`occt-import-js`、`web-ifc`、`dxf-parser`、`openvdb`、`dicom-parser`、`netcdfjs`、`laz-perf`、`three-gpu-pathtracer`、`three-mesh-bvh`、`oidn-webgpu`）渲染，默认显示材质并支持材质（线条）、白模、白模（线条）、纯线框、无光照、法线、MatCap、UV 网格；提供 WebGPU 路径追踪、Intel OIDN AI 降噪、TSL 三维体数据光线步进与等值面提取、GTAO 实时环境光遮蔽、AgX/中性/ACES 色调映射、程序化 HDR 棚拍/高对比/柔和/自然光环境与 `Shift + 右键` 环境光旋转、模糊环境背景、快捷视角、网格/坐标轴/阴影/正交/隐藏背面/自动旋转、场景层级显隐与多轨动画播放；Blender（`.blend`/`.blend1`）、ZBrush 11 种格式、Substance 3D Painter 6 种格式与 Cinema 4D（`.c4d`）使用原生解析与 `nsgo/gpu` 专属视图（内嵌预览、资产画廊、雕刻层滑块、通道独显与 `tex/` 引用排查）。原生与 Three.js 视口共享按材质合批、静态阴影缓存、交互期 DPR 降载与侧栏分页挂载，超过 32 MiB 的本地 3D 文件不参与后台方向预读；视口拖拽/双击后屏蔽桌面划词工具合成的 `Ctrl+C`，显式「复制图片」导出当前 3D 视口画面。`Scene.finishNative` 按模型、内嵌图、画廊的顺序选择首屏。仅材质和预设可主动生成材质球。普通 2D 看图零挂载 WebView2 |
 | 资源管理器状态与角标 | `designshell.go`、`internal/designpreview/shell_windows.go`、`overlay_windows.go` | 后台只读实际关联；角标按扩展名显式修改并保存原值，恢复保留外部更改；`shellSeq` 丢弃过期查询，不参与图片加载 |
-| 右键图片转换 | `imageconversion.go`、`internal/imageconversion/`、`third_party/iris-image/` | 默认不注册；设置读取 Windows 包状态并与安装目录中 MSIX 的版本比较，显式开关或更新按钮执行安装/更新/移除；可选压缩开关写 HKCU，由菜单 DLL 读取；独立 C++ 工作进程转换原图，不参与看图缓存和缩略图队列 |
+| 右键图片转换 | `imageconversion.go`、`internal/imageconversion/`、`third_party/iris-image/` | 默认不注册；设置读取 Windows 包状态并与安装目录中 MSIX 的版本比较，显式开关或更新按钮执行安装/更新/移除；可选压缩开关写 HKCU，由菜单 DLL 读取；独立 C++ 工作进程转换原图，PNG 和 ICO 图层压缩只调用 MSIX 内的 FinPNG，不参与看图缓存和缩略图队列 |
 | 更新与安装器 | `updates.go`、`internal/update/`、`tools/build_installer.py` | 复用 `creativeprojects/go-selfupdate` 检测 GitHub Release 与 SHA-256 校验，使用固定 Inno Setup 6.7.4 编译单文件安装包；卸载与升级分离启动并支持 Windows 目录联接（junction）环境与旧版 `/S /RELAUNCH` 参数兼容 |
 | Windows 适配 | `internal/winmouse/`、各 `*_windows.go` | 原生接口和临时兼容代码留在适配边界；窗口首次显示前按 `NativeHandle` 挂接，在 `WM_SHOWWINDOW` 后于窗口线程完成一次性前台激活与焦点恢复，临时启动源关闭仍允许激活，用户已切到其他正常应用时丢弃请求 |
 
@@ -36,7 +36,7 @@ FreeView 是一个 Go/nsgo Windows 应用。界面线程持有可变状态，后
 
 ## 首图与快速翻页
 
-- `tools/prepare_nsgo.py` 将[Windows 补丁](../third_party/nsgo-windows.patch)应用到固定版本的项目私有副本。DirectWrite 分开查找应用字体与系统字体，按字体链顺序回退。取得实例锁后，在后台创建设备，窗口线程并行注册字体和创建窗口。首次绘图复用该设备，硬件不可用时仍走 WARP
+- `tools/prepare_nsgo.py` 将[Windows 补丁](../third_party/nsgo-windows.patch)应用到固定版本的项目私有副本。DirectWrite 分开查找应用字体与系统字体，按字体链顺序回退。安装版通过 `nsgo.Fonts` 一次加载程序目录内的 12 个字体文件。开发版按需从内嵌资源和 `.local/fonts/` 读取字节并调用 `RegisterFont`，不将上级目录传给资源接口。取得实例锁后，在后台创建设备，窗口线程并行注册字体和创建窗口。首次绘图复用该设备，硬件不可用时仍走 WARP
 - `launch.go` 在窗口初始化期间用同一套 `picture.Prepare` 和 `DecodeDisplay` 处理命令行图片。预先解码仅限无需显示器转换、预计显示边长不超过 2048 像素的静态位图。首图复用原始字节和已准备的像素，实际窗口或缩放比例不同再修正。动图、需颜色转换的图片和更大显示尺寸交由正常显示流程处理
 - 打开指定文件时，`catalog.Begin` 先返回目标项，目录扫描与读图并行。扫描结果只补齐当前目录的列表和位置，保留读取与显示层。扫描期间的翻页按输入顺序执行，首张和末张命令会重置之前的相对步数。打开文件夹或压缩包仍先确定排序
 - 两次翻页相隔不足 40 ms，且上一张仍未完成或目标已有缩略图时，暂缓新的大图解码与邻图预解码，文件预读继续。已有显示缓存立即复用。方向匹配的静态图可暂借缩略图，停稳后显示目标尺寸的像素。缩略图不算已解码命中，复制和导出仍取原图

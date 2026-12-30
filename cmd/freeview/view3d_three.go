@@ -654,15 +654,14 @@ func (v *viewer) renderThreeBarControls(cx *core.Scope, _ *scene3d.Scene, pillBt
 
 func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) core.Node {
 	s := &v.view3d
-	colors := ui.ColorsOf(cx)
 	header := sc.Format
 	if sc.Version != "" {
 		header = sc.Version
 	}
 	sections := []core.Node{
-		ui.Text(header, textTitle, ui.Semibold, colors.Text),
-		ui.Text(locales.Panel3DStats(cx, strconv.Itoa(sc.Stats.MeshCount), strconv.Itoa(sc.Stats.VertexCount), strconv.Itoa(sc.Stats.TriangleCount)), textSmall, ui.Regular, colors.Muted),
-		ui.Text(locales.ThreeHint(cx), textSmall, ui.Regular, colors.Muted),
+		labelText(header, textTitle, ui.Semibold, core.ColorText),
+		labelText(locales.Panel3DStats(cx, strconv.Itoa(sc.Stats.MeshCount), strconv.Itoa(sc.Stats.VertexCount), strconv.Itoa(sc.Stats.TriangleCount)), textSmall, ui.Regular, core.ColorTextMuted),
+		labelText(locales.ThreeHint(cx), textSmall, ui.Regular, core.ColorTextMuted),
 	}
 
 	chipBtn := func(id, label string, active func() bool, onPress func()) core.Node {
@@ -698,7 +697,7 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 
 	// 1. Animation playback & scrubbing
 	if len(sc.ThreeAnimations) > 0 {
-		sections = append(sections, hairline(cx), ui.Text(locales.ThreeAnimations(cx), textBody, ui.Semibold, colors.Text))
+		sections = append(sections, hairline(cx), labelText(locales.ThreeAnimations(cx), textBody, ui.Semibold, core.ColorText))
 		sections = append(sections, core.View{
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8},
 			Children: []core.Node{
@@ -716,14 +715,14 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 					},
 					OnPress: v.toggleThreePlayback,
 				},
-				ui.Textf(func() string {
+				dynamicText(func() string {
 					idx := s.threeAnimIdx.Get()
 					dur := 0.0
 					if idx >= 0 && idx < len(sc.ThreeAnimations) {
 						dur = sc.ThreeAnimations[idx].Duration
 					}
 					return fmt.Sprintf("%.2fs / %.2fs", s.threeAnimTime.Get(), dur)
-				}, textSmall, ui.Regular, colors.Muted),
+				}, textSmall, ui.Regular, core.ColorTextMuted),
 			},
 		})
 		idx := s.threeAnimIdx.GetUntracked()
@@ -778,7 +777,7 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 
 	sections = append(sections,
 		hairline(cx),
-		ui.Text(locales.ThreeRenderQuality(cx), textBody, ui.Semibold, colors.Text),
+		labelText(locales.ThreeRenderQuality(cx), textBody, ui.Semibold, core.ColorText),
 	)
 	if s.threeRayAvail.Get() {
 		sections = append(sections,
@@ -804,7 +803,7 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 							core.Show{
 								When: func() bool { return s.threeRayStatus.Get() != "" },
 								Then: func(cx *core.Scope) core.Node {
-									return ui.Textf(s.threeRayStatus.Get, textSmall, ui.Regular, colors.Muted)
+									return dynamicText(s.threeRayStatus.Get, textSmall, ui.Regular, core.ColorTextMuted)
 								},
 							},
 						},
@@ -813,7 +812,7 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 			},
 		)
 	} else {
-		sections = append(sections, ui.Text(locales.ThreeRayTracingUnavailable(cx), textSmall, ui.Regular, colors.Muted))
+		sections = append(sections, labelText(locales.ThreeRayTracingUnavailable(cx), textSmall, ui.Regular, core.ColorTextMuted))
 	}
 
 	sections = append(sections,
@@ -850,7 +849,7 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 	// 2. Display & Viewport toggles
 	sections = append(sections,
 		hairline(cx),
-		ui.Text(locales.ThreeDisplay(cx), textBody, ui.Semibold, colors.Text),
+		labelText(locales.ThreeDisplay(cx), textBody, ui.Semibold, core.ColorText),
 		toggleRow("toggle-three-grid", locales.ThreeGrid(cx),
 			func() bool { return s.threeOpts.Get().Grid },
 			func(on bool) { v.updateThreeOptions(func(o *scene3d.ThreeOptions) { o.Grid = on }) }),
@@ -907,9 +906,9 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 					Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignCenter},
 					Children: []core.Node{
 						core.Text{Content: locales.ThreeEnvRotation(cx), Style: core.Style{Color: core.RGB(overlayTextColor), FontSize: textSmall}},
-						ui.Textf(func() string {
+						dynamicText(func() string {
 							return fmt.Sprintf("%d°", int(s.threeOpts.Get().EnvRotation+0.5)%360)
-						}, textSmall, ui.Regular, colors.Muted),
+						}, textSmall, ui.Regular, core.ColorTextMuted),
 					},
 				},
 				ui.Slider{
@@ -949,7 +948,7 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 	}
 	sections = append(sections,
 		hairline(cx),
-		ui.Text(locales.ThreeViews(cx), textBody, ui.Semibold, colors.Text),
+		labelText(locales.ThreeViews(cx), textBody, ui.Semibold, core.ColorText),
 		core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 4}, Children: viewBtns},
 	)
 
@@ -974,7 +973,7 @@ func (v *viewer) renderThreeInspectorBody(cx *core.Scope, sc *scene3d.Scene) cor
 
 	// 6. Scene Hierarchy visibility toggles
 	if len(sc.ThreeNodes) > 0 {
-		sections = append(sections, hairline(cx), ui.Text(locales.ThreeHierarchy(cx), textBody, ui.Semibold, colors.Text))
+		sections = append(sections, hairline(cx), labelText(locales.ThreeHierarchy(cx), textBody, ui.Semibold, core.ColorText))
 		limit := min(len(sc.ThreeNodes), 100)
 		for i := range limit {
 			node := sc.ThreeNodes[i]

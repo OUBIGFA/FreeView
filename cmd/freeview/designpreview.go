@@ -142,7 +142,7 @@ func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 		if v.designState.Get().status.Installed {
 			controls = append(controls, button("design-shell-remove", locales.DesignRemove(cx), uninstallShell))
 		}
-		return ui.HStack{Gap: 8, Children: controls}
+		return core.HStack(core.Style{Gap: 8}, controls...)
 	})
 	gsState := func() string {
 		if v.designState.Get().status.Ghostscript != "" {

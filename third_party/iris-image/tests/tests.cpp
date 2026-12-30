@@ -403,11 +403,11 @@ TEST(AnimatedGifUsesFirstFrame) {
     CHECK(Near(p.At(8, 8), kRed, 40));
 }
 
-TEST(IcoIsValidMultiSizeIcon) {
+void CheckMultiSizeIcon(bool compress) {
     TempDir dir;
     const std::wstring source = dir / L"logo.png";
     SaveImage(Quadrants(300, 200, true).Get(), Format::Png, source);
-    const iris::FileResult result = Convert(source, Format::Ico);
+    const iris::FileResult result = Convert(source, Format::Ico, compress);
     CHECK(result.outcome == Outcome::Converted);
 
     const std::vector<BYTE> bytes = ReadBytes(result.outputPath);
@@ -423,7 +423,8 @@ TEST(IcoIsValidMultiSizeIcon) {
         const DWORD length = *reinterpret_cast<const DWORD*>(entry + 8);
         const DWORD offset = *reinterpret_cast<const DWORD*>(entry + 12);
         CHECK(size == expected[i] && entry[1] == entry[0]);
-        CHECK(offset + length <= bytes.size());
+        CHECK(length > 25 && offset + length <= bytes.size());
+        CHECK(bytes[offset + 24] == 8 && bytes[offset + 25] == 6);
         CHECK(std::memcmp(&bytes[offset], "\x89PNG", 4) == 0);
     }
 
@@ -440,6 +441,10 @@ TEST(IcoIsValidMultiSizeIcon) {
     CHECK(largest.At(128, 10).a == 0);  // Letterbox padding is transparent.
     CHECK(Near(largest.At(70, 100), kRed, 16));
 }
+
+TEST(IcoIsValidMultiSizeIcon) { CheckMultiSizeIcon(false); }
+
+TEST(CompressedIcoKeepsRgbaAtEverySize) { CheckMultiSizeIcon(true); }
 
 TEST(SmallImageToIcoIsNotUpscaled) {
     TempDir dir;
@@ -584,14 +589,33 @@ TEST(SamePngIsCompressedOnce) {
     TempDir dir;
     const std::wstring source = dir / L"flat.png";
     SaveWithWic(Quadrants(256, 256).Get(), GUID_ContainerFormatPng, source);
+    const auto original = ReadBytes(source);
     const iris::FileResult result = Convert(source, Format::Png, true);
     CHECK(result.outcome == Outcome::Converted);
+    CHECK(ReadBytes(source) == original);
     CHECK(result.outputPath == dir / L"flat (1).png");
     CHECK(ReadBytes(result.outputPath).size() < ReadBytes(source).size());
     CheckQuadrants(Load(result.outputPath), kRed, kGreen, kBlue, kYellow, 0);
     // Compressing the result again cannot make it smaller, so nothing is written.
     CHECK(Convert(result.outputPath, Format::Png, true).outcome == Outcome::NotSmaller);
     CHECK(dir.Files().size() == 2);
+}
+
+// Many repeated colors, just over a 256-entry palette. A lossy encoder
+// could shrink this image further, but every shade must survive.
+TEST(CompressedGraphicKeepsMoreThan256Colors) {
+    TempDir dir;
+    const std::wstring source = dir / L"line art.bmp";
+    const auto shade = [](UINT x, UINT y) {
+        return Bgra{static_cast<BYTE>(x), static_cast<BYTE>(y % 2), 93, 255};
+    };
+    SaveImage(MakeBitmap(256, 256, shade).Get(), Format::Bmp, source);
+    const auto result = Convert(source, Format::Png, true);
+    CHECK(result.outcome == Outcome::Converted);
+    const Pixels decoded = Load(result.outputPath);
+    for (UINT x = 0; x < 256; ++x) {
+        for (UINT y = 0; y < 2; ++y) CheckPixel(decoded, x, y, shade(x, y), 0);
+    }
 }
 
 TEST(CompressedPngKeepsTransparency) {
@@ -691,6 +715,7 @@ TEST(SixteenBitImageStaysLosslessInPng) {
     CHECK_HR(factory->CreateDecoderFromFilename(result.outputPath.c_str(), nullptr, GENERIC_READ,
                                                 WICDecodeMetadataCacheOnDemand, &decoder));
     CHECK_HR(decoder->GetFrame(0, &frame));
+    CHECK(ReadBytes(result.outputPath)[24] == 16);
     CHECK_HR(factory->CreateFormatConverter(&converter));
     CHECK_HR(converter->Initialize(frame.Get(), GUID_WICPixelFormat64bppRGBA, WICBitmapDitherTypeNone, nullptr, 0,
                                    WICBitmapPaletteTypeCustom));
@@ -1038,13 +1063,13 @@ TEST(ShellHidesOwnFormatWithoutCompression) {
 TEST(ShellOffersCompressionForOwnFormat) {
     if (g_worker.empty()) return;
     TempDir dir;
-    for (const wchar_t* name : {L"a.png", L"b.PNG", L"c.jpeg", L"d.bmp"}) {
+    for (const wchar_t* name : {L"a.png", L"b.PNG", L"c.jpeg", L"d.bmp", L"e.apng"}) {
         const Format format = name[2] == L'j' ? Format::Jpeg : name[2] == L'b' ? Format::Bmp : Format::Png;
         SaveImage(Quadrants(8, 8).Get(), format, dir / name);
     }
     const CompressionSetting on(true);
     const std::vector<ComPtr<IExplorerCommand>> commands = SubCommands(LoadRootCommand().Get());
-    const ComPtr<IShellItemArray> pngs = ItemArray({dir / L"a.png", dir / L"b.PNG"});
+    const ComPtr<IShellItemArray> pngs = ItemArray({dir / L"a.png", dir / L"b.PNG", dir / L"e.apng"});
     const ComPtr<IShellItemArray> mixed = ItemArray({dir / L"a.png", dir / L"c.jpeg"});
     const ComPtr<IShellItemArray> jpeg = ItemArray({dir / L"c.jpeg"});
     const ComPtr<IShellItemArray> bmp = ItemArray({dir / L"d.bmp"});

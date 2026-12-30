@@ -12,7 +12,7 @@ require (
 	github.com/mdouchement/hdr v0.2.5
 	github.com/mholt/archives v0.1.5
 	github.com/mrjoshuak/go-openexr v1.4.38
-	github.com/nsgo-dev/nsgo v0.7.0
+	github.com/nsgo-dev/nsgo v0.8.0
 	github.com/oov/psd v0.0.0-20260818185439-a5d50ec0acac
 	github.com/pierrec/lz4/v4 v4.1.22
 	github.com/rwcarlsen/goexif v0.0.0-20190401172101-9e8deecbddbd

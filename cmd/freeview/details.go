@@ -49,9 +49,8 @@ func (v *viewer) wantDetails() {
 
 func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 	cx.SetSubtreeAppearance(core.AppearanceDark)
-	colors := ui.ColorsOf(cx)
 	heading := func(id, title string) core.Text {
-		label := ui.Text(title, textTitle, ui.Semibold, colors.Text)
+		label := labelText(title, textTitle, ui.Semibold, core.ColorText)
 		label.TestID, label.Role, label.Style.LineHeight = id, core.RoleHeader, 24
 		return label
 	}
@@ -62,16 +61,16 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 		}
 		return v.loadingName.Get()
 	}
-	facts := ui.Textf(func() string {
+	facts := dynamicText(func() string {
 		v.view3d.threeMetaRev.Get()
 		pic := v.img.Get().pic
 		if sc := pic.Scene3D; sc != nil {
 			return v.positionText() + "   " + locales.Panel3DStats(cx, strconv.Itoa(sc.Stats.MeshCount), strconv.Itoa(sc.Stats.VertexCount), strconv.Itoa(sc.Stats.TriangleCount))
 		}
 		return v.positionText() + "   " + strconv.Itoa(pic.Width) + " × " + strconv.Itoa(pic.Height) + "   " + v.zoomText()
-	}, textBody, ui.Regular, colors.Text)
+	}, textBody, ui.Regular, core.ColorText)
 	facts.TestID = "info-facts"
-	format := ui.Textf(func() string {
+	format := dynamicText(func() string {
 		v.view3d.threeMetaRev.Get()
 		shown := v.img.Get()
 		label := strings.ToUpper(shown.pic.Format) + "  ·  " + formatBytes(shown.item.Size)
@@ -81,7 +80,7 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 			label += "  ·  " + locales.DesignPreviewLabel(cx)
 		}
 		return label
-	}, textSmall, ui.Regular, colors.Muted)
+	}, textSmall, ui.Regular, core.ColorTextMuted)
 	fileFacts := core.Show{
 		When: func() bool { return v.loadingName.Get() == "" && v.img.Get().err == nil },
 		Then: func(*core.Scope) core.Node { return core.Group{facts, format} },
@@ -150,7 +149,7 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 	}, Children: []core.Node{
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			compact := v.compactPanels()
-			state := ui.Textf(func() string { return v.imageLoadState(cx) }, textBody, ui.Semibold, colors.Text)
+			state := dynamicText(func() string { return v.imageLoadState(cx) }, textBody, ui.Semibold, core.ColorText)
 			state.Style.FlexShrink = core.NoShrink
 			row := core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignCenter, Gap: 8}
 			title := heading("info-current", locales.InfoCurrentImage(cx))
@@ -161,15 +160,15 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 			imageRows = append(imageRows, core.Show{
 				When: func() bool { return v.loadingName.Get() != "" && v.img.Get().item.Name != "" },
 				Then: func(cx *core.Scope) core.Node {
-					return ui.Textf(func() string { return locales.InfoLoadingFile(cx, v.loadingName.Get()) }, textSmall, ui.Regular, colors.Muted)
+					return dynamicText(func() string { return locales.InfoLoadingFile(cx, v.loadingName.Get()) }, textSmall, ui.Regular, core.ColorTextMuted)
 				},
 			})
 			sections := core.Group{core.View{Style: core.Style{Gap: 4}, Children: imageRows}}
-			count := ui.Tabular(ui.Textf(func() string { return locales.CacheCount(cx, strconv.Itoa(v.cacheCount.Get())) }, textBody, ui.Semibold, colors.Text))
+			count := tabular(dynamicText(func() string { return locales.CacheCount(cx, strconv.Itoa(v.cacheCount.Get())) }, textBody, ui.Semibold, core.ColorText))
 			cacheTitle := heading("info-live-cache", locales.InfoLiveCache(cx))
 			cacheHeader := core.View{TestID: "info-diagnostics", Style: row, Children: []core.Node{cacheTitle,
 				core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
-					ui.Text(locales.CacheCountLabel(cx), textSmall, ui.Regular, colors.Muted), count,
+					labelText(locales.CacheCountLabel(cx), textSmall, ui.Regular, core.ColorTextMuted), count,
 				}},
 			}}
 			if !compact {
@@ -200,7 +199,7 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 					value := field.Value
 					if field.Key == meta.GPS {
 						if link, err := meta.GPSMapURL(value); err == nil {
-							coords := ui.Text(detailLabel(cx, field.Key)+"  "+value, textBody, ui.Regular, colors.Text)
+							coords := labelText(detailLabel(cx, field.Key)+"  "+value, textBody, ui.Regular, core.ColorText)
 							coords.Style.FlexShrink = core.Shrink(1)
 							coords.Style.MinWidth = core.Pt(0)
 							rows = append(rows, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
@@ -210,10 +209,10 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 							continue
 						}
 					}
-					rows = append(rows, ui.Text(detailLabel(cx, field.Key)+"  "+value, textBody, ui.Regular, colors.Text))
+					rows = append(rows, labelText(detailLabel(cx, field.Key)+"  "+value, textBody, ui.Regular, core.ColorText))
 				}
 				if detail.live {
-					rows = append(rows, ui.Text(locales.InfoLive(cx), textBody, ui.Regular, colors.Text))
+					rows = append(rows, labelText(locales.InfoLive(cx), textBody, ui.Regular, core.ColorText))
 				}
 				sections = append(sections, core.View{Style: core.Style{Gap: 4}, Children: rows})
 			}
@@ -225,18 +224,18 @@ func (v *viewer) infoPanel(cx *core.Scope) core.Node {
 					heading("info-prompt", locales.InfoPrompt(cx)),
 					ui.Button{TestID: "copy-prompt", Text: locales.CopyPrompt(cx), Variant: ui.ButtonGhost, Style: buttonStyle(),
 						OnPress: func() { cx.SetClipboard(detail.info.Prompt); v.flash(locales.PromptCopied(cx)) }},
-					ui.Text(prompt, textBody, ui.Regular, colors.Text)}})
+					labelText(prompt, textBody, ui.Regular, core.ColorText)}})
 			}
 			return sections
 		}),
 		core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
 			hairline(cx),
 			core.Text{Content: locales.InfoWindowTotals(cx), Role: core.RoleHeader,
-				Style: core.Style{FontSize: textSmall, FontWeight: ui.Semibold, Margin: core.Edges{Top: 4}}, StyleFunc: ui.Colored(colors.Muted)},
-			ui.Tabular(ui.Textf(func() string {
+				Style: core.Style{FontSize: textSmall, FontWeight: ui.Semibold, Margin: core.Edges{Top: 4}, Color: core.ColorTextMuted}},
+			tabular(dynamicText(func() string {
 				s := v.cacheStats.Get()
 				return locales.CacheTotals(cx, strconv.Itoa(s.hits), strconv.Itoa(s.reads), strconv.Itoa(s.evictions))
-			}, textSmall, ui.Regular, colors.Muted)),
+			}, textSmall, ui.Regular, core.ColorTextMuted)),
 		}},
 	}}}}}}
 }
@@ -284,10 +283,9 @@ func (v *viewer) neighborCacheState(cx *core.Scope, path string) string {
 }
 
 func (v *viewer) cacheActivity(cx *core.Scope) core.Node {
-	colors := ui.ColorsOf(cx)
 	return core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
 		core.Show{When: func() bool { return v.count.Get() > 1 }, Then: func(cx *core.Scope) core.Node {
-			return ui.Textf(func() string {
+			return dynamicText(func() string {
 				v.cacheRevision.Get()
 				v.count.Get()
 				i := v.index.Get()
@@ -307,9 +305,9 @@ func (v *viewer) cacheActivity(cx *core.Scope) core.Node {
 					sides = append(sides, locales.CacheNext(cx, v.neighborCacheState(cx, v.cat.Items[next].Path)))
 				}
 				return strings.Join(sides, "   ·   ")
-			}, textBody, ui.Regular, colors.Text)
+			}, textBody, ui.Regular, core.ColorText)
 		}},
-		ui.Tabular(ui.Textf(func() string {
+		tabular(dynamicText(func() string {
 			v.cacheRevision.Get()
 			var bytes int64
 			for _, pic := range v.cache {
@@ -320,7 +318,7 @@ func (v *viewer) cacheActivity(cx *core.Scope) core.Node {
 				usage += "   ·   " + locales.CacheActive(cx, strconv.Itoa(active))
 			}
 			return usage
-		}, textSmall, ui.Regular, colors.Muted)),
+		}, textSmall, ui.Regular, core.ColorTextMuted)),
 	}}
 }
 

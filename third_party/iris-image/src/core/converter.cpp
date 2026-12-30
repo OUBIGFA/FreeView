@@ -10,6 +10,7 @@
 
 #include "image.h"
 #include "output_file.h"
+#include "png_compress.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -58,7 +59,10 @@ FileResult ConvertWithFactory(IWICImagingFactory* factory, const std::wstring& s
     {
         ComPtr<IStream> stream;
         hr = output.Create(sourcePath, stream);
-        if (SUCCEEDED(hr)) hr = EncodeImage(factory, image, target, compress, stream.Get());
+        if (SUCCEEDED(hr)) {
+            hr = sameFormat && target == Format::Png ? CompressPngFile(sourcePath, stream.Get())
+                                                     : EncodeImage(factory, image, target, compress, stream.Get());
+        }
         if (SUCCEEDED(hr)) hr = stream->Commit(STGC_DEFAULT);
         if (SUCCEEDED(hr) && sameFormat) {
             bool smaller = false;

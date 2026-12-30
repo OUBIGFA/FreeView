@@ -134,7 +134,7 @@ def verify_stage(stage_dir, name, additions):
         if required not in notices:
             sys.exit(f"generated notices have no {required}")
     embedded = (stage_dir / EMBEDDED_NAME).read_text(encoding="utf-8")
-    for required in ("Three.js", "three-gpu-pathtracer", "oidn-webgpu", "occt-import-js", "web-ifc", "openvdb", "dicom-parser", "Apache License", "The MIT License", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
+    for required in ("FinPNG", "Three.js", "three-gpu-pathtracer", "oidn-webgpu", "occt-import-js", "web-ifc", "openvdb", "dicom-parser", "Apache License", "The MIT License", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
         if required not in embedded:
             sys.exit(f"embedded notices have no {required}")
     for required in (

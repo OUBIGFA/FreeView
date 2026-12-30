@@ -60,6 +60,26 @@ func lightboxTheme() *core.Theme {
 	return t
 }
 
+// Semantic colors follow the window theme, including when it changes at runtime.
+func labelText(content string, size core.Points, weight core.FontWeight, color core.Color) core.Text {
+	return core.Text{Content: content, Style: core.Style{FontSize: size, FontWeight: weight, Color: color}}
+}
+
+func dynamicText(content func() string, size core.Points, weight core.FontWeight, color core.Color) core.Text {
+	t := labelText("", size, weight, color)
+	t.ContentFunc = content
+	return t
+}
+
+func tabular(t core.Text) core.Text {
+	t.Style.FontVariant = core.FontTabularNums
+	return t
+}
+
+func panelIcon(svg func() *core.SVG, size core.Points, color core.Color) core.Icon {
+	return core.Icon{SVGFunc: svg, Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), Color: color}}
+}
+
 func fieldStyle(width core.Points) core.Style {
 	return core.Style{Width: core.Pt(width), Height: core.Pt(controlHeight), FontSize: textBody, LineHeight: 20, CornerRadius: radiusControl}
 }

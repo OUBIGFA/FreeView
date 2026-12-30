@@ -1,8 +1,7 @@
 // Encoding: WIC for PNG, JPEG, BMP, GIF and TIFF; libwebp for WebP (WIC has no
 // WebP encoder); ICO is written here as a multi-size icon with PNG entries.
-// FreeView's optional compression switches JPEG to jpegli and PNG to
-// libimagequant + oxipng (Rust, png_compress.h), raises libwebp's effort and
-// tries lossless WebP for graphics, and optimizes the ICO entries with oxipng.
+// Optional compression uses jpegli, FinPNG for PNG and ICO entries, and
+// libwebp at higher effort with lossless encoding for graphics.
 
 #include <shlwapi.h>
 #include <webp/encode.h>
@@ -413,9 +412,7 @@ HRESULT WriteAll(IStream* output, const void* data, size_t size) {
 // Screenshots, diagrams and line art use few distinct colors; photos, and
 // screenshots that show photos, use many. On the tuning samples graphics had
 // at most 0.003 distinct colors per pixel and photos at least 0.049.
-// Graphics get much smaller as a palette PNG or as lossless WebP with no
-// visible change, while a palette visibly dithers photos and lossless coding
-// makes them several times larger.
+// Only try lossless WebP on graphics, where it can beat lossy WebP.
 bool HasFewColors(const BYTE* pixels, size_t count, UINT bytesPerPixel) {
     const size_t limit = std::max<size_t>(256, count / 64);
     std::unordered_set<UINT32> colors;
@@ -537,93 +534,6 @@ HRESULT StreamBytes(IStream* stream, std::vector<BYTE>& bytes) {
     return hr;
 }
 
-// Owns a buffer returned by the Rust PNG library.
-struct RustPng {
-    std::uint8_t* data = nullptr;
-    size_t size = 0;
-    RustPng() = default;
-    RustPng(const RustPng&) = delete;
-    RustPng& operator=(const RustPng&) = delete;
-    ~RustPng() { freeview_png_free(data, size); }
-};
-
-HRESULT PngResult(int code) {
-    if (code == kPngOk) return S_OK;
-    return code == kPngInvalid ? E_INVALIDARG : E_FAIL;
-}
-
-HRESULT WritePngWithWic(IWICImagingFactory* factory, IWICBitmapSource* source, const Image& image,
-                        const FrameSettings& settings, std::vector<BYTE>& png) {
-    ComPtr<IStream> stream;
-    stream.Attach(SHCreateMemStream(nullptr, 0));
-    if (!stream) return E_OUTOFMEMORY;
-    HRESULT hr = WriteFrame(factory, source, image, settings, stream.Get());
-    if (SUCCEEDED(hr)) hr = StreamBytes(stream.Get(), png);
-    return hr;
-}
-
-// Re-encodes a PNG losslessly with oxipng.
-HRESULT OptimizePng(std::vector<BYTE>& png, bool keepRgba) {
-    RustPng optimized;
-    const HRESULT hr = PngResult(
-        freeview_png_optimize(png.data(), png.size(), keepRgba ? 1 : 0, &optimized.data, &optimized.size));
-    if (SUCCEEDED(hr)) png.assign(optimized.data, optimized.data + optimized.size);
-    return hr;
-}
-
-// More than 8 bits per channel (16-bit, float) cannot go through the 8-bit palette.
-bool HasHighBitDepth(IWICImagingFactory* factory, REFWICPixelFormatGUID format) {
-    ComPtr<IWICComponentInfo> info;
-    ComPtr<IWICPixelFormatInfo> pixelInfo;
-    UINT bits = 0;
-    UINT channels = 0;
-    if (FAILED(factory->CreateComponentInfo(format, &info)) || FAILED(info.As(&pixelInfo)) ||
-        FAILED(pixelInfo->GetBitsPerPixel(&bits)) || FAILED(pixelInfo->GetChannelCount(&channels))) {
-        return false;
-    }
-    // 32-bit BGR has 3 channels and padding, so only gray formats count at 9-32 bits.
-    return bits > 32 || (channels == 1 && bits > 8);
-}
-
-UINT PixelsPerMeter(double dpi) { return static_cast<UINT>(std::lround(dpi / 0.0254)); }
-
-HRESULT EncodePng(IWICImagingFactory* factory, const Image& image, IStream* output) {
-    WICPixelFormatGUID native{};
-    HRESULT hr = image.pixels->GetPixelFormat(&native);
-    if (FAILED(hr)) return hr;
-    if (HasHighBitDepth(factory, native)) {
-        // High bit depth is kept: WIC writes the PNG and oxipng only
-        // recompresses it losslessly.
-        FrameSettings settings{GUID_ContainerFormatPng, PreferredPixelFormat(factory, image, true)};
-        settings.embedProfile = true;
-        std::vector<BYTE> png;
-        hr = WritePngWithWic(factory, image.pixels.Get(), image, settings, png);
-        if (SUCCEEDED(hr)) hr = OptimizePng(png, false);
-        if (SUCCEEDED(hr)) hr = WriteAll(output, png.data(), png.size());
-        return hr;
-    }
-
-    UINT width = 0;
-    UINT height = 0;
-    ComPtr<IWICBitmapSource> rgba;
-    hr = image.pixels->GetSize(&width, &height);
-    if (SUCCEEDED(hr)) hr = ConvertPixels(factory, image.pixels.Get(), GUID_WICPixelFormat32bppRGBA, rgba);
-    if (FAILED(hr)) return hr;
-    std::vector<BYTE> pixels(static_cast<size_t>(width) * height * 4);
-    hr = rgba->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data());
-    if (FAILED(hr)) return hr;
-    rgba.Reset();
-    // Only graphics may become a palette; photos stay full color and are
-    // compressed losslessly, since 256 colors visibly dither them.
-    const bool palette = HasFewColors(pixels.data(), static_cast<size_t>(width) * height, 4);
-    RustPng png;
-    hr = PngResult(freeview_png_compress(pixels.data(), width, height, palette ? 1 : 0, image.rgbProfile.data(),
-                                         image.rgbProfile.size(), PixelsPerMeter(image.dpiX),
-                                         PixelsPerMeter(image.dpiY), &png.data, &png.size));
-    if (SUCCEEDED(hr)) hr = WriteAll(output, png.data, png.size);
-    return hr;
-}
-
 // Renders one square icon entry: the image scaled to fit, centered on transparency.
 HRESULT RenderIconEntry(IWICImagingFactory* factory, IWICBitmap* source, UINT size, bool compress,
                         std::vector<BYTE>& png) {
@@ -656,11 +566,16 @@ HRESULT RenderIconEntry(IWICImagingFactory* factory, IWICBitmap* source, UINT si
     if (SUCCEEDED(hr)) {
         Image entryImage;
         entryImage.dpiX = entryImage.dpiY = 96.0;
-        hr = WritePngWithWic(factory, entry.Get(), entryImage,
-                             FrameSettings{GUID_ContainerFormatPng, GUID_WICPixelFormat32bppBGRA}, png);
+        ComPtr<IStream> stream;
+        stream.Attach(SHCreateMemStream(nullptr, 0));
+        if (!stream) return E_OUTOFMEMORY;
+        const auto write = [&](IStream* output) {
+            return WriteFrame(factory, entry.Get(), entryImage,
+                              FrameSettings{GUID_ContainerFormatPng, GUID_WICPixelFormat32bppBGRA}, output);
+        };
+        hr = compress ? CompressPng(stream.Get(), true, write) : write(stream.Get());
+        if (SUCCEEDED(hr)) hr = StreamBytes(stream.Get(), png);
     }
-    // Icon entries stay lossless 32-bit RGBA; only their PNG encoding is optimized.
-    if (SUCCEEDED(hr) && compress) hr = OptimizePng(png, true);
     return hr;
 }
 
@@ -726,10 +641,12 @@ HRESULT EncodeIco(IWICImagingFactory* factory, const Image& image, bool compress
 HRESULT EncodeImage(IWICImagingFactory* factory, const Image& image, Format format, bool compress, IStream* output) {
     switch (format) {
         case Format::Png: {
-            if (compress) return EncodePng(factory, image, output);
             FrameSettings settings{GUID_ContainerFormatPng, PreferredPixelFormat(factory, image, true)};
             settings.embedProfile = true;
-            return WriteFrame(factory, image.pixels.Get(), image, settings, output);
+            const auto write = [&](IStream* stream) {
+                return WriteFrame(factory, image.pixels.Get(), image, settings, stream);
+            };
+            return compress ? CompressPng(output, false, write) : write(output);
         }
         case Format::Tiff: {
             FrameSettings settings{GUID_ContainerFormatTiff, PreferredPixelFormat(factory, image, true)};

@@ -31,7 +31,7 @@ bool IsInFormat(const Image& image, Format format);
 
 // Encodes the image into the stream. Without `compress` every format keeps the
 // encoder settings Iris shipped with; with it JPG, PNG, WebP and ICO use the
-// compressing encoders (jpegli, libimagequant + oxipng, libwebp method 6 and
+// compressing encoders (jpegli, FinPNG, libwebp method 6 and
 // lossless WebP for graphics).
 HRESULT EncodeImage(IWICImagingFactory* factory, const Image& image, Format format, bool compress, IStream* output);
 
