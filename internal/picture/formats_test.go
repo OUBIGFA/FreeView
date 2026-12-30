@@ -211,6 +211,23 @@ func TestHDRIsToneMapped(t *testing.T) {
 	}
 }
 
+func TestHDRXYZUsesLinearRGBForToneMapping(t *testing.T) {
+	// D65 white in the Radiance XYZE variant should stay neutral.
+	m := hdr.NewXYZ(image.Rect(0, 0, 8, 1))
+	for x := range 8 {
+		m.SetXYZ(x, 0, hdrcolor.XYZ{X: 0.95047, Y: 1, Z: 1.08883})
+	}
+	var buf bytes.Buffer
+	if err := rgbe.Encode(&buf, m); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Load(buf.Bytes(), "white.hdr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkPixels(t, "xyze", p, 8, 1, "hdr", 7, 0, color.RGBA{108, 108, 108, 255}, 2)
+}
+
 func exrFile(t *testing.T, w, h int, r, g, b, a float32) []byte {
 	t.Helper()
 	m := exr.NewRGBAImage(image.Rect(0, 0, w, h))

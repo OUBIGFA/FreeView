@@ -54,6 +54,7 @@ nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因�
 | github.com/xfmoulet/qoi | v0.2.0 | MIT | QOI |
 | github.com/blezek/tga | v0.0.0-20150626111426-80720cbc1017 | MIT（Copyright © 2012 Serge Zirukin，ftrvxmtrx/tga 的分支） | TGA；格式早已定型，库多年未更新 |
 | github.com/mdouchement/hdr | v0.2.5 | MIT | Radiance HDR |
+| [github.com/lucasb-eyer/go-colorful](https://github.com/lucasb-eyer/go-colorful/releases/tag/v1.5.0) | v1.5.0 | MIT | 将 Radiance XYZE 的颜色转换为线性 RGB |
 | github.com/mrjoshuak/go-openexr | v1.4.40 | Apache-2.0，带 NOTICE | OpenEXR |
 | github.com/mrjoshuak/go-jpeg2000 | v1.5.12 | Apache-2.0 | go-openexr 依赖 |
 | golang.org/x/image | v0.49.0 | BSD-3-Clause | BMP/TIFF 解码；nsgo 也使用 |
