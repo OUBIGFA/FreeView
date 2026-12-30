@@ -400,13 +400,12 @@ designEnableHint: Preview AI, EPS, SVG and the first page of PDF; use embedded p
 designDisabled: Enable design file previews in Settings → Files to open this file
 designPreviewLabel: Preview, dimensions refer to this preview
 designShell: Thumbnail and preview component
-designShellHint: Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView
-designNotInstalled: ai-psd-thumbnails is not installed
-designChecking: Checking installed components…
-designInstalled: "Installed {version} · Selected formats: {formats}"
-designWorking: Applying changes or waiting for the installer…
-designInstallOrChange: Install or choose formats…
-designRemove: Uninstall…
+designShellHint: Select formats, then turn on the built-in extension, no separate installation required; PDF gets thumbnails only; clearing a format or turning off the extension restores prior settings and keeps later changes by other apps
+designShellOff: Built-in ai-psd-thumbnails · Off
+designShellOn: Built-in ai-psd-thumbnails · On
+designShellChanged: Settings changed, check Current providers below
+designChecking: Checking components…
+designWorking: Applying changes…
 designInstallFailed: "Operation failed: {error}"
 designProviders: Current providers
 designProvidersHint: Windows may choose another installed provider; these registrations do not confirm that every file can be rendered

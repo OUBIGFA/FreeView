@@ -1,5 +1,5 @@
-ai-psd-thumbnails v0.4.0
-Source commit: aa6b90003f72866083442ceef07be1b8c7f0302e
+ai-psd-thumbnails v0.4.1
+Source commit: f22036c6c63dd0a30aacc39f69f0566f02771017
 Original Rust dependency notices, a superset from the pinned Cargo.lock
 Crate archives were verified against Cargo.lock checksums
 

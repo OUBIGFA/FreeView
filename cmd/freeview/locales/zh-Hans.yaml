@@ -400,13 +400,12 @@ designEnableHint: 预览 AI、EPS、SVG 和 PDF 首页；PSD 或 PSB 无法解�
 designDisabled: 请在设置 → 文件中开启设计文件预览后打开此文件
 designPreviewLabel: 预览，尺寸为预览图尺寸
 designShell: 缩略图与预览组件
-designShellHint: 可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理
-designNotInstalled: 尚未安装 ai-psd-thumbnails
-designChecking: 正在检查已安装组件…
-designInstalled: "已安装 {version} · 选定格式：{formats}"
-designWorking: 正在应用更改或等待安装器完成…
-designInstallOrChange: 安装或选择格式…
-designRemove: 卸载…
+designShellHint: 先勾选格式，再开启内置扩展，无需另行安装；PDF 仅显示缩略图，取消勾选或关闭时恢复原设置，保留其他程序后续的更改
+designShellOff: 内置 ai-psd-thumbnails · 已关闭
+designShellOn: 内置 ai-psd-thumbnails · 已开启
+designShellChanged: 部分设置已更改，请查看下方的当前提供程序
+designChecking: 正在检查组件…
+designWorking: 正在应用更改…
 designInstallFailed: "操作失败：{error}"
 designProviders: 当前提供程序
 designProvidersHint: Windows 可能使用其他已安装程序；这里显示当前关联，不代表每个文件都能正常显示

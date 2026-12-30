@@ -6,6 +6,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -23,8 +24,7 @@ import (
 // exercised separately against the real pinned DLLs and worker executable.
 var renderDesign = designpreview.Decode
 var componentState = designpreview.State
-var installShell = designpreview.InstallShell
-var uninstallShell = designpreview.UninstallShell
+var setDesignShell = designpreview.SetShell
 var installGhostscript = func() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
@@ -40,7 +40,7 @@ var installGhostscript = func() error {
 	}
 	return designpreview.InstallGhostscript(path)
 }
-var componentWorking atomic.Bool // Windows Installer is shared by all FreeView windows
+var componentWorking atomic.Bool // Shared system settings across FreeView windows
 
 type designComponents struct {
 	status designpreview.Status
@@ -49,10 +49,15 @@ type designComponents struct {
 }
 
 func (v *viewer) refreshDesignComponents() {
-	query := componentState
+	v.designSeq++
+	seq, query := v.designSeq, componentState
 	go func() {
 		state, err := query()
-		v.cx.Post(func() { v.designState.Set(designComponents{state, err, true}) })
+		v.cx.Post(func() {
+			if seq == v.designSeq {
+				v.designState.Set(designComponents{state, err, true})
+			}
+		})
 	}()
 }
 
@@ -94,19 +99,19 @@ func (v *viewer) componentAction(action func() error) {
 	}
 	v.designBusy.Set(true)
 	v.shellSeq++
-	seq := v.shellSeq
-	queryShell := shellStateQuery
+	v.designSeq++
+	query, queryShell := componentState, shellStateQuery
 	go func() {
 		err := action()
-		state, stateErr := componentState()
+		state, stateErr := query()
 		shell, shellErr := queryShell()
 		componentWorking.Store(false)
 		v.cx.Post(func() {
+			v.designSeq++
+			v.shellSeq++
 			v.designBusy.Set(false)
 			v.designState.Set(designComponents{state, stateErr, true})
-			if seq == v.shellSeq {
-				v.shellState.Set(shellSnapshot{shell, shellErr, true})
-			}
+			v.shellState.Set(shellSnapshot{shell, shellErr, true})
 			if err != nil && !errors.Is(err, designpreview.ErrCanceled) {
 				v.showAlert(core.AlertConfig{Title: locales.DesignComponents(v.cx), Message: locales.DesignInstallFailed(v.cx, err.Error()), Cancelable: true,
 					Actions: []core.AlertAction{{Label: locales.UpdateOk(v.cx), Role: core.AlertDefault}}}, func(int) {})
@@ -121,37 +126,14 @@ func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 		return ui.Button{TestID: id, Text: text, Variant: ui.ButtonOutline, TextStyle: core.Style{FontSize: textBody}, Style: buttonStyle(),
 			Disabled: func() bool { return v.designBusy.Get() }, OnPress: func() { v.componentAction(action) }}
 	}
-	// The live state is each row's value line; only the button list
-	// rebuilds, which keeps the page's scroll position and search stable.
-	shellState := func() string {
-		state := v.designState.Get()
-		switch {
-		case v.designBusy.Get():
-			return locales.DesignWorking(cx)
-		case state.err != nil:
-			return locales.DesignInstallFailed(cx, state.err.Error())
-		case !state.loaded:
-			return locales.DesignChecking(cx)
-		case state.status.Installed:
-			return locales.DesignInstalled(cx, state.status.Version, strings.Join(state.status.Formats, ", "))
-		}
-		return locales.DesignNotInstalled(cx)
-	}
-	shellControls := core.Dynamic(func(cx *core.Scope) core.Node {
-		controls := []core.Node{button("design-shell-install", locales.DesignInstallOrChange(cx), installShell)}
-		if v.designState.Get().status.Installed {
-			controls = append(controls, button("design-shell-remove", locales.DesignRemove(cx), uninstallShell))
-		}
-		return core.HStack(core.Style{Gap: 8}, controls...)
-	})
 	gsState := func() string {
 		if v.designState.Get().status.Ghostscript != "" {
 			return locales.DesignGSInstalled(cx)
 		}
 		return locales.DesignGSNotInstalled(cx)
 	}
-	refresh := prefsAction("design-shell-refresh", locales.DesignRefresh(cx), v.designBusy.Get, v.refreshShellState)
-	// In-app previews, the separately managed Explorer component, the
+	refresh := prefsAction("design-shell-refresh", locales.DesignRefresh(cx), v.designBusy.Get, func() { v.refreshDesignComponents(); v.refreshShellState() })
+	// In-app previews, the optional Explorer extension, the
 	// per-format icons and its effective providers are separate decisions.
 	return []ui.SettingsGroup{
 		{ID: "design", Title: locales.DesignComponents(cx), Items: []ui.SettingsItem{
@@ -162,7 +144,7 @@ func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 		{ID: "explorer", Title: locales.DesignExplorer(cx), Items: []ui.SettingsItem{
 			p.conversionItem(cx),
 			p.compressionItem(cx),
-			{ID: "design-shell", Title: locales.DesignShell(cx), Control: withValue(locales.DesignShellHint(cx), shellState, shellControls)},
+			p.designShellItem(cx),
 		}},
 		{ID: "overlays", Title: locales.DesignOverlays(cx), Actions: []core.Node{headingTip{infoTip(cx, "tip-design-overlays", locales.DesignOverlaysHint(cx))}}, Items: []ui.SettingsItem{
 			{ID: "design-overlays", Title: locales.DesignOverlays(cx), Keywords: []string{locales.DesignOverlaysHint(cx), "PSD", "PSB", "SVG"}, Content: p.shellOverlays(cx)},
@@ -171,4 +153,63 @@ func (p preferences) designGroups(cx *core.Scope) []ui.SettingsGroup {
 			{ID: "design-providers", Title: locales.DesignProviders(cx), Keywords: []string{locales.DesignProvidersHint(cx)}, Content: p.shellProviders(cx)},
 		}},
 	}
+}
+
+// Formats can be chosen before enabling so an existing provider need never
+// be displaced. The last unchecked format also turns the extension off.
+func (p preferences) designShellItem(cx *core.Scope) ui.SettingsItem {
+	v := p.v
+	stateText := func() string {
+		s := v.designState.Get()
+		switch {
+		case v.designBusy.Get():
+			return locales.DesignWorking(cx)
+		case s.err != nil:
+			return locales.DesignInstallFailed(cx, s.err.Error())
+		case !s.loaded:
+			return locales.DesignChecking(cx)
+		case s.status.Changed:
+			return locales.DesignShellChanged(cx)
+		case s.status.Enabled:
+			return locales.DesignShellOn(cx)
+		default:
+			return locales.DesignShellOff(cx)
+		}
+	}
+	locked := func() bool {
+		s := v.designState.Get()
+		return v.designBusy.Get() || !s.loaded || s.err != nil
+	}
+	apply := func(on bool, formats []string) {
+		action := setDesignShell
+		v.componentAction(func() error { return action(on, formats) })
+	}
+	toggle := ui.Switch{TestID: "design-shell",
+		Checked:  func() bool { return v.designState.Get().status.Enabled },
+		Disabled: func() bool { return locked() || len(v.designState.Get().status.Formats) == 0 },
+		OnChange: func(on bool) { apply(on, v.designState.Get().status.Formats) }}
+	var boxes []core.Node
+	for _, format := range designpreview.Formats {
+		boxes = append(boxes, ui.Checkbox{
+			TestID: "design-format-" + strings.ToLower(format), Text: format, Disabled: locked,
+			Style:   core.Style{MinWidth: core.Pt(72), MinHeight: core.Pt(32), JustifyContent: core.JustifyStart, FlexShrink: core.NoShrink},
+			Checked: func() bool { return slices.Contains(v.designState.Get().status.Formats, format) },
+			OnChange: func(on bool) {
+				s := v.designState.Get().status
+				var formats []string
+				for _, f := range designpreview.Formats {
+					if (f == format && on) || (f != format && slices.Contains(s.Formats, f)) {
+						formats = append(formats, f)
+					}
+				}
+				apply(s.Enabled && len(formats) > 0, formats)
+			},
+		})
+	}
+	item := ui.SettingsItem{ID: "design-shell", Title: locales.DesignShell(cx), Control: withValue(locales.DesignShellHint(cx), stateText, toggle)}
+	return ui.SettingsItem{ID: item.ID, Title: item.Title, Keywords: append([]string{locales.DesignShellHint(cx), "ai-psd-thumbnails"}, designpreview.Formats...),
+		Content: core.View{Style: core.Style{Padding: core.Edges{Bottom: 12}}, Children: []core.Node{
+			settingRow(cx, "design-shell-row", item),
+			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, ColumnGap: 8, RowGap: 4}, Children: boxes},
+		}}}
 }

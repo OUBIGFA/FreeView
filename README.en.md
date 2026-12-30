@@ -159,7 +159,7 @@ Right-click an image and open **File commands**. For animations, these commands 
 
 Under **Preferences → Files**, you can enable each option separately. Both are off by default.
 
-- **Thumbnail and preview component.** Preview AI, PSD, PSB, EPS, and SVG files in File Explorer. PDF files get thumbnails only. During installation, deselect formats that already have previews. Removing the component cannot restore a previous provider.
+- **Thumbnail and preview component.** Select the formats you need, then turn on the switch. No separate installation is required. AI, PSD, PSB, EPS, and SVG support thumbnails and the preview pane. PDF files get thumbnails only. Clear a format or turn off the switch to restore your previous settings.
 - **Image format conversion.** On Windows 11, you need administrator approval to enable this option. Right-click an image and select **FreeView Convert image**. Save a new JPG, PNG, WebP, BMP, GIF, TIFF, or ICO file beside the original. For PNG, JPG, or WebP compression, also enable **Compress images when converting**.
 
 ### Check for updates
@@ -170,7 +170,7 @@ Go to **Preferences → About** and select **Check now**. FreeView asks before i
 
 ## Notes
 
-- **Installation.** Windows may show “Unknown publisher” because the installer is unsigned. Remove the File Explorer components and Ghostscript separately.
+- **Installation.** Windows may show “Unknown publisher” because the installer is unsigned. Remove the image conversion extension and Ghostscript separately.
 - **Archives.** Extract an image before you rename it, copy it to a folder, move it, or delete it.
 - **Phone and camera photos.** FreeView opens HEIC and JPEG XL directly. AVIF requires the AV1 Video Extension. RAW requires the Raw Image Extension. If prompted, install the extension from the Microsoft Store. FreeView shows only the first frame of all four formats.
 - **Animations and multipage files.** Frame stepping is unavailable for very large animations. Conversion uses only the first frame of an animation or the first page of a multipage TIFF.

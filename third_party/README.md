@@ -47,32 +47,36 @@ nsgo v0.4.0 曾在私有桌面触发 Windows 绘制层崩溃，复现与原因�
 | github.com/tetratelabs/wazero | v1.12.0 | Apache-2.0 | 运行上面两个 WebAssembly 解码器 |
 | github.com/Masterminds/semver/v3 | v3.5.0 | MIT | 比较版本号，检查更新 |
 | github.com/creativeprojects/go-selfupdate | v1.7.2 | MIT（含 Apache-2.0 `update/LICENSE`） | GitHub Release 更新检测与版本筛选 |
-| github.com/scigolib/hdf5 | v0.16.0 | MIT | 纯 Go 读取 Substance 3D Painter HDF5 容器 |
+| github.com/google/go-github/v93 | v93.0.0 | BSD-3-Clause | go-selfupdate v1.7.2 [直接导入 v93](https://github.com/creativeprojects/go-selfupdate/blob/v1.7.2/github_source.go)，v94 为独立模块路径，跟随上游迁移 |
+| github.com/scigolib/hdf5 | v0.16.2 | MIT | 纯 Go 读取 Substance 3D Painter HDF5 容器 |
 | github.com/rwcarlsen/goexif | v0.0.0-20190401172101-9e8deecbddbd | BSD-2-Clause | 读取 EXIF 方向和信息面板的拍摄参数 |
 | github.com/oov/psd | v0.0.0-20260818185439-a5d50ec0acac | MIT | PSD/PSB 合成图 |
 | github.com/xfmoulet/qoi | v0.2.0 | MIT | QOI |
 | github.com/blezek/tga | v0.0.0-20150626111426-80720cbc1017 | MIT（Copyright © 2012 Serge Zirukin，ftrvxmtrx/tga 的分支） | TGA；格式早已定型，库多年未更新 |
 | github.com/mdouchement/hdr | v0.2.5 | MIT | Radiance HDR |
-| github.com/mrjoshuak/go-openexr | v1.4.38 | Apache-2.0，带 NOTICE | OpenEXR |
-| github.com/mrjoshuak/go-jpeg2000 | v1.5.6 | Apache-2.0 | go-openexr 依赖 |
+| github.com/mrjoshuak/go-openexr | v1.4.40 | Apache-2.0，带 NOTICE | OpenEXR |
+| github.com/mrjoshuak/go-jpeg2000 | v1.5.12 | Apache-2.0 | go-openexr 依赖 |
 | golang.org/x/image | v0.49.0 | BSD-3-Clause | BMP/TIFF 解码；nsgo 也使用 |
 | golang.org/x/sys | v0.51.0 | BSD-3-Clause | Windows 后台打开默认浏览器；nsgo 也使用 |
 | go.yaml.in/yaml/v3 | v3.0.6 | MIT 与 Apache-2.0 | 设置文件；nsgo 也使用 |
-| github.com/nwaples/rardecode/v2 | v2.2.0 | BSD-2-Clause | archives：RAR |
-| github.com/bodgit/sevenzip | v1.6.1 | BSD-3-Clause | archives：7z |
+| github.com/nwaples/rardecode/v2 | v2.4.7 | BSD-2-Clause | archives：RAR |
+| github.com/bodgit/sevenzip | v1.6.8 | BSD-3-Clause | archives：7z |
 | github.com/bodgit/plumbing、github.com/bodgit/windows | v1.3.0、v1.0.1 | BSD-3-Clause | sevenzip 依赖 |
 | github.com/STARRY-S/zip | v0.2.3 | BSD-3-Clause | archives：ZIP |
-| github.com/klauspost/compress、github.com/klauspost/pgzip | v1.20.4、v1.2.6 | BSD-3-Clause、MIT | 压缩算法 |
-| github.com/ulikunitz/xz | v0.5.15 | BSD-3-Clause | 压缩算法 |
+| github.com/klauspost/compress、github.com/klauspost/pgzip | v1.21.0、v1.3.1 | BSD-3-Clause、MIT | 压缩算法 |
+| github.com/ulikunitz/xz | v0.5.18 | BSD-3-Clause | 压缩算法 |
 | github.com/mikelolasagasti/xz | v1.0.1 | 0BSD | 压缩算法 |
 | github.com/dsnet/compress | v0.0.2-0.20230904184137-39efe44ab707 | BSD-3-Clause | 压缩算法 |
-| github.com/pierrec/lz4/v4 | v4.1.22 | BSD-3-Clause | 压缩算法 |
+| github.com/pierrec/lz4/v4 | v4.2.0 | BSD-3-Clause | 压缩算法 |
 | github.com/andybalholm/brotli | v1.3.0 | MIT | 压缩算法；nsgo 也使用 |
-| github.com/minio/minlz | v1.0.1 | Apache-2.0 | 压缩算法 |
+| github.com/minio/minlz | v1.3.3 | Apache-2.0 | 压缩算法 |
+| github.com/stangelandcl/ppmd | v0.1.1 | MIT | 7z 的 PPMd 解码 |
+| github.com/klauspost/cpuid/v2 | v2.4.2 | MIT | 压缩库选择处理器指令集 |
+| github.com/zeebo/xxh3 | v1.2.1 | BSD-2-Clause | minlz 依赖 |
 | github.com/sorairolake/lzip-go | v0.3.8 | MIT 或 Apache-2.0 | 压缩算法 |
 | github.com/hashicorp/golang-lru/v2 | v2.0.7 | MPL-2.0 | archives 依赖 |
-| github.com/spf13/afero | v1.15.0 | Apache-2.0 | archives 依赖 |
-| go4.org | v0.0.0-20230225012048-214862532bf5 | Apache-2.0 | sevenzip 依赖 |
+| github.com/spf13/afero | v1.16.1 | Apache-2.0 | archives 依赖 |
+| go4.org | v0.0.0-20261028031214-ed6929a230fe | Apache-2.0 | sevenzip 依赖 |
 | github.com/makiuchi-d/gozxing | v0.1.1 | MIT | nsgo 依赖（读取条码） |
 | golang.org/x/xerrors | v0.0.0-20240903120638-7835f813f4da | BSD-3-Clause | gozxing 依赖 |
 | golang.org/x/net、golang.org/x/text | v0.64.0、v0.45.0 | BSD-3-Clause | nsgo 依赖 |
@@ -112,12 +116,12 @@ JPEG、PNG、BMP、TIFF、静态 GIF、ICO、DDS、JPEG XR、HEIF/HEIC、AVIF、
 
 ### ai-psd-thumbnails
 
-- 固定 [v0.4.0](https://github.com/teexiii/ai-psd-thumbnails/releases/tag/v0.4.0)，提交 `aa6b90003f72866083442ceef07be1b8c7f0302e`，MIT，Copyright (c) 2026 Tam L (teexiii)
+- 固定 [v0.4.1](https://github.com/teexiii/ai-psd-thumbnails/releases/tag/v0.4.1)，提交 `f22036c6c63dd0a30aacc39f69f0566f02771017`，MIT，Copyright (c) 2026 Tam L (teexiii)
 - 按[组件清单](../internal/designpreview/components.json)校验原版 MSI，再只读提取原版 `thumb_viewer.dll` 和 PDFium 148.0.7763.0；下载、提取、缓存和二进制均不入库。`tools/prepare_design_preview.py` 可复现提取，不执行系统安装
-- DLL 不修改；FreeView 子进程直接调用其 COM 接口。`internal/designpreview/legacy_ai.go` 从同一提交的 `crates/core/src/ai.rs::extract_ai_thumbnail` 移植，用于补齐发布版 COM 未分派到的旧 AI 内嵌预览路径；改为 Go JPEG 解码并限制像素预算
-- 安装向导中文翻译由 FreeView 提供，原文来自同一版本 MSI 的界面表（含 `installer/format-selection.wxs` 的格式说明）。`tools/design_installer_locale.py` 从原版 MSI 和 `tools/design_installer_zh_CN.json` 生成并校验 `zh-CN.mst`；运行时只对安装源副本应用文字和字体变换，保留原版文件、注册、操作顺序和产品标识，并为副本分配独立的 PackageCode
+- DLL 不修改；FreeView 子进程直接调用其 COM 接口。`internal/designpreview/legacy_ai.go` 从 [v0.4.0 的 `extract_ai_thumbnail`](https://github.com/teexiii/ai-psd-thumbnails/blob/v0.4.0/crates/core/src/ai.rs) 移植，用于补齐发布版 COM 未分派到的旧 AI 内嵌预览路径；改为 Go JPEG 解码并限制像素预算
+- [FreeView 扩展入口](../tools/design_shell.c) 使用独立类标识，转发到原版 DLL 的缩略图与预览接口。当前用户登记范围参照上游 [registry-shellex.wxs](https://github.com/teexiii/ai-psd-thumbnails/blob/v0.4.1/installer/registry-shellex.wxs)，PDF 只登记缩略图。保留原版独立安装
 - [上游与 PDFium 许可](licenses/ai-psd-thumbnails-pdfium.txt)、[Rust 依赖许可](licenses/ai-psd-thumbnails-rust.txt)由 `tools/design_preview_notices.py` 从固定来源汇总，保留原始署名。Rust 包按上游 Cargo.lock 校验，清单包含跨平台及开发依赖的超集；缺少许可正文的包从其固定源码提交补取，simd_helpers 使用作者明确追溯到 0.1.0 的 MIT 声明
-- 这些许可随 `EMBEDDED_COMPONENT_NOTICES.txt` 分发；安装器携带原版 MSI、DLL，默认不注册资源管理器扩展。MSI 与 Ghostscript 均由用户独立安装和卸载
+- 这些许可随 `EMBEDDED_COMPONENT_NOTICES.txt` 分发；安装器只携带原版 DLL 和 FreeView 扩展入口。应用内预览与资源管理器扩展均默认关闭，开启时无需另行安装
 - Ghostscript 10.08.0（AGPL-3.0）只提供官方下载与安装入口，不随 FreeView 分发；下载后按清单中的官方 Release SHA-256 验证。测试仅从官方安装器提取可执行文件到临时目录，没有在开发机安装
 
 - 安装器会在程序目录写入 `LICENSE.txt`、`THIRD_PARTY_NOTICES.txt` 和 `EMBEDDED_COMPONENT_NOTICES.txt`

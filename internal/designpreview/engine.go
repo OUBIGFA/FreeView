@@ -1,4 +1,4 @@
-// Package designpreview reuses the pinned ai-psd-thumbnails engine and installers.
+// Package designpreview reuses the pinned ai-psd-thumbnails engine and shell handlers.
 // Decoding is isolated in a child process; loading this package has no shell or
 // network side effects. The caller owns the opt-in and cancellation policy.
 package designpreview
@@ -34,11 +34,9 @@ type Artifact struct {
 	Size              int64
 }
 type Manifest struct {
-	Version, UpgradeCode string
-	MSI                  Artifact
-	ChineseTransform     Artifact
-	Files                []Artifact
-	Ghostscript          Artifact
+	Version     string
+	Files       []Artifact
+	Ghostscript Artifact
 }
 
 var Components = func() Manifest {
@@ -149,10 +147,8 @@ func Worker(args []string, input io.Reader, output io.Writer) error {
 	if err := containWorker(); err != nil {
 		return err
 	}
-	for _, file := range Components.Files {
-		if err = Verify(filepath.Join(Directory(), file.Name), file); err != nil {
-			return fmt.Errorf("%w: %v", ErrMissing, err)
-		}
+	if err := verifyEngine(Directory()); err != nil {
+		return err
 	}
 	data, err := io.ReadAll(io.LimitReader(input, (2<<30)+1))
 	if err != nil {
@@ -166,4 +162,13 @@ func Worker(args []string, input io.Reader, output io.Writer) error {
 		return err
 	}
 	return png.Encode(output, img)
+}
+
+func verifyEngine(dir string) error {
+	for _, file := range Components.Files {
+		if err := Verify(filepath.Join(dir, file.Name), file); err != nil {
+			return fmt.Errorf("%w: %v", ErrMissing, err)
+		}
+	}
+	return nil
 }

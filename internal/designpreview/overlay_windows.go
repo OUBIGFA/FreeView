@@ -17,32 +17,36 @@ import (
 // Keep the original value in HKCU across runs. No application preference can
 // describe the current Windows state, and restoring must not erase later edits.
 type overlayStore struct{ root registry.Key }
-type overlayValue struct {
+type registryValue struct {
 	Exists bool
 	Kind   uint32
 	Text   string
 }
-type overlayRecord struct{ Original, Written overlayValue }
+type overlayRecord struct{ Original, Written registryValue }
 
 const overlayBackupKey = `Software\FreeView\ThumbnailOverlays`
 
-func (s overlayStore) current(ext string) (overlayValue, error) {
+func (s overlayStore) current(ext string) (registryValue, error) {
 	k, err := registry.OpenKey(s.root, `Software\Classes\`+ext, registry.QUERY_VALUE)
 	if errors.Is(err, registry.ErrNotExist) {
-		return overlayValue{}, nil
+		return registryValue{}, nil
 	}
 	if err != nil {
-		return overlayValue{}, err
+		return registryValue{}, err
 	}
 	defer k.Close()
-	v, kind, err := k.GetStringValue("TypeOverlay")
+	return readRegistryValue(k, "TypeOverlay")
+}
+
+func readRegistryValue(k registry.Key, name string) (registryValue, error) {
+	v, kind, err := k.GetStringValue(name)
 	if errors.Is(err, registry.ErrNotExist) {
-		return overlayValue{}, nil
+		return registryValue{}, nil
 	}
 	if err != nil {
-		return overlayValue{}, err
+		return registryValue{}, err
 	}
-	return overlayValue{true, kind, v}, nil
+	return registryValue{true, kind, v}, nil
 }
 
 func (s overlayStore) record(ext string) (*overlayRecord, error) {
@@ -65,7 +69,7 @@ func (s overlayStore) record(ext string) (*overlayRecord, error) {
 	if err := json.Unmarshal([]byte(v), &r); err != nil {
 		return nil, err
 	}
-	for _, value := range []overlayValue{r.Original, r.Written} {
+	for _, value := range []registryValue{r.Original, r.Written} {
 		if value.Exists && value.Kind != registry.SZ && value.Kind != registry.EXPAND_SZ {
 			return nil, errors.New("invalid saved overlay type")
 		}
@@ -93,23 +97,30 @@ func (s overlayStore) save(ext string, record *overlayRecord) error {
 	return k.SetStringValue(ext, string(data))
 }
 
-func (s overlayStore) write(ext string, value overlayValue) error {
+func (s overlayStore) write(ext string, value registryValue) error {
 	k, _, err := registry.CreateKey(s.root, `Software\Classes\`+ext, registry.SET_VALUE)
 	if err != nil {
 		return err
 	}
 	defer k.Close()
+	return writeRegistryValue(k, "TypeOverlay", value)
+}
+
+func writeRegistryValue(k registry.Key, name string, value registryValue) error {
 	if !value.Exists {
-		err := k.DeleteValue("TypeOverlay")
+		err := k.DeleteValue(name)
 		if errors.Is(err, registry.ErrNotExist) {
 			return nil
 		}
 		return err
 	}
 	if value.Kind == registry.EXPAND_SZ {
-		return k.SetExpandStringValue("TypeOverlay", value.Text)
+		return k.SetExpandStringValue(name, value.Text)
 	}
-	return k.SetStringValue("TypeOverlay", value.Text)
+	if value.Kind != registry.SZ {
+		return registry.ErrUnexpectedType
+	}
+	return k.SetStringValue(name, value.Text)
 }
 
 func (s overlayStore) set(ext, text string) error {
@@ -131,7 +142,7 @@ func (s overlayStore) set(ext, text string) error {
 		}
 		r = *prior
 	}
-	r.Written = overlayValue{true, registry.SZ, text}
+	r.Written = registryValue{true, registry.SZ, text}
 	// Save before changing Windows so interruption cannot lose the original.
 	if err := s.save(ext, &r); err != nil {
 		return err

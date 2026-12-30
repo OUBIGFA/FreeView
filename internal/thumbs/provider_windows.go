@@ -17,6 +17,11 @@ import (
 // registering it. The caller runs this in a disposable worker process: PDFium
 // owns process-global state and must not be unloaded while that state is live.
 func Provider(path string, data []byte, size int) (*image.RGBA, error) {
+	clsid := guid{0x90e3822e, 0x5f70, 0x40bf, [8]byte{0x88, 0x4e, 0x77, 0x54, 0x47, 0x97, 0xad, 0x41}}
+	return providerWithClass(path, data, size, clsid)
+}
+
+func providerWithClass(path string, data []byte, size int, clsid guid) (*image.RGBA, error) {
 	if !filepath.IsAbs(path) || len(data) == 0 || int64(len(data)) > 2<<30 || size < 1 || size > maxSize {
 		return nil, errors.New("invalid design preview input")
 	}
@@ -36,7 +41,6 @@ func Provider(path string, data []byte, size int) (*image.RGBA, error) {
 	if err != nil {
 		return nil, err
 	}
-	clsid := guid{0x90e3822e, 0x5f70, 0x40bf, [8]byte{0x88, 0x4e, 0x77, 0x54, 0x47, 0x97, 0xad, 0x41}}
 	iidFactory := guid{1, 0, 0, [8]byte{0xc0, 0, 0, 0, 0, 0, 0, 0x46}}
 	iidInit := guid{0xb824b49d, 0x22ac, 0x4161, [8]byte{0xac, 0x8a, 0x99, 0x16, 0xe8, 0xfa, 0x3f, 0x7f}}
 	iidThumb := guid{0xe357fccd, 0xa995, 0x4576, [8]byte{0xb0, 0x1f, 0x23, 0x46, 0x30, 0x15, 0x4e, 0x96}}

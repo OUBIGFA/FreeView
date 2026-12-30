@@ -122,7 +122,6 @@ var Parameters = map[string][]string{
 	"PrefsDefaultAppsStopped":  {"ext"},
 	"PrefsDefaultAppsFailed":   {"ext"},
 	"PrefsDefaultAppsCount":    {"count"},
-	"DesignInstalled":          {"version", "formats"},
 	"DesignInstallFailed":      {"error_"},
 	"DesignProviderMissing":    {"name"},
 	"DesignProviderBlocked":    {"name"},
@@ -201,7 +200,6 @@ type Translation struct {
 	PrefsDefaultAppsStopped  func(ext string) string
 	PrefsDefaultAppsFailed   func(ext string) string
 	PrefsDefaultAppsCount    func(count string) string
-	DesignInstalled          func(version string, formats string) string
 	DesignInstallFailed      func(error_ string) string
 	DesignProviderMissing    func(name string) string
 	DesignProviderBlocked    func(name string) string
@@ -557,11 +555,11 @@ const (
 	textDesignPreviewLabel
 	textDesignShell
 	textDesignShellHint
-	textDesignNotInstalled
+	textDesignShellOff
+	textDesignShellOn
+	textDesignShellChanged
 	textDesignChecking
 	textDesignWorking
-	textDesignInstallOrChange
-	textDesignRemove
 	textDesignProviders
 	textDesignProvidersHint
 	textDesignExplorer
@@ -1014,11 +1012,11 @@ var keyOfText = [numTexts]string{
 	"designPreviewLabel",
 	"designShell",
 	"designShellHint",
-	"designNotInstalled",
+	"designShellOff",
+	"designShellOn",
+	"designShellChanged",
 	"designChecking",
 	"designWorking",
-	"designInstallOrChange",
-	"designRemove",
 	"designProviders",
 	"designProvidersHint",
 	"designExplorer",
@@ -1468,12 +1466,12 @@ Preview AI, EPS, SVG and the first page of PDF; use embedded previews when PSD o
 Enable design file previews in Settings → Files to open this file
 Preview, dimensions refer to this preview
 Thumbnail and preview component
-Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView
-ai-psd-thumbnails is not installed
-Checking installed components…
-Applying changes or waiting for the installer…
-Install or choose formats…
-Uninstall…
+Select formats, then turn on the built-in extension, no separate installation required; PDF gets thumbnails only; clearing a format or turning off the extension restores prior settings and keeps later changes by other apps
+Built-in ai-psd-thumbnails · Off
+Built-in ai-psd-thumbnails · On
+Settings changed, check Current providers below
+Checking components…
+Applying changes…
 Current providers
 Windows may choose another installed provider; these registrations do not confirm that every file can be rendered
 File Explorer
@@ -1923,12 +1921,12 @@ AI 提示词
 请在设置 → 文件中开启设计文件预览后打开此文件
 预览，尺寸为预览图尺寸
 缩略图与预览组件
-可选系统组件，默认不安装；在安装器中选择 AI、PSD、PSB、EPS、SVG 和 PDF，PDF 仅提供缩略图；已有预览程序的格式请取消勾选，卸载不能恢复被覆盖的程序；此组件与 FreeView 分开管理
-尚未安装 ai-psd-thumbnails
-正在检查已安装组件…
-正在应用更改或等待安装器完成…
-安装或选择格式…
-卸载…
+先勾选格式，再开启内置扩展，无需另行安装；PDF 仅显示缩略图，取消勾选或关闭时恢复原设置，保留其他程序后续的更改
+内置 ai-psd-thumbnails · 已关闭
+内置 ai-psd-thumbnails · 已开启
+部分设置已更改，请查看下方的当前提供程序
+正在检查组件…
+正在应用更改…
 当前提供程序
 Windows 可能使用其他已安装程序；这里显示当前关联，不代表每个文件都能正常显示
 资源管理器
@@ -2170,7 +2168,6 @@ func init() {
 		i18n.MessageSpec{Key: "prefsDefaultAppsStopped", Params: []i18n.Param{{Name: "ext", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "prefsDefaultAppsFailed", Params: []i18n.Param{{Name: "ext", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "prefsDefaultAppsCount", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "designInstalled", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}, {Name: "formats", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "designInstallFailed", Params: []i18n.Param{{Name: "error", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "designProviderMissing", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "designProviderBlocked", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -2399,9 +2396,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.PrefsDefaultAppsCount != nil {
 		s.PrefsDefaultAppsCount = t.PrefsDefaultAppsCount
-	}
-	if t.DesignInstalled != nil {
-		s.DesignInstalled = t.DesignInstalled
 	}
 	if t.DesignInstallFailed != nil {
 		s.DesignInstallFailed = t.DesignInstallFailed
@@ -7582,92 +7576,47 @@ func DesignShell(cx *core.Scope) string { return textFor(cx, textDesignShell) }
 // DesignShell is the package's DesignShell in the language of msgs.
 func (msgs Messages) DesignShell() string { return msgs.text(textDesignShell) }
 
-// DesignShellHint says "Optional system component, initially not installed; choose AI, PSD, PSB, EPS, SVG and PDF in its installer, PDF has thumbnails only; deselect formats already handled by another provider, uninstall does not restore overwritten providers; manage this component separately from FreeView"
+// DesignShellHint says "Select formats, then turn on the built-in extension, no separate installation required; PDF gets thumbnails only; clearing a format or turning off the extension restores prior settings and keeps later changes by other apps"
 // in the language the app shows under cx.
 func DesignShellHint(cx *core.Scope) string { return textFor(cx, textDesignShellHint) }
 
 // DesignShellHint is the package's DesignShellHint in the language of msgs.
 func (msgs Messages) DesignShellHint() string { return msgs.text(textDesignShellHint) }
 
-// DesignNotInstalled says "ai-psd-thumbnails is not installed"
+// DesignShellOff says "Built-in ai-psd-thumbnails · Off"
 // in the language the app shows under cx.
-func DesignNotInstalled(cx *core.Scope) string { return textFor(cx, textDesignNotInstalled) }
+func DesignShellOff(cx *core.Scope) string { return textFor(cx, textDesignShellOff) }
 
-// DesignNotInstalled is the package's DesignNotInstalled in the language of msgs.
-func (msgs Messages) DesignNotInstalled() string { return msgs.text(textDesignNotInstalled) }
+// DesignShellOff is the package's DesignShellOff in the language of msgs.
+func (msgs Messages) DesignShellOff() string { return msgs.text(textDesignShellOff) }
 
-// DesignChecking says "Checking installed components…"
+// DesignShellOn says "Built-in ai-psd-thumbnails · On"
+// in the language the app shows under cx.
+func DesignShellOn(cx *core.Scope) string { return textFor(cx, textDesignShellOn) }
+
+// DesignShellOn is the package's DesignShellOn in the language of msgs.
+func (msgs Messages) DesignShellOn() string { return msgs.text(textDesignShellOn) }
+
+// DesignShellChanged says "Settings changed, check Current providers below"
+// in the language the app shows under cx.
+func DesignShellChanged(cx *core.Scope) string { return textFor(cx, textDesignShellChanged) }
+
+// DesignShellChanged is the package's DesignShellChanged in the language of msgs.
+func (msgs Messages) DesignShellChanged() string { return msgs.text(textDesignShellChanged) }
+
+// DesignChecking says "Checking components…"
 // in the language the app shows under cx.
 func DesignChecking(cx *core.Scope) string { return textFor(cx, textDesignChecking) }
 
 // DesignChecking is the package's DesignChecking in the language of msgs.
 func (msgs Messages) DesignChecking() string { return msgs.text(textDesignChecking) }
 
-// DesignInstalled says "Installed {version} · Selected formats: {formats}"
-// in the language the app shows under cx.
-func DesignInstalled(cx *core.Scope, version string, formats string) string {
-	return For(cx).DesignInstalled(version, formats)
-}
-
-// DesignInstalled is the package's DesignInstalled in the language of msgs.
-func (msgs Messages) DesignInstalled(version string, formats string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DesignInstalled(version, formats))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "designInstalled", version, formats); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].DesignInstalled; f != nil {
-					return f(version, formats)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "designInstalled", version, formats); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].DesignInstalled; f != nil {
-					return f(version, formats)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Installed " + msgs.arg(version) + " · Selected formats: " + msgs.arg(formats)
-		case "zh-Hans":
-			return "已安装 " + version + " · 选定格式：" + formats
-		}
-	}
-}
-
-// DesignWorking says "Applying changes or waiting for the installer…"
+// DesignWorking says "Applying changes…"
 // in the language the app shows under cx.
 func DesignWorking(cx *core.Scope) string { return textFor(cx, textDesignWorking) }
 
 // DesignWorking is the package's DesignWorking in the language of msgs.
 func (msgs Messages) DesignWorking() string { return msgs.text(textDesignWorking) }
-
-// DesignInstallOrChange says "Install or choose formats…"
-// in the language the app shows under cx.
-func DesignInstallOrChange(cx *core.Scope) string { return textFor(cx, textDesignInstallOrChange) }
-
-// DesignInstallOrChange is the package's DesignInstallOrChange in the language of msgs.
-func (msgs Messages) DesignInstallOrChange() string { return msgs.text(textDesignInstallOrChange) }
-
-// DesignRemove says "Uninstall…"
-// in the language the app shows under cx.
-func DesignRemove(cx *core.Scope) string { return textFor(cx, textDesignRemove) }
-
-// DesignRemove is the package's DesignRemove in the language of msgs.
-func (msgs Messages) DesignRemove() string { return msgs.text(textDesignRemove) }
 
 // DesignInstallFailed says "Operation failed: {error}"
 // in the language the app shows under cx.

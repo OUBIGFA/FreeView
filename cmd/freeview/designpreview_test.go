@@ -6,6 +6,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -85,19 +86,31 @@ func TestShellOverlayControlsOnlyWriteAfterClick(t *testing.T) {
 	}
 }
 
-func TestDesignSettingsDoNotInstallUntilClicked(t *testing.T) {
+func TestDesignPreviewAndBundledShellAreIndependent(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
-	oldState, oldInstall, oldGS := componentState, installShell, installGhostscript
-	defer func() { componentState = oldState; installShell = oldInstall; installGhostscript = oldGS }()
-	componentState = func() (designpreview.Status, error) { return designpreview.Status{}, nil }
-	var installs, gs atomic.Int32
-	installShell = func() error { installs.Add(1); return designpreview.ErrCanceled }
+	oldState, oldSet, oldGS := componentState, setDesignShell, installGhostscript
+	defer func() { componentState = oldState; setDesignShell = oldSet; installGhostscript = oldGS }()
+	var mu sync.Mutex
+	status := designpreview.Status{Formats: slices.Clone(designpreview.Formats)}
+	componentState = func() (designpreview.Status, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return status, nil
+	}
+	var changes, gs atomic.Int32
+	setDesignShell = func(on bool, formats []string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		changes.Add(1)
+		status = designpreview.Status{Enabled: on, Formats: formats}
+		return nil
+	}
 	installGhostscript = func() error { gs.Add(1); return errors.New("fixture download failed") }
 	var v *viewer
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node { v = newViewer(cx); return preferences{v: v}.Render(cx) }, nsgotest.Size(1040, 700), nsgotest.PendingAlerts())
 	t.Cleanup(func() { waitViewerSettingsSaved(t, app, v) })
 	app.Press("id:settings-nav-files")
-	if installs.Load() != 0 || gs.Load() != 0 {
+	if changes.Load() != 0 || gs.Load() != 0 {
 		t.Fatal("opening settings installed a component")
 	}
 	app.Press("id:design-previews")
@@ -107,13 +120,33 @@ func TestDesignSettingsDoNotInstallUntilClicked(t *testing.T) {
 		}
 	})
 	app.Settle()
-	if installs.Load() != 0 || gs.Load() != 0 {
+	if changes.Load() != 0 || gs.Load() != 0 {
 		t.Fatal("app switch installed system components")
 	}
-	app.Press("id:design-shell-install")
-	app.WaitUntil(time.Second, func() bool { return !v.designBusy.Get() && installs.Load() == 1 })
+	app.WaitUntil(time.Second, func() bool { return strings.Contains(strings.Join(app.Texts(), " "), "ai-psd-thumbnails") })
+	if app.Exists("id:design-shell-install") || app.Exists("id:design-shell-remove") {
+		t.Fatal("unexpected standalone installer")
+	}
+	for i, step := range []struct {
+		id           string
+		enabled, pdf bool
+	}{
+		{"design-format-pdf", false, false},
+		{"design-shell", true, false},
+		{"design-format-pdf", true, true},
+		{"design-shell", false, true},
+	} {
+		app.Press("id:" + step.id)
+		app.WaitUntil(time.Second, func() bool {
+			toggle := app.Find("id:design-shell").Props
+			return !toggle.Disabled && changes.Load() == int32(i+1) && toggle.Checked == step.enabled && app.Find("id:design-format-pdf").Props.Checked == step.pdf
+		})
+	}
+	if gs.Load() != 0 || len(app.Alerts()) != 0 {
+		t.Fatal("extension opened an installer or alert")
+	}
 	app.Press("id:design-gs-install")
-	app.WaitUntil(time.Second, func() bool { return !v.designBusy.Get() && gs.Load() == 1 })
+	app.WaitUntil(time.Second, func() bool { return len(app.Alerts()) == 1 && gs.Load() == 1 })
 	if len(app.Alerts()) != 1 {
 		t.Fatalf("failed download must display an error: %v", app.Alerts())
 	}
@@ -126,8 +159,50 @@ func TestDesignSettingsDoNotInstallUntilClicked(t *testing.T) {
 		}
 	})
 	app.Settle()
-	if installs.Load() != 1 || gs.Load() != 1 {
+	if changes.Load() != 4 || gs.Load() != 1 {
 		t.Fatal("reset changed a system component")
+	}
+}
+
+func TestDesignShellFormatsFitSmallWindow(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	old := componentState
+	defer func() { componentState = old }()
+	componentState = func() (designpreview.Status, error) {
+		return designpreview.Status{Formats: designpreview.Formats}, nil
+	}
+	for _, lang := range []string{"zh-Hans", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			var v *viewer
+			app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+				cx.SetLocale(lang)
+				if lang == "en" {
+					cx.SetAppearance(core.AppearanceDark)
+				}
+				v = newViewer(cx)
+				return preferences{v: v}.Render(cx)
+			}, nsgotest.Size(820, 560))
+			t.Cleanup(func() { waitViewerSettingsSaved(t, app, v) })
+			app.Press("id:settings-nav-files")
+			app.WaitUntil(time.Second, func() bool { return strings.Contains(strings.Join(app.Texts(), " "), "ai-psd-thumbnails") })
+			app.ScrollIntoView("id:design-overlay-psd")
+			app.Settle()
+			row := app.Find("id:settings-files-design-shell").Bounds()
+			edge := row.Origin.X
+			var y core.Points
+			for _, format := range designpreview.Formats {
+				b := app.Find("id:design-format-" + strings.ToLower(format)).Bounds()
+				if b.Origin.Y > y {
+					y, edge = b.Origin.Y, row.Origin.X
+				}
+				if b.Origin.X < edge || b.Origin.X+b.Size.Width > row.Origin.X+row.Size.Width+1 ||
+					b.Origin.Y+b.Size.Height > row.Origin.Y+row.Size.Height-8 || b.Size.Width < 60 {
+					t.Fatalf("%s exceeds format row or overlaps a neighbor: %v, row %v", format, b, row)
+				}
+				edge = b.Origin.X + b.Size.Width + 4
+			}
+			app.Screenshot("design-shell-" + lang)
+		})
 	}
 }
 

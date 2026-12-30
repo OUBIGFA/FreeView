@@ -75,6 +75,30 @@ func fixturePSD(t *testing.T, version uint16, embedded bool) []byte {
 func fixturePDF() []byte {
 	stream := "1 0 0 rg 0 0 72 48 re f\n"
 	objects := []string{"<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 48] /Resources << >> /Contents 4 0 R >>", fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", len(stream), stream)}
+	return pdfObjects(objects)
+}
+
+// AI saved without PDF compatibility has a page of repeated text forms.
+// Its embedded red artwork should win over the black notice text.
+func fixtureAINotice(t *testing.T) []byte {
+	ops := "q /Notice Do Q q 1 0 0 1 0 24 cm /Notice Do Q"
+	form := "BT /Font 9 Tf 2 10 Td (No artwork) Tj ET"
+	xmp := "<xmpGImg:image>" + base64.StdEncoding.EncodeToString(fixtureJPEG(t)) + "</xmpGImg:image>"
+	stream := func(props, content string) string {
+		return fmt.Sprintf("<< %s /Length %d >>\nstream\n%s\nendstream", props, len(content), content)
+	}
+	return pdfObjects([]string{
+		"<< /Type /Catalog /Pages 2 0 R /Metadata 7 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 48] /Resources << /XObject << /Notice 5 0 R >> >> /Contents 4 0 R >>",
+		stream("", ops),
+		stream("/Type /XObject /Subtype /Form /BBox [0 0 72 24] /Resources << /Font << /Font 6 0 R >> >>", form),
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+		stream("/Type /Metadata /Subtype /XML", xmp),
+	})
+}
+
+func pdfObjects(objects []string) []byte {
 	var b bytes.Buffer
 	b.WriteString("%PDF-1.4\n")
 	offsets := []int{0}
@@ -114,8 +138,9 @@ func TestPackagedWorkerAllFormats(t *testing.T) {
 		t.Skip("set FREEVIEW_DESIGN_EXE to a packaged FreeView executable")
 	}
 	fixtures := map[string][]byte{
-		"ai-hex": []byte(fmt.Sprintf("%%!PS-Adobe-3.0\n%%AI_Thumbnail: 24 16 8\n%%%%BeginData: 1 Hex Bytes\n%x\n%%%%EndData\n", fixtureJPEG(t))),
-		"pdf":    fixturePDF(), "ai-pdf": fixturePDF(), "psd-embedded": fixturePSD(t, 1, true), "psb-embedded": fixturePSD(t, 2, true),
+		"ai-without-pdf-content": fixtureAINotice(t),
+		"ai-hex":                 []byte(fmt.Sprintf("%%!PS-Adobe-3.0\n%%AI_Thumbnail: 24 16 8\n%%%%BeginData: 1 Hex Bytes\n%x\n%%%%EndData\n", fixtureJPEG(t))),
+		"pdf":                    fixturePDF(), "ai-pdf": fixturePDF(), "psd-embedded": fixturePSD(t, 1, true), "psb-embedded": fixturePSD(t, 2, true),
 		"psd-composite": fixturePSD(t, 1, false), "psb-composite": fixturePSD(t, 2, false), "eps-tiff": fixtureEPS(t),
 		"svg":     []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16"><rect width="24" height="16" fill="red"/></svg>`),
 		"eps-xmp": []byte("%!PS-Adobe-3.0 EPSF-3.0\n<xmpGImg:image>" + base64.StdEncoding.EncodeToString(fixtureJPEG(t)) + "</xmpGImg:image>"),

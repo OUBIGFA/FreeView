@@ -129,12 +129,15 @@ def verify_stage(stage_dir, name, additions):
         p = stage_dir / filename
         if not p.is_file() or p.read_bytes() != content:
             sys.exit(f"built app did not include the current {filename}")
+    design_files = {f.name for f in (stage_dir / "design-preview").iterdir()}
+    if design_files != {"thumb_viewer.dll", "pdfium.dll", "FreeViewDesign.dll"}:
+        sys.exit(f"unexpected design preview payload: {design_files}")
     notices = notices_path.read_text(encoding="utf-8")
     for required in ("github.com/nsgo-dev/nsgo", "Go runtime and standard library", "480 Design", "CC BY 4.0", "creativeprojects/go-selfupdate"):
         if required not in notices:
             sys.exit(f"generated notices have no {required}")
     embedded = (stage_dir / EMBEDDED_NAME).read_text(encoding="utf-8")
-    for required in ("FinPNG", "Three.js", "three-gpu-pathtracer", "oidn-webgpu", "occt-import-js", "web-ifc", "openvdb", "dicom-parser", "Apache License", "The MIT License", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
+    for required in ("ai-psd-thumbnails", "FinPNG", "Three.js", "three-gpu-pathtracer", "oidn-webgpu", "occt-import-js", "web-ifc", "openvdb", "dicom-parser", "Apache License", "The MIT License", "Google Sans", "Google Sans Code", "Noto Sans SC", "SIL OPEN FONT LICENSE"):
         if required not in embedded:
             sys.exit(f"embedded notices have no {required}")
     for required in (
@@ -245,6 +248,9 @@ Name: "desktopicon"; Description: "{{cm:CreateDesktopIcon}}"; GroupDescription: 
 
 [Files]
 Source: "{stage_dir}\\*"; DestDir: "{{app}}"; Flags: ignoreversion recursesubdirs createallsubdirs restartreplace
+
+[UninstallRun]
+Filename: "{{app}}\\{name}.exe"; Parameters: "--remove-design-shell"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "FreeViewDesignShell"
 
 [Icons]
 Name: "{{autoprograms}}\\{name}"; Filename: "{{app}}\\{name}.exe"

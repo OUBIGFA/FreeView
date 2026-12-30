@@ -81,6 +81,7 @@ type viewer struct {
 	pendingDesign      string          // reopening an explicitly requested document after opt-in
 	designState        *core.Signal[designComponents]
 	designBusy         *core.Signal[bool]
+	designSeq          uint64
 	shellState         *core.Signal[shellSnapshot]
 	conversionState    *core.Signal[conversionSnapshot]
 	conversionBusy     *core.Signal[bool]

@@ -15,10 +15,10 @@ import (
 	"strings"
 )
 
-// Status describes actual Windows Installer state, never a saved preference.
+// Enabled describes the user's FreeView extension, independently of the
+// effective provider that Windows selects or a standalone upstream install.
 type Status struct {
-	Installed        bool
-	Version, Product string
+	Enabled, Changed bool
 	Formats          []string
 	Ghostscript      string
 }

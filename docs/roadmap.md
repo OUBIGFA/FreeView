@@ -25,7 +25,7 @@
 
 | 主题 | 实现 | 验证 |
 | --- | --- | --- |
-| 设计文件预览 | 默认关闭的 AI/EPS/SVG/PDF 首页预览，目录与压缩包共用；PSD/PSB 原图失败时回退上游预览；资源管理器与 Ghostscript 提供独立安装按钮；显示实际缩略图/预览提供方，PSD/PSB/SVG 角标可独立设置与恢复 | 固定引擎真实像素、取消、下载校验、开关与私有桌面；[接入范围与限制](design-file-previews.md) |
+| 设计文件预览 | 默认关闭的 AI/EPS/SVG/PDF 首页预览，目录与压缩包共用；PSD/PSB 原图失败时回退上游预览；内置资源管理器扩展，默认关闭，可按格式启用和恢复；Ghostscript 另行安装；显示实际缩略图/预览提供方，PSD/PSB/SVG 角标可独立设置与恢复 | 固定引擎真实像素、取消、下载校验、开关与私有桌面；[接入范围与限制](design-file-previews.md) |
 | 启动与连续翻页 | 参考 [ViewRS v0.2.36](https://github.com/pandaJS404/ViewRS/blob/v0.2.36/src/app/mod.rs) 的首图优先与缩略图过渡。FreeView 并行准备图片、字体和绘图设备，快速连翻时复用缩略图，停稳后恢复所需清晰度 | [实现与限制](architecture.md#首图与快速翻页)、`launch_test.go`、私有桌面交替测速 |
 | 列出、排序、导航 | `internal/catalog` 先打开指定文件，后台用 `File.ReadDir` 列出同目录文件，名称排序用 Windows 的 `StrCmpLogicalW` | 单元测试和私有桌面实测 |
 | 压缩包 | 用 `github.com/mholt/archives` 把压缩包当作 `io/fs` 文件系统读取 | ZIP：单元测试和界面测试；7z：私有桌面实测；RAR/TAR：2026-11-29 使用真实容器验证列出、读取与实窗切图，见[核心功能核查](feature-audit-2026-11-29.md) |

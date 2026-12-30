@@ -1,6 +1,6 @@
 """Collect original notices from the pinned upstream source and checked crate archives.
 
-Usage: python tools/design_preview_notices.py --source <v0.4.0 checkout> --aria2 <aria2-next>
+Usage: python tools/design_preview_notices.py --source <pinned checkout> --aria2 <aria2-next>
 The source must match components.json. Downloads and caches stay local.
 """
 import argparse
@@ -93,11 +93,11 @@ def main():
               "Original Rust dependency notices, a superset from the pinned Cargo.lock\n"
               "Crate archives were verified against Cargo.lock checksums\n\n")
     body = header + "\n\n".join("\n".join(owners) + "\n" + "=" * 72 + "\n" + text for text, owners in notices.items()) + "\n"
-    (destination / "ai-psd-thumbnails-rust.txt").write_text("\n".join(line.rstrip() for line in body.splitlines()) + "\n", encoding="utf-8")
+    (destination / "ai-psd-thumbnails-rust.txt").write_text("\n".join(line.rstrip() for line in body.splitlines()) + "\n", encoding="utf-8", newline="")
     paths = [args.source / "LICENSE", args.source / "third_party/LICENSE", *sorted((args.source / "third_party/licenses").iterdir())]
     body = header.replace("Original Rust dependency notices, a superset from the pinned Cargo.lock\nCrate archives were verified against Cargo.lock checksums", "Original project and bundled PDFium notices")
     body += "\n\n".join(str(p.relative_to(args.source)).replace("\\", "/") + "\n" + "=" * 72 + "\n" + p.read_text(encoding="cp1252" if p.name == "freetype.txt" else "utf-8") for p in paths if p.is_file())
-    (destination / "ai-psd-thumbnails-pdfium.txt").write_text("\n".join(line.rstrip() for line in body.splitlines()) + "\n", encoding="utf-8")
+    (destination / "ai-psd-thumbnails-pdfium.txt").write_text("\n".join(line.rstrip() for line in body.splitlines()) + "\n", encoding="utf-8", newline="")
     print(f"Collected original notices for {len(packages)} crates and bundled PDFium")
 
 

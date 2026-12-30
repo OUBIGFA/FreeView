@@ -46,7 +46,7 @@ func TestBundledPreviewPaneOnPrivateDesktop(t *testing.T) {
 	}
 	defer user.NewProc("DestroyWindow").Call(parent)
 	user.NewProc("ShowWindow").Call(parent, 5)
-	module, err := windows.LoadLibraryEx(filepath.Join(dir, "thumb_viewer.dll"), 0, windows.LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
+	module, err := windows.LoadLibraryEx(filepath.Join(dir, "FreeViewDesign.dll"), 0, windows.LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestBundledPreviewPaneOnPrivateDesktop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clsid := guid{0x2cfc1f9e, 0x0b23, 0x48c3, [8]byte{0xae, 0x46, 0x29, 0x02, 0x52, 0x09, 0xd0, 0xd4}}
+	clsid := guid{0x59a93a62, 0xcb9e, 0x45b5, [8]byte{0x86, 0x2d, 0x1a, 0x91, 0xb0, 0x0a, 0x85, 0xfb}}
 	iidFactory := guid{1, 0, 0, [8]byte{0xc0, 0, 0, 0, 0, 0, 0, 0x46}}
 	iidInit := guid{0xb824b49d, 0x22ac, 0x4161, [8]byte{0xac, 0x8a, 0x99, 0x16, 0xe8, 0xfa, 0x3f, 0x7f}}
 	iidPreview := guid{0x8895b1c6, 0xb41f, 0x4c1c, [8]byte{0xa5, 0x62, 0x0d, 0x56, 0x42, 0x50, 0x83, 0x6f}}

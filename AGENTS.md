@@ -9,8 +9,13 @@
 
 ## 持续跟进稳定版本
 
-- 随时跟进 Go、nsgo、Three.js 和 FinPNG 的官方最新稳定版，不把预发布版、RC、nightly 或主分支提交当作稳定版。
-- 每次开始开发、更新依赖及准备构建或发布前，联网核对 Go 官方下载列表、nsgo 正式 Releases、Three.js（`mrdoob/three.js` / npm `three`）和 [FinPNG 正式 Releases](https://github.com/Moonvy/FinPNG/releases)。发现新稳定版后及时更新，不长期停留旧版。
+- 每次开始开发、更新依赖及准备构建或发布前，联网核对下列项目和类别的官方最新稳定版。发现新稳定版后及时升级并固定已验证版本。排除草稿、预发布版、RC、nightly 和浮动分支。没有正式版本的依赖保留可核查的固定提交，跟进首个正式版。
+- 核对 [Go 官方下载列表](https://go.dev/dl/)、[nsgo](https://github.com/nsgo-dev/nsgo/releases)、[Three.js](https://github.com/mrdoob/three.js/releases) 与 npm `three`、[FinPNG](https://github.com/Moonvy/FinPNG/releases) 和 [ai-psd-thumbnails](https://github.com/teexiii/ai-psd-thumbnails/releases) 的正式发布。
+- 按 `go.mod`、构建脚本和 `third_party/README.md` 核对以下类别的直接依赖和实际参与处理的间接依赖，新增同类依赖一并跟进。Go 模块用 `go list -m -u` 配合上游正式标签核实。更新时同步锁文件、构建清单、校验值、许可与第三方登记，按受影响的功能复验。
+  - 图片格式解码，包括静图、动图、设计文件和内嵌解码器，如 `x/image`、HEIC、JPEG XL、OpenEXR、PSD、libwebp。复验格式样本、透明度、动画、首图、切图与内存。
+  - 图片压缩、通用压缩与压缩包浏览，包括 FinPNG、jpegli、libwebp、`compress`、LZ4、`archives` 及 ZIP、RAR、7z、TAR 相关库。复验受影响的压缩输出、压缩包列表、排序与读取。
+  - 自动更新，包括 `go-selfupdate`、`semver` 和 GitHub 客户端。复验正式版本筛选、附件匹配、下载校验和交接安装器的参数，不执行生产更新。
+- ai-psd-thumbnails 固定正式版对应的源码提交、Windows x64 MSI 及 DLL 的大小和 SHA-256，更新 `internal/designpreview/components.json`、许可和接入文档。运行 `python tools/prepare_design_preview.py`，复验六种格式、独立开关、格式选择、原设置恢复、卸载清理、私有桌面预览窗格和安装包内容。
 - Go 更新先核对当前安装方式和实际命令路径；下载后校验官方 SHA-256，安装后验证 go version、命令解析及最小编译测试。保留用户已有配置，不误改其他项目环境。
 - nsgo 更新使用最新非 draft、非 prerelease 的正式版本。建立应用模块后，同步 go.mod、go.sum、工具版本、第三方登记与受影响测试；固定已验证版本，禁止以浮动 main 代替可复现依赖。
 - Three.js 更新使用 `mrdoob/three.js` 最新正式版本（npm `three-<版本>.tgz`）。更新时同步 `internal/scene3d/three_components.json`（版本号、release、URL、字节数、SHA-256 与运行时文件清单）、`third_party/licenses/three-MIT.txt`、`third_party/README.md`、`docs/architecture.md` 以及新增支持格式；运行 `python tools/prepare_three.py` 校验并提取到 `.local/three/<版本>/runtime/`，再复验 `internal/scene3d` 测试、私有桌面渲染验收与安装器构建。
@@ -44,13 +49,13 @@
 - 仓库文本文件用 LF。用 Python 改文件时以 `newline=''` 读写，否则会改成 CRLF；改完用 `git ls-files --eol` 核对。
 - Release 只上传安装器 `FreeView-<版本>.exe`，不上传 `.sha256`、appcast 或其他文件。自动更新复用 `github.com/creativeprojects/go-selfupdate` 读 GitHub 最新 Release 的 tag 和安装器附件，用 GitHub 接口给出的 SHA-256（`digest`）校验下载，再由 Inno Setup 6.7.4 安装器以 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /RESTARTAPPLICATIONS /RELAUNCH`（并兼容旧版 `/S /RELAUNCH`）静默覆盖安装，启动安装器后主进程立即退出释放锁。因此 tag 必须是 `v<版本>`，附件必须叫 `FreeView-<版本>.exe`；换名或换格式会让已安装的用户检查不到更新。
 - Release 安装器附件不设置额外显示标签，不在文件名后显示源码提交号；来源提交与校验值留在本地交付记录
-- 设计文件预览与资源管理器扩展分别启用，默认关闭；Ghostscript 等独立组件仅在用户点击安装按钮后下载并打开安装向导。构建只提取并校验组件，不在开发机安装或注册它们
+- ai-psd-thumbnails 预览引擎和资源管理器扩展必须直接内置，两个开关相互独立，默认关闭。上游 MSI 仅供构建时校验和提取 DLL。运行时不下载、不启动独立安装器，也不静默安装。构建和测试不在开发机注册真实格式。
+- 用户开启扩展时，仅为当前用户登记勾选的格式，PDF 仅提供缩略图。取消勾选、关闭或卸载 FreeView 时恢复原设置，保留其他程序后续的更改。不改默认打开方式，不接管或卸载独立版。Ghostscript 仍仅在用户点击其安装按钮后下载并打开官方向导。
 - 3D 预览默认开启，主流 3D 格式由按需挂载的 `core.WebView`（DirectComposition WebView2 + 本地自定义 `freeview3d://` 离线协议）加载固定官方 Three.js WebGPU/WebGL2 运行时与离线路径追踪/OIDN AI 降噪组件渲染，默认显示材质并支持材质（线条）、白模、白模（线条）、纯线框、无光照、法线、MatCap、UV 网格、WebGPU 光线追踪、OIDN 降噪、GTAO 环境光遮蔽、AgX/中性/ACES 色调映射与 HDRI 环境旋转；开发与测试前可运行 `python tools/prepare_three.py` 将运行时提取到 `.local/three/<版本>/runtime/`，`tools/build_installer.py` 自动将其打包到安装目录 `three/`
 - 编辑器另存和批量导出 PNG 使用主程序自带的 FinPNG，不依赖右键组件注册。开发和测试前如缺少 `.local/image-conversion/build/finpng.exe`，先运行 `python tools/prepare_image_conversion.py`。
 - 右键图片转换独立启用，默认不注册；复用 `third_party/iris-image/`，原生测试用 `python tools/prepare_image_conversion.py --test` 在私有桌面运行。组件由 Windows 单独管理，关闭开关或从已安装的应用移除；测试 MSIX 未签名，需要管理员确认，禁止自动退回旧菜单
 - 转换组件的 MSIX 版本由组件源码摘要生成，升级 FreeView 不会替换已注册的旧组件，要在设置中点“更新”（UAC）。验证系统实际注册的组件时，给原生测试加 `--packaged`（`python tools/run_private.py .local/image-conversion/build/ConversionTests.exe .local/image-conversion/build/FreeViewConvert.exe --packaged`），不要只测开发目录的 DLL
 - 压缩参数以“画质不低于关闭压缩时的输出”为底线：改参数前后用 SSIMULACRA2 对照片、截图、线稿样本比较体积与分数，并确认关闭压缩时输出与旧转换程序逐字节一致
-- ai-psd-thumbnails 安装向导按 Windows 当前用户的显示语言选择：中文系统使用简体中文，其他语言使用英文，不跟随 FreeView 的界面语言；安装与维护均保留原版格式选择逻辑
 - 设置页英文深色截图：临时在 `preferences.Render` 开头加 `cx.SetAppearance(core.AppearanceDark); cx.SetLocale("en")`，构建到 `_temp/` 后立即还原源码，再用 deskrun 截图；不要提交这行。
 - `tools/deskrun` 的 `mem` 打印进程内存和 CPU 时间，`omouse`、`oshot` 操作和截图设置窗口等第二个窗口。
 - `tools/deskrun` 启动后打印 `visible after <ms>`：FreeView 在打开的图片显示后才显示窗口，所以这个值就是启动到首图的时间。对比速度时先 `go build` 出 deskrun 和新旧两个 exe（旧版用 `git worktree` 放在 `_temp/` 下构建），交替各跑几次；不要用 `go run ./tools/deskrun` 计时。

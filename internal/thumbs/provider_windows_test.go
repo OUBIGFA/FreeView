@@ -3,6 +3,7 @@
 package thumbs
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,6 +19,10 @@ func TestBundledProviderSVGAlphaAndInvalidData(t *testing.T) {
 		img, err := Provider(filepath.Join(dir, "thumb_viewer.dll"), data, 32)
 		if err != nil {
 			t.Fatal(err)
+		}
+		bundled, err := providerWithClass(filepath.Join(dir, "FreeViewDesign.dll"), data, 32, guid{0xc86cfac4, 0x676a, 0x4c90, [8]byte{0xa1, 0x98, 0x9a, 0xac, 0xa4, 0x90, 0x3f, 0x12}})
+		if err != nil || !bundled.Bounds().Eq(img.Bounds()) || !bytes.Equal(bundled.Pix, img.Pix) {
+			t.Fatalf("Explorer thumbnail differs from app: %v", err)
 		}
 		if img.Bounds().Dx() != 32 || img.Bounds().Dy() != 32 {
 			t.Fatalf("aspect: %v", img.Bounds())

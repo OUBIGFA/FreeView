@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import urllib.request
 
-from design_installer_locale import build_transform
+from prepare_image_conversion import run, toolchain
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = json.loads((ROOT / "internal/designpreview/components.json").read_text(encoding="utf-8"))
@@ -78,11 +78,13 @@ def prepare():
             if not verify(extracted, f):
                 raise RuntimeError(f"runtime checksum mismatch: {f['name']}")
             shutil.copyfile(extracted, CACHE / f["name"])
-    files = {"design-preview/" + f["name"]: (CACHE / f["name"]).read_bytes()
-             for f in [record, *MANIFEST["files"]]}
-    files["design-preview/zh-CN.mst"] = build_transform(msi, CACHE / "localization")
-    if not verify(CACHE / "localization" / "zh-CN.mst", MANIFEST["chineseTransform"]):
-        raise RuntimeError("Chinese installer transform checksum mismatch")
+    # Give FreeView its own COM identities so a standalone installation and
+    # unselected formats keep using their existing handlers.
+    bridge = CACHE / "FreeViewDesign.dll"
+    run(["cl.exe", "/nologo", "/O2", "/MT", "/LD", "/W4", "/WX", ROOT / "tools/design_shell.c",
+         "/link", "/Brepro", f"/OUT:{bridge}"], env=toolchain(), cwd=CACHE)
+    files = {"design-preview/" + f["name"]: (CACHE / f["name"]).read_bytes() for f in MANIFEST["files"]}
+    files["design-preview/" + bridge.name] = bridge.read_bytes()
     return files
 
 
