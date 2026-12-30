@@ -155,7 +155,7 @@ func (v *viewer) wantThumb(cat *catalog.Catalog, item catalog.Item) {
 	background(ctx, func() {
 		var img *image.RGBA
 		var err error
-		if design && cat.Archive == "" && designpreview.IsPhotoshop(item.Name) {
+		if cat.Archive == "" && designpreview.IsPhotoshop(item.Name) && item.Size > int64(cacheBytes/2) {
 			img, err = designpreview.PhotoshopThumbnail(ctx, item.Path, thumbSize)
 		} else if design && designpreview.Supports(item.Name) {
 			var data []byte

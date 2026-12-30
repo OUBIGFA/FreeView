@@ -44,7 +44,7 @@ FreeView 内置设计文件预览引擎和资源管理器扩展。两项功能�
 
 ## 大型 PSD 和 PSB
 
-- 上游 [v0.4.1 的流读取入口](https://github.com/teexiii/ai-psd-thumbnails/blob/v0.4.1/crates/shell/src/stream_util.rs) 会读完整文件，超过 2 GiB 即失败。资源管理器缩略图、预览窗格和启用设计预览后的本地文件缩略图带共用 `tools/design_stream.cpp`。对大于 8 MiB 且能定位的 PSD/PSB 文件，先查找内嵌 JPEG，优先用资源 1036，其次用旧版 1033。单个缩略图资源上限为 16 MiB
+- 上游 [v0.4.1 的流读取入口](https://github.com/teexiii/ai-psd-thumbnails/blob/v0.4.1/crates/shell/src/stream_util.rs) 会读完整文件，超过 2 GiB 即失败。资源管理器缩略图、预览窗格和本地文件缩略图带共用 `tools/design_stream.cpp`。开启设计预览时，大型 PSD/PSB 在主画面读取原图，缩略图按需访问；关闭设计预览时，本地缩略图仍可按需读取。对大于 8 MiB 且能定位的文件，先查找内嵌 JPEG，优先用资源 1036，其次用旧版 1033。单个缩略图资源上限为 16 MiB
 - 没有内嵌预览时，跳过图层后读取合成图。合成数据上限为 128 MiB，仍需满足上游 8 位 RAW 或 RLE、宽高各不超过 4096 的条件。没有可用预览或合成图时，组件无法生成缩略图。压缩包内的条目和主动打开原图仍使用原读取方式
 - 相邻 PSD/PSB 超过文件缓存预算的一半时，跳过原图预读。缩略图带独立请求预览，避免为一个缩略图加载整份大文件
 
