@@ -60,6 +60,11 @@ func Supports(name string) bool {
 	return false
 }
 
+func IsPhotoshop(name string) bool {
+	ext := filepath.Ext(name)
+	return strings.EqualFold(ext, ".psd") || strings.EqualFold(ext, ".psb")
+}
+
 // Directory resolves resources beside the program, independently of working directory.
 func Directory() string {
 	exe, err := os.Executable()
@@ -106,11 +111,33 @@ func Decode(ctx context.Context, data []byte, size int) (*image.RGBA, error) {
 }
 
 func decode(ctx context.Context, exe string, data []byte, size int) (*image.RGBA, error) {
+	return runWorker(ctx, exe, data, size, "")
+}
+
+// PhotoshopThumbnail lets the worker seek directly to preview data without
+// copying a potentially multi-gigabyte document into the viewer or a pipe.
+func PhotoshopThumbnail(ctx context.Context, path string, size int) (*image.RGBA, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	path, err = filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	return runWorker(ctx, exe, nil, size, path)
+}
+
+func runWorker(ctx context.Context, exe string, data []byte, size int, path string) (*image.RGBA, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, exe, WorkerArg, strconv.Itoa(size))
 	hideWorker(cmd)
-	cmd.Stdin = bytes.NewReader(data)
+	if path != "" {
+		cmd.Args = append(cmd.Args, path)
+	} else {
+		cmd.Stdin = bytes.NewReader(data)
+	}
 	// Upstream's development override is deliberately pinned to our bundled PDFium.
 	cmd.Env = append(os.Environ(), "PDFIUM_DLL_PATH="+filepath.Join(filepath.Dir(exe), "design-preview"))
 	if gs := GhostscriptPath(); gs != "" {
@@ -137,7 +164,7 @@ func decode(ctx context.Context, exe string, data []byte, size int) (*image.RGBA
 
 // Worker is entered before nsgo creates windows or reads user settings.
 func Worker(args []string, input io.Reader, output io.Writer) error {
-	if len(args) != 1 {
+	if len(args) < 1 || len(args) > 2 || (len(args) == 2 && (!filepath.IsAbs(args[1]) || !IsPhotoshop(args[1]))) {
 		return errors.New("invalid design worker arguments")
 	}
 	size, err := strconv.Atoi(args[0])
@@ -149,6 +176,13 @@ func Worker(args []string, input io.Reader, output io.Writer) error {
 	}
 	if err := verifyEngine(Directory()); err != nil {
 		return err
+	}
+	if len(args) == 2 {
+		img, err := thumbs.ProviderFile(filepath.Join(Directory(), shellDLLName), args[1], size)
+		if err != nil {
+			return err
+		}
+		return png.Encode(output, img)
 	}
 	data, err := io.ReadAll(io.LimitReader(input, (2<<30)+1))
 	if err != nil {

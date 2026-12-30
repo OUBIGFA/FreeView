@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"syscall"
 	"unsafe"
 
@@ -25,6 +26,37 @@ type registryValue struct {
 type overlayRecord struct{ Original, Written registryValue }
 
 const overlayBackupKey = `Software\FreeView\ThumbnailOverlays`
+const overlayAssociations = `SystemFileAssociations\`
+
+// When Windows resolves a ProgID, .ext itself is no longer in the overlay
+// lookup chain. Use the format-specific association, never a shared ProgID.
+func overlayTarget(ext string) (string, error) {
+	done, err := initShellThread()
+	if err != nil {
+		return "", err
+	}
+	defer done()
+	id, err := associationString(ext, 20, "") // ASSOCSTR_PROGID
+	if err != nil {
+		return "", err
+	}
+	if id == "" || strings.EqualFold(id, "Unknown") || strings.EqualFold(id, ext) {
+		return ext, nil
+	}
+	return overlayAssociations + ext, nil
+}
+
+// Old versions only saved .ext. Each location keeps its own original, even
+// when the default application changes between two clicks.
+func (s overlayStore) managed(ext string) (bool, error) {
+	for _, key := range []string{ext, overlayAssociations + ext} {
+		r, err := s.record(key)
+		if err != nil || r != nil {
+			return r != nil, err
+		}
+	}
+	return false, nil
+}
 
 func (s overlayStore) current(ext string) (registryValue, error) {
 	k, err := registry.OpenKey(s.root, `Software\Classes\`+ext, registry.QUERY_VALUE)
@@ -124,7 +156,7 @@ func writeRegistryValue(k registry.Key, name string, value registryValue) error 
 }
 
 func (s overlayStore) set(ext, text string) error {
-	if !overlayFormat(ext) {
+	if !overlayFormat(strings.TrimPrefix(ext, overlayAssociations)) {
 		return fmt.Errorf("unsupported overlay format %q", ext)
 	}
 	current, err := s.current(ext)
@@ -157,6 +189,10 @@ func (s overlayStore) restore(ext string) error {
 	if !overlayFormat(ext) {
 		return fmt.Errorf("unsupported overlay format %q", ext)
 	}
+	return errors.Join(s.restoreValue(ext), s.restoreValue(overlayAssociations+ext))
+}
+
+func (s overlayStore) restoreValue(ext string) error {
 	r, err := s.record(ext)
 	if err != nil || r == nil {
 		return err
@@ -192,7 +228,11 @@ func SetOverlay(ext string, show bool) error {
 				return err
 			}
 		}
-		if err := (overlayStore{registry.CURRENT_USER}).set(ext, value); err != nil {
+		target, err := overlayTarget(ext)
+		if err != nil {
+			return err
+		}
+		if err := (overlayStore{registry.CURRENT_USER}).set(target, value); err != nil {
 			return err
 		}
 		notifyShell()
@@ -209,7 +249,8 @@ func SetOverlay(ext string, show bool) error {
 func RestoreOverlay(ext string) error {
 	return withOverlayLock(func() error {
 		err := (overlayStore{registry.CURRENT_USER}).restore(ext)
-		if err == nil {
+		// One location may have been restored even if the other conflicted.
+		if overlayFormat(ext) {
 			notifyShell()
 		}
 		return err

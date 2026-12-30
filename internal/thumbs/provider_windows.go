@@ -18,11 +18,22 @@ import (
 // owns process-global state and must not be unloaded while that state is live.
 func Provider(path string, data []byte, size int) (*image.RGBA, error) {
 	clsid := guid{0x90e3822e, 0x5f70, 0x40bf, [8]byte{0x88, 0x4e, 0x77, 0x54, 0x47, 0x97, 0xad, 0x41}}
-	return providerWithClass(path, data, size, clsid)
+	return providerWithClass(path, data, "", size, clsid)
 }
 
-func providerWithClass(path string, data []byte, size int, clsid guid) (*image.RGBA, error) {
-	if !filepath.IsAbs(path) || len(data) == 0 || int64(len(data)) > 2<<30 || size < 1 || size > maxSize {
+var bundledThumbnail = guid{0xc86cfac4, 0x676a, 0x4c90, [8]byte{0xa1, 0x98, 0x9a, 0xac, 0xa4, 0x90, 0x3f, 0x12}}
+
+// ProviderFile uses the same seekable stream adapter as Explorer, even when
+// the user hasn't registered FreeView's Explorer extension.
+func ProviderFile(path, file string, size int) (*image.RGBA, error) {
+	if !filepath.IsAbs(file) {
+		return nil, errors.New("invalid design preview path")
+	}
+	return providerWithClass(path, nil, file, size, bundledThumbnail)
+}
+
+func providerWithClass(path string, data []byte, file string, size int, clsid guid) (*image.RGBA, error) {
+	if !filepath.IsAbs(path) || (file == "" && len(data) == 0) || int64(len(data)) > 2<<30 || size < 1 || size > maxSize {
 		return nil, errors.New("invalid design preview input")
 	}
 	runtime.LockOSThread()
@@ -54,14 +65,28 @@ func providerWithClass(path string, data []byte, size int, clsid guid) (*image.R
 		return nil, err
 	}
 	defer call(init, 2)
-	streamProc := windows.NewLazySystemDLL("shlwapi.dll").NewProc("SHCreateMemStream")
-	stream, _, _ := streamProc.Call(uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)))
-	runtime.KeepAlive(data)
-	if stream == 0 {
+	shell := windows.NewLazySystemDLL("shlwapi.dll")
+	var stream com
+	if file != "" {
+		name, err := windows.UTF16PtrFromString(file)
+		if err != nil {
+			return nil, err
+		}
+		// STGM_READ | STGM_SHARE_DENY_NONE
+		hr, _, _ = shell.NewProc("SHCreateStreamOnFileEx").Call(uintptr(unsafe.Pointer(name)), 0x40, 0, 0, 0, uintptr(unsafe.Pointer(&stream)))
+		if int32(hr) < 0 {
+			return nil, hresult(hr)
+		}
+	} else {
+		ptr, _, _ := shell.NewProc("SHCreateMemStream").Call(uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)))
+		runtime.KeepAlive(data)
+		stream = com(unsafe.Pointer(ptr))
+	}
+	if stream == nil {
 		return nil, errors.New("cannot create design preview stream")
 	}
-	defer call(com(unsafe.Pointer(stream)), 2)
-	if err = call(init, 3, stream, 0); err != nil {
+	defer call(stream, 2)
+	if err = call(init, 3, uintptr(stream), 0); err != nil {
 		return nil, err
 	}
 	if err = call(init, 0, uintptr(unsafe.Pointer(&iidThumb)), uintptr(unsafe.Pointer(&provider))); err != nil {

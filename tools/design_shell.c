@@ -1,5 +1,5 @@
-// Keep the bundled and standalone providers independent. Only the two class
-// IDs differ. The upstream server owns all COM objects and decoding.
+// Keep the bundled and standalone providers independent. The stream adapter
+// holds a reference to the upstream factory or handler for its entire lifetime.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <objbase.h>
@@ -18,6 +18,7 @@ static HMODULE server;
 static SRWLOCK lock = SRWLOCK_INIT;
 static union { FARPROC proc; HRESULT (WINAPI *call)(REFCLSID, REFIID, void **); } factory;
 static union { FARPROC proc; HRESULT (WINAPI *call)(void); } unload;
+HRESULT wrapDesignFactory(IClassFactory *source, BOOL isPreview, REFIID iid, void **object);
 
 static HRESULT loadServer(void) {
     WCHAR path[32768];
@@ -47,7 +48,14 @@ HRESULT WINAPI DllGetClassObject(REFCLSID id, REFIID iid, void **object) {
     else return CLASS_E_CLASSNOTAVAILABLE;
     AcquireSRWLockExclusive(&lock);
     HRESULT hr = server ? S_OK : loadServer();
-    if (SUCCEEDED(hr)) hr = factory.call(mapped, iid, object);
+    if (SUCCEEDED(hr)) {
+        IClassFactory *source = NULL;
+        hr = factory.call(mapped, &IID_IClassFactory, (void **)&source);
+        if (SUCCEEDED(hr)) {
+            hr = wrapDesignFactory(source, mapped == &upstreamPreview, iid, object);
+            source->lpVtbl->Release(source);
+        }
+    }
     ReleaseSRWLockExclusive(&lock);
     return hr;
 }

@@ -25,7 +25,6 @@ const (
 	previewList  = `Software\Microsoft\Windows\CurrentVersion\PreviewHandlers`
 	shellKey     = `Software\FreeView`
 	shellValue   = "DesignHandlers"
-	shellDLLName = "FreeViewDesign.dll"
 )
 
 type handlerKey struct {

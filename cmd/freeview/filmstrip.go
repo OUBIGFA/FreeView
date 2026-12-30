@@ -155,7 +155,9 @@ func (v *viewer) wantThumb(cat *catalog.Catalog, item catalog.Item) {
 	background(ctx, func() {
 		var img *image.RGBA
 		var err error
-		if design && designpreview.Supports(item.Name) {
+		if design && cat.Archive == "" && designpreview.IsPhotoshop(item.Name) {
+			img, err = designpreview.PhotoshopThumbnail(ctx, item.Path, thumbSize)
+		} else if design && designpreview.Supports(item.Name) {
 			var data []byte
 			data, err = cat.Read(item)
 			if err == nil {
@@ -190,8 +192,9 @@ func makeThumb(cat *catalog.Catalog, item catalog.Item) (*image.RGBA, error) {
 
 func makeThumbContext(ctx context.Context, cat *catalog.Catalog, item catalog.Item) (*image.RGBA, error) {
 	if cat.Archive == "" {
-		if img, err := thumbs.File(item.Path, thumbSize); err == nil {
-			return img, nil
+		img, err := thumbs.File(item.Path, thumbSize)
+		if err == nil || (designpreview.IsPhotoshop(item.Name) && item.Size > int64(cacheBytes/2)) {
+			return img, err
 		}
 	}
 	if scene3d.IsThree(item.Name) {

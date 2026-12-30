@@ -59,11 +59,11 @@ func InspectShell() (ShellState, error) {
 			} else {
 				item.OverlayVisible = state.ShowIcons && value != ""
 			}
-			r, err := store.record(ext)
+			managed, err := store.managed(ext)
 			if err != nil {
 				problems = append(problems, err)
 			}
-			item.OverlayManaged = r != nil
+			item.OverlayManaged = managed
 		}
 		if err := errors.Join(problems...); err != nil {
 			item.Error = err.Error()

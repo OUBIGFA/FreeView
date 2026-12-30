@@ -137,6 +137,9 @@ func TestWindowsResolvesSpecificOverlayAndEffectiveProvider(t *testing.T) {
 	if err != nil || value != "fixture.dll,7" {
 		t.Fatalf("extension overlay not resolved: %q %v", value, err)
 	}
+	if target, err := overlayTarget(ext); err != nil || target != ext {
+		t.Fatalf("unassigned format target: %q %v", target, err)
+	}
 	provider, _, err := registry.CreateKey(k, `shellex\`+thumbnailIID, registry.ALL_ACCESS)
 	if err != nil {
 		t.Fatal(err)
@@ -147,6 +150,70 @@ func TestWindowsResolvesSpecificOverlayAndEffectiveProvider(t *testing.T) {
 	got, err := associationString(ext, 16, thumbnailIID)
 	if err != nil || !strings.EqualFold(got, id) {
 		t.Fatalf("effective handler: %q %v", got, err)
+	}
+}
+
+func TestWindowsOverlayWithRegisteredProgID(t *testing.T) {
+	id := fmt.Sprintf("FreeViewTest%d.File", time.Now().UnixNano())
+	ext := "." + id
+	create := func(key string) registry.Key {
+		path := `Software\Classes\` + key
+		k, existing, err := registry.CreateKey(registry.CURRENT_USER, path, registry.ALL_ACCESS)
+		if err != nil || existing {
+			t.Fatalf("creating temporary association %s: %v", key, err)
+		}
+		t.Cleanup(func() { k.Close(); eraseRegistryTree(registry.CURRENT_USER, path) })
+		return k
+	}
+	class, file := create(id), create(ext)
+	class.SetStringValue("", "FreeView test image")
+	file.SetStringValue("", id)
+	file.SetStringValue("PerceivedType", "image")
+	file.SetStringValue("TypeOverlay", "ignored.dll,1")
+	if v, err := effectiveOverlay(ext); err != nil || v == "ignored.dll,1" {
+		t.Fatalf("expected the ProgID lookup chain, got %q %v", v, err)
+	}
+	target, err := overlayTarget(ext)
+	if err != nil || target != overlayAssociations+ext {
+		t.Fatalf("registered format target: %q %v", target, err)
+	}
+	specific := create(target)
+	for _, want := range []string{"type.dll,81", "", "type.dll,7"} {
+		if err := specific.SetStringValue("TypeOverlay", want); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := effectiveOverlay(ext); err != nil || got != want {
+			t.Fatalf("effective overlay %q, want %q: %v", got, want, err)
+		}
+	}
+}
+
+func TestOverlayRestoresLegacyAndAssociatedOverrides(t *testing.T) {
+	s := overlayFixture(t)
+	const ext = ".psb"
+	const target = overlayAssociations + ext
+	original := registryValue{true, registry.EXPAND_SZ, `%ProgramFiles%\original.dll,2`}
+	if err := s.write(target, original); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{target, ext, target} {
+		if err := s.set(key, "test.dll,81"); err != nil {
+			t.Fatal(err)
+		}
+		if ok, err := s.managed(ext); !ok || err != nil {
+			t.Fatalf("managed=%v err=%v", ok, err)
+		}
+	}
+	if err := s.restore(ext); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]registryValue{ext: {}, target: original} {
+		if got, err := s.current(key); err != nil || got != want {
+			t.Errorf("%s restored to %+v, want %+v: %v", key, got, want, err)
+		}
+	}
+	if ok, err := s.managed(ext); ok || err != nil {
+		t.Fatalf("managed after restore=%v err=%v", ok, err)
 	}
 }
 
@@ -184,6 +251,11 @@ func TestInspectShellReadOnly(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Logf("%s: icon=%s", item.Extension, icon)
+			target, err := overlayTarget(item.Extension)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("%s: overlay target=%s", item.Extension, target)
 		}
 	}
 }

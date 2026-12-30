@@ -121,6 +121,7 @@ JPEG、PNG、BMP、TIFF、静态 GIF、ICO、DDS、JPEG XR、HEIF/HEIC、AVIF、
 - 按[组件清单](../internal/designpreview/components.json)校验原版 MSI，再只读提取原版 `thumb_viewer.dll` 和 PDFium 148.0.7763.0；下载、提取、缓存和二进制均不入库。`tools/prepare_design_preview.py` 可复现提取，不执行系统安装
 - DLL 不修改；FreeView 子进程直接调用其 COM 接口。`internal/designpreview/legacy_ai.go` 从 [v0.4.0 的 `extract_ai_thumbnail`](https://github.com/teexiii/ai-psd-thumbnails/blob/v0.4.0/crates/core/src/ai.rs) 移植，用于补齐发布版 COM 未分派到的旧 AI 内嵌预览路径；改为 Go JPEG 解码并限制像素预算
 - [FreeView 扩展入口](../tools/design_shell.c) 使用独立类标识，转发到原版 DLL 的缩略图与预览接口。当前用户登记范围参照上游 [registry-shellex.wxs](https://github.com/teexiii/ai-psd-thumbnails/blob/v0.4.1/installer/registry-shellex.wxs)，PDF 只登记缩略图。保留原版独立安装
+- [大文件读取](../tools/design_stream.cpp) 从 [v0.4.1 的 psd.rs](https://github.com/teexiii/ai-psd-thumbnails/blob/f22036c6c63dd0a30aacc39f69f0566f02771017/crates/core/src/psd.rs) 移植资源选择与分段定位逻辑。改用 Windows IStream 的 64 位偏移，限制读取量，跳过无关资源和图层。像素解码和绘制仍由原版 DLL 完成
 - [上游与 PDFium 许可](licenses/ai-psd-thumbnails-pdfium.txt)、[Rust 依赖许可](licenses/ai-psd-thumbnails-rust.txt)由 `tools/design_preview_notices.py` 从固定来源汇总，保留原始署名。Rust 包按上游 Cargo.lock 校验，清单包含跨平台及开发依赖的超集；缺少许可正文的包从其固定源码提交补取，simd_helpers 使用作者明确追溯到 0.1.0 的 MIT 声明
 - 这些许可随 `EMBEDDED_COMPONENT_NOTICES.txt` 分发；安装器只携带原版 DLL 和 FreeView 扩展入口。应用内预览与资源管理器扩展均默认关闭，开启时无需另行安装
 - Ghostscript 10.08.0（AGPL-3.0）只提供官方下载与安装入口，不随 FreeView 分发；下载后按清单中的官方 Release SHA-256 验证。测试仅从官方安装器提取可执行文件到临时目录，没有在开发机安装

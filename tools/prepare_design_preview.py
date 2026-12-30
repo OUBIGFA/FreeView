@@ -81,7 +81,8 @@ def prepare():
     # Give FreeView its own COM identities so a standalone installation and
     # unselected formats keep using their existing handlers.
     bridge = CACHE / "FreeViewDesign.dll"
-    run(["cl.exe", "/nologo", "/O2", "/MT", "/LD", "/W4", "/WX", ROOT / "tools/design_shell.c",
+    run(["cl.exe", "/nologo", "/O2", "/MT", "/LD", "/W4", "/WX", "/EHsc", ROOT / "tools/design_shell.c",
+         ROOT / "tools/design_stream.cpp", "shlwapi.lib", "uuid.lib",
          "/link", "/Brepro", f"/OUT:{bridge}"], env=toolchain(), cwd=CACHE)
     files = {"design-preview/" + f["name"]: (CACHE / f["name"]).read_bytes() for f in MANIFEST["files"]}
     files["design-preview/" + bridge.name] = bridge.read_bytes()

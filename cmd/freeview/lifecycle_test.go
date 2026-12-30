@@ -118,6 +118,26 @@ func TestPrefetchAndNavigationShareOneRead(t *testing.T) {
 	app.Settle()
 }
 
+func TestPrefetchSkipsLargePhotoshopDocuments(t *testing.T) {
+	dir := folder(t, map[string][2]int{"a.png": {40, 30}, "c.png": {40, 30}})
+	cat, _, err := catalog.Open(context.Background(), dir, catalog.Order{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	large := catalog.Item{Name: "large.PSB", Path: filepath.Join(dir, "large.PSB"), Size: 3 << 30}
+	cat.Items = append(cat.Items, large)
+	app, v := inspectViewer(t)
+	app.Post(func() {
+		v.cat = cat
+		v.count.Set(len(cat.Items))
+		v.prefetch(0)
+		if v.reads[large.Path] != nil || v.reads[cat.Items[1].Path] == nil {
+			t.Error("prefetch should only load the small neighbor")
+		}
+	})
+	app.Settle()
+}
+
 func TestMoveToSameFolderKeepsImage(t *testing.T) {
 	dir := folder(t, map[string][2]int{"a.png": {40, 30}, "b.png": {40, 30}})
 	app := startWith(t, func(c *settings.Config) { c.TargetFolder = dir; c.ShowInfo = true })

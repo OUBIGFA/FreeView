@@ -2,6 +2,8 @@ package designpreview
 
 import "errors"
 
+const shellDLLName = "FreeViewDesign.dll"
+
 // ShellState is a live snapshot, not the format selection recorded by MSI.
 type ShellState struct {
 	Formats   []ShellFormat

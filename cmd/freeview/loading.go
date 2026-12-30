@@ -501,6 +501,11 @@ func (v *viewer) prefetch(i int) {
 		if _, ok := v.cache[item.Path]; ok {
 			continue
 		}
+		// A neighboring PSB may be larger than the entire cache. Its strip
+		// thumbnail has an independent, seekable reader.
+		if designpreview.IsPhotoshop(item.Name) && item.Size > int64(cacheBytes/2) {
+			continue
+		}
 		// Avoid speculative background parsing of huge 3D scenes (> 32 MiB) so
 		// opening or orbiting one large 3D file never saturates RAM/CPU with neighbors.
 		if cat.Archive == "" && catalog.IsModel3D(item.Name) {
