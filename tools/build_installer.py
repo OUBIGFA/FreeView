@@ -58,6 +58,21 @@ def setting(name):
     return match.group(1).strip()
 
 
+# Keep the shipped nsgo hash seeds independent of extension order. The second
+# value is the short-lived, label-based ProgID suffix from the first Inno build.
+FILE_TYPE_IDS = {
+    "Image": ("jpg", "Image"),
+    "Comic archive": ("zip", "ComicArchive"),
+    "Design preview": ("ai", "DesignPreview"),
+    "3D scene": ("glb", "3DScene"),
+}
+
+
+def nsgo_prog_id(app_id, seed):
+    digest = hashlib.sha256(f"{app_id}.{seed}".encode("utf-8")).hexdigest()
+    return f"{app_id}.File.{digest[:16]}"
+
+
 def file_type_entries(app_id):
     """Parse file_types blocks from cmd/freeview/nsgo.yaml."""
     text = (APP / "nsgo.yaml").read_text(encoding="utf-8")
@@ -75,9 +90,7 @@ def file_type_entries(app_id):
         m_ext = re.match(r"^\s*extensions:\s*\[([^\]]+)\]", line)
         if m_ext and cur_name:
             exts = [e.strip().strip("'\"") for e in m_ext.group(1).split(",") if e.strip()]
-            # Preserve v0.3.9's nsgo ProgIDs, including existing Open With choices.
-            type_id = f"{app_id}.{exts[0].lower()}"
-            prog_id = f"{app_id}.File.{hashlib.sha256(type_id.encode('utf-8')).hexdigest()[:16]}"
+            prog_id = nsgo_prog_id(app_id, FILE_TYPE_IDS[cur_name][0])
             entries.append((prog_id, cur_name, exts))
     return entries
 
@@ -192,7 +205,14 @@ def render_iss(name, app_id, version, publisher, stage_dir, output_dir, output_b
         f'Root: HKCU; Subkey: "{capabilities}"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{{app}}\\{name}.exe"",0"',
         f'Root: HKCU; Subkey: "Software\\RegisteredApplications"; ValueType: string; ValueName: "{name}"; ValueData: "{capabilities}"; Flags: uninsdeletevalue',
     ]
+    migrations = []
     for prog_id, label, exts in file_type_entries(app_id):
+        legacy_ids = [f"{app_id}.{FILE_TYPE_IDS[label][1]}"]
+        if label == "3D scene":
+            legacy_ids.append(nsgo_prog_id(app_id, "blend"))
+        extensions = ", ".join(f"'.{ext}'" for ext in exts)
+        for old_id in legacy_ids:
+            migrations.append(f"    RetireOpenWith('{old_id}', '{prog_id}', [{extensions}]);")
         reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\{prog_id}"; ValueType: string; ValueData: "{label}"; Flags: uninsdeletekey')
         reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\{prog_id}\\DefaultIcon"; ValueType: string; ValueData: """{{app}}\\{name}.exe"",0"')
         reg_lines.append(f'Root: HKCU; Subkey: "Software\\Classes\\{prog_id}\\shell\\open\\command"; ValueType: string; ValueData: """{{app}}\\{name}.exe"" ""%1"""')
@@ -202,6 +222,7 @@ def render_iss(name, app_id, version, publisher, stage_dir, output_dir, output_b
 
     icon_directive = f"SetupIconFile={icon_path}" if icon_path.is_file() else ""
     reg_block = "\n".join(reg_lines)
+    migration_block = "\n".join(migrations)
     # Note: Inno Setup's AppId stays stable across upgrades and matches
     # FreeView's previous InstallLocation lookup via Pascal code below so
     # upgrades from nsgo-installer versions land in the exact same directory.
@@ -429,10 +450,41 @@ begin
   end;
 end;
 
+// Existing defaults and Explorer history may still refer to the old class.
+// Keep it callable using the same path spelling as the current installation.
+procedure RetireOpenWith(const OldID, CurrentID: string; const Extensions: TArrayOfString);
+var
+  CommandKey, Command, OldExe, Target, NewCommand, Key, Data: string;
+  I: Integer;
+begin
+  CommandKey := 'Software\\Classes\\' + OldID + '\\shell\\open\\command';
+  if not RegQueryStringValue(HKCU, CommandKey, '', Command) then
+    Exit;
+  OldExe := RemoveQuotes(Copy(Command, 1, Length(Command) - Length(' "%1"')));
+  if (OldExe = '') or (Command <> '"' + OldExe + '" "%1"') then
+    Exit;
+  Target := ExpandConstant('{{app}}\\{name}.exe');
+  if CompareText(ResolveFinalDir(OldExe), ResolveFinalDir(Target)) <> 0 then
+    Exit;
+  NewCommand := '"' + Target + '" "%1"';
+  if (Command <> NewCommand) and not RegWriteStringValue(HKCU, CommandKey, '', NewCommand) then
+    RaiseException('Cannot update ' + CommandKey);
+
+  for I := 0 to GetArrayLength(Extensions) - 1 do
+  begin
+    Key := 'Software\\Classes\\' + Extensions[I] + '\\OpenWithProgids';
+    if RegValueExists(HKCU, Key, CurrentID) and
+       RegQueryStringValue(HKCU, Key, OldID, Data) and (Data = '') then
+      if not RegDeleteValue(HKCU, Key, OldID) then
+        RaiseException('Cannot remove ' + OldID + ' from ' + Key);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
+{migration_block}
     CleanupLegacyNsgoUninstall;
   end;
 end;

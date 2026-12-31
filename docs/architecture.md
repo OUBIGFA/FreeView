@@ -15,7 +15,7 @@ FreeView 是一个 Go/nsgo Windows 应用。界面线程持有可变状态，后
 | 鸟瞰图与缩略图 | `navigator.go`、`filmstrip.go`、`internal/thumbs/` | 鸟瞰图随显示图片失效，缩略图请求随目录失效 |
 | 信息 | `details.go`、`internal/meta/`、`internal/livephoto/` | 打开信息层后才读取 EXIF、PNG 文本和 XMP。仅在用户点击时用已校验的坐标打开 OpenStreetMap。LIVP 看图只取静态图，导出时才取视频 |
 | 编辑、批量导出和打印 | `imagework.go`、`editor.go`、`export.go`、`print*.go`、`internal/imageedit/` | 独立窗口绑定打开时的目录和文件。编辑器保留原始字节，保存时按原尺寸解码。批量导出逐张写入新文件。两者另存 PNG 时由 `internal/imageedit` 将像素写入临时 PNG，再调用主程序自带的 FinPNG 无损压缩并自检，无需启用右键组件。打印预览单独缩放，实际打印逐页读取原图，在同一 Windows 打印任务内切换方向 |
-| 默认应用 | `preferences.go`、`defaultapps.go`、`internal/associations/`、`tools/build_installer.py` | 安装器为当前用户登记打开方式。首次进入分类或搜索时在后台查询关联，按应用分组。设置窗口按扩展名保留勾选。后台逐项核对 Windows 的有效 ProgID，跳过已关联 FreeView 的格式。每次只打开一个系统选择框，确认生效后才继续。取消、选择其他应用或出错时停止并刷新，关闭设置窗口后不再发起下一项。不写入 UserChoice |
+| 默认应用 | `preferences.go`、`defaultapps.go`、`internal/associations/`、`tools/build_installer.py` | 安装器按格式组固定 ProgID。升级时只移除指向同一安装目录的旧版打开方式推荐项，保留旧 ProgID 的打开命令供已有默认选择使用。首次进入分类或搜索时在后台查询关联，按应用分组。设置窗口按扩展名保留勾选。后台逐项核对 Windows 的有效 ProgID，跳过已关联 FreeView 的格式。每次只打开一个系统选择框，确认生效后才继续。取消、选择其他应用或出错时停止并刷新，关闭设置窗口后不再发起下一项。不写入 UserChoice |
 | 文件操作 | `fileactions.go`、`internal/fileops/` | 操作绑定发起时的文件和目录；结束后不改变另一个目录；不覆盖已有目标 |
 | 设置 | `preferences.go`、`internal/settings/` | 界面按事件顺序保存快照；存储层串行替换并使用独立临时文件 |
 | 设计文件预览 | `designpreview.go`、`internal/designpreview/`、`internal/thumbs/provider_windows.go` | 应用预览和资源管理器扩展均内置，分别启用，默认关闭。预览子进程受两线程后台队列与取消控制。`handlers_windows.go` 按当前用户选择登记或恢复格式。`tools/design_shell.c` 提供独立类标识。`tools/design_stream.cpp` 为资源管理器和应用缩略图按需读取本地 PSD/PSB 的预览数据，交给原版 DLL 解码。仅 Ghostscript 另行下载安装 |
