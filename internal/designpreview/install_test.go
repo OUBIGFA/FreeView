@@ -45,7 +45,7 @@ func TestDownloadChecksBytesAndKeepsVerifiedCache(t *testing.T) {
 }
 
 func TestManifestAndWorkerValidation(t *testing.T) {
-	if len(Components.Files) != 2 || Components.Version != "0.4.1" {
+	if len(Components.Files) != 2 || Components.Version != "0.4.2" {
 		t.Fatal("missing runtime manifest")
 	}
 	for _, a := range append(Components.Files, Components.Ghostscript) {

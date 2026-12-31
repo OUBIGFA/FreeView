@@ -1,5 +1,5 @@
-ai-psd-thumbnails v0.4.1
-Source commit: f22036c6c63dd0a30aacc39f69f0566f02771017
+ai-psd-thumbnails v0.4.2
+Source commit: b90dbb0901ee51daebdbefaf8fd2302028d1718a
 Original project and bundled PDFium notices
 
 LICENSE

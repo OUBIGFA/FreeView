@@ -30,7 +30,6 @@ import urllib.request
 from generate_notices import embedded_notices
 from prepare_design_preview import prepare as design_preview_resources
 from prepare_display import display_resources
-from prepare_fonts import all_resources as font_resources
 from prepare_image_conversion import build as image_conversion_resources
 from prepare_nsgo import build_flags
 from prepare_three import stage_into as stage_three_runtime
@@ -525,6 +524,8 @@ end;
 
 
 def main():
+    from prepare_fonts import all_resources as font_resources
+
     version = setting("version")
     name = setting("name")
     app_id = setting("id")

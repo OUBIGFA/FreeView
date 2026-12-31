@@ -1,15 +1,15 @@
 {
   "upstream": "https://github.com/teexiii/ai-psd-thumbnails",
-  "version": "0.4.1",
-  "commit": "f22036c6c63dd0a30aacc39f69f0566f02771017",
+  "version": "0.4.2",
+  "commit": "b90dbb0901ee51daebdbefaf8fd2302028d1718a",
   "msi": {
-    "name": "ai-psd-thumbnails-0.4.1.msi",
-    "url": "https://github.com/teexiii/ai-psd-thumbnails/releases/download/v0.4.1/ai-psd-thumbnails-0.4.1.msi",
-    "size": 5390336,
-    "sha256": "8e489784b8e53e9dc605c4f2914476dc38a0291108fff5a7eb23695505c35ab4"
+    "name": "ai-psd-thumbnails-0.4.2.msi",
+    "url": "https://github.com/teexiii/ai-psd-thumbnails/releases/download/v0.4.2/ai-psd-thumbnails-0.4.2.msi",
+    "size": 5685248,
+    "sha256": "fb3b415e0866c75ba2952fd1f0eaf8ef16cdb7363b8a74c9832ae1ad186d0e02"
   },
   "files": [
-    {"name": "thumb_viewer.dll", "cabinetName": "FILE_ThumbViewerDll", "size": 4885504, "sha256": "e386cbd17345306599a048f9873acacc145b83709691f4f450ccd66f913c9069"},
+    {"name": "thumb_viewer.dll", "cabinetName": "FILE_ThumbViewerDll", "size": 4885504, "sha256": "989cf1ad409e7d2fe2d4c52cee32f41f8f0997721360f1f8f596b2c2f62d4d32"},
     {"name": "pdfium.dll", "cabinetName": "FILE_PdfiumDll", "size": 7122944, "sha256": "a63949dc46a7314bba619ac6cc1b3849627e137f542ae31b2b36b302841f77ae"}
   ],
   "ghostscript": {

@@ -1,4 +1,4 @@
-// Adapted from ai-psd-thumbnails v0.4.1 crates/core/src/psd.rs
+// Adapted from ai-psd-thumbnails v0.4.2 crates/core/src/psd.rs
 // Copyright (c) 2026 Tam L (teexiii), MIT. See third_party/README.md.
 // The original COM server drains and clones its input before decoding. Supply
 // just the selected resource or composite, without changing its pixel decoder.
